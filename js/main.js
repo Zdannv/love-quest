@@ -534,12 +534,40 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('[data-try]')) { track('try_click'); $('#btn-play').click(); return; }
   const g = e.target.closest('[data-try-game]'); if (g) track('try_click'); // link-nya langsung buka game itu
 });
-// Tombol "Coba dulu Love Quest-nya" nempel di bawah (HP): muncul setelah lewat tombol di hero, ilang pas sampai ajakan terakhir
+// Tombol "Cobain gratis" nempel di bawah (HP): muncul selama tombol di hero nggak kelihatan
+// (di HP tombol hero ada di bawah video), ilang pas tombol hero / ajakan terakhir kelihatan
 if (CONFIG.demo && !CONFIG.showcase && $('#lp-sticky') && 'IntersectionObserver' in window) {
   const bar = $('#lp-sticky'), seen = { hero: true, final: false };
   const sync = () => { const on = !seen.hero && !seen.final; bar.classList.toggle('show', on); bar.setAttribute('aria-hidden', String(!on)); bar.querySelector('button').tabIndex = on ? 0 : -1; };
-  const io = new IntersectionObserver((es) => { es.forEach((en) => { const fin = en.target.matches('.lp-final'); seen[fin ? 'final' : 'hero'] = en.isIntersecting || (!fin && en.boundingClientRect.top > 0); }); sync(); });
+  const io = new IntersectionObserver((es) => { es.forEach((en) => { seen[en.target.matches('.lp-final') ? 'final' : 'hero'] = en.isIntersecting; }); sync(); });
   [$('.lp-cta-hero'), $('.lp-final')].filter(Boolean).forEach((el) => io.observe(el));
+}
+// Landing: chat POV muncul satu-satu, filter game duel / co-op, grid game diringkas di HP
+if (CONFIG.demo && !CONFIG.showcase && $('.lp')) {
+  const chat = $('.lq-chat');
+  if (chat && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    chat.classList.add('anim');
+    const io = new IntersectionObserver(([en]) => { if (en.isIntersecting) { chat.classList.add('play'); io.disconnect(); } }, { threshold: 0.35 });
+    io.observe(chat);
+  }
+  const list = $('.lq-games'), more = $('[data-gmore]');
+  if (list) {
+    const items = [...list.children], SHORT = 8;
+    let kind = 'all', open = false;
+    const apply = () => {
+      const fits = items.filter((li) => kind === 'all' || li.dataset.k === kind);
+      const cut = !open && kind === 'all' && innerWidth < 600 && fits.length > SHORT;
+      items.forEach((li) => { li.hidden = !fits.includes(li) || (cut && fits.indexOf(li) >= SHORT); });
+      if (more) { more.hidden = !cut; more.textContent = `Lihat ${fits.length - SHORT} game lainnya ↓`; }
+    };
+    document.querySelectorAll('[data-gf]').forEach((b) => b.addEventListener('click', () => {
+      kind = b.dataset.gf;
+      document.querySelectorAll('[data-gf]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', String(x === b)); });
+      apply();
+    }));
+    more?.addEventListener('click', () => { open = true; apply(); });
+    apply();
+  }
 }
 if (CONFIG.demo && !CONFIG.showcase) track('landing_view', { once: true });
 if (CONFIG.slug) track('game_open', { once: true });

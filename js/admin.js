@@ -8,6 +8,7 @@ import { THEMES, CHARACTERS, DEFAULT_THEME, DEFAULT_CHARACTERS } from './themes.
 import { esc } from './util.js';
 import { track } from './track.js';
 import { loadSite } from './site.js';
+import { MSG_IDEAS, QUIZ_IDEAS, pickIdea } from './cms-ideas.js';
 await loadSite();
 
 const $ = (s) => document.querySelector(s);
@@ -277,13 +278,49 @@ function renderMessages() {
       <h3>Dunia ${wi + 1} · ${esc(w.name)}</h3>
       ${items.filter((it) => it.world === wi).map((it, k) => {
         const D = DUO_LEVELS[wi * PER_WORLD + k];
+        const path = `${it.field}.${it.index}`, txt = content[it.field][it.index] ?? '';
         return `
-        <label class="msg-item"><span><em>Level ${D.num}</em> · ${esc(DUO_NAMES[D.type])}</span>
-          <textarea rows="2" data-path="${it.field}.${it.index}">${esc(content[it.field][it.index] ?? '')}</textarea>
-        </label>`;
+        <div class="msg-item">
+          <div class="msg-top"><label for="msg-${path}"><em>Level ${D.num}</em> · ${esc(DUO_NAMES[D.type])}</label><button type="button" class="idea-btn" data-idea-msg="${path}">💡 Kasih ide</button></div>
+          <textarea id="msg-${path}" rows="2" data-path="${path}">${esc(txt)}</textarea>
+          <small class="msg-prev" aria-live="polite">${esc(previewText(txt))}</small>
+        </div>`;
       }).join('')}
     </div>`).join('');
 }
+
+// Preview pesan: {pasangan} / {pengirim} diganti nama beneran, biar kebayang muncul di game kayak apa
+function previewText(t) {
+  const n = content?.names || {};
+  return `Di game: ${String(t || '(pakai pesan bawaan)')
+    .replaceAll('{pasangan}', n.pasangan || CONFIG.defaultNames.pasangan).replaceAll('{pengirim}', n.pengirim || CONFIG.defaultNames.pengirim)
+    .replaceAll('{karakter2}', '🐻').replaceAll('{karakter}', '🐰')}`;
+}
+function refreshPreviews() {
+  document.querySelectorAll('.msg-item textarea[data-path]').forEach((ta) => { ta.parentElement.querySelector('.msg-prev').textContent = previewText(ta.value); });
+}
+// Tombol "💡 Kasih ide": isi pesan / soal kuis dari bank ide, langsung kesimpen
+document.addEventListener('click', (e) => {
+  const m = e.target.closest('[data-idea-msg]');
+  if (m) {
+    const ta = m.closest('.msg-item').querySelector('textarea');
+    ta.value = pickIdea(MSG_IDEAS, ta.value);
+    setPath(content, ta.dataset.path, ta.value);
+    ta.parentElement.querySelector('.msg-prev').textContent = previewText(ta.value);
+    ta.classList.remove('flash'); void ta.offsetWidth; ta.classList.add('flash');
+    markDirty();
+    if (ta.value.includes('[')) { ta.focus(); toast('Isi bagian [kurung siku] pakai cerita kalian ya ✍️'); }
+    return;
+  }
+  const q = e.target.closest('[data-idea-quiz]');
+  if (q) {
+    const [wi, qi] = q.dataset.ideaQuiz.split('.').map(Number);
+    const idea = pickIdea(QUIZ_IDEAS, content.quiz[wi][qi]?.q);
+    content.quiz[wi][qi] = { ...content.quiz[wi][qi], q: idea.q, options: [...idea.options], answer: idea.answer, yes: idea.yes };
+    renderQuiz();
+    markDirty();
+  }
+});
 
 function renderQuiz() {
   $('#quiz-list').innerHTML = worldTabs('quiz') + content.quiz.map((qs, wi) => `
@@ -291,7 +328,8 @@ function renderQuiz() {
       <h3>Kuis Dunia ${wi + 1} · ${esc(LEVEL_MAP[wi].name)}</h3>
       ${qs.map((q, qi) => `
         <div class="quiz-item">
-          <label class="q-label"><span class="q-num">${qi + 1}</span>Pertanyaan<input data-path="quiz.${wi}.${qi}.q" value="${esc(q.q)}"></label>
+          <div class="msg-top"><b class="q-num">Soal ${qi + 1}</b><button type="button" class="idea-btn" data-idea-quiz="${wi}.${qi}">💡 Kasih ide soal</button></div>
+          <label class="q-label">Pertanyaan<input data-path="quiz.${wi}.${qi}.q" value="${esc(q.q)}"></label>
           <div class="opts">
             ${q.options.map((o, oi) => `<label>Pilihan ${'ABCD'[oi]}<input data-path="quiz.${wi}.${qi}.options.${oi}" value="${esc(o)}"></label>`).join('')}
           </div>
@@ -537,6 +575,8 @@ $('#view-editor').addEventListener('input', (e) => {
   const el = e.target.closest('[data-path]');
   if (!el) return;
   setPath(content, el.dataset.path, el.hasAttribute('data-number') ? Number(el.value) : el.value);
+  if (el.dataset.path.startsWith('names.')) refreshPreviews();
+  else el.parentElement.querySelector('.msg-prev')?.replaceChildren(previewText(el.value));
   markDirty();
 });
 // Profil berdua: tanggal lahir → kode acak (sha256 dari kode game + tanggal), tanggal aslinya nggak disimpan

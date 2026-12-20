@@ -382,3 +382,15 @@ details.panel > summary:hover { background: #fffafc; }
 .set-group h4 { margin: 0; font-family: 'Fredoka', sans-serif; font-size: 16px; font-weight: 600; }
 .set-group .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } @media (max-width: 560px) { .set-group .grid3 { grid-template-columns: 1fr; } }
 .testi-row { display: grid; gap: 8px; padding: 10px; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
+
+/* Tombol "💡 Kasih ide" + preview pesan di game */
+.msg-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.msg-top label { flex-direction: row; gap: 0; display: block; }
+.msg-top .q-num { position: static; }
+.idea-btn { flex: none; border: 1px solid #e6d8ff; background: #f6f1ff; color: var(--accent-2); font: inherit; font-size: 12.5px; font-weight: 600; padding: 5px 11px; border-radius: 999px; cursor: pointer; transition: transform .12s, background .15s; }
+.idea-btn:hover { background: #ede4ff; }
+.idea-btn:active { transform: scale(.95); }
+.msg-prev { display: block; margin-top: 6px; font-size: 12.5px; line-height: 1.45; color: var(--text-soft); }
+.admin textarea.flash { animation: ideaFlash .6s ease-out; }
+@keyframes ideaFlash { from { background: #f1e9ff; box-shadow: 0 0 0 4px rgba(138, 92, 255, .18); } }
+@media (prefers-reduced-motion: reduce) { .admin textarea.flash { animation: none; } }

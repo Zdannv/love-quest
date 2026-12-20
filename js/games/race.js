@@ -239,8 +239,13 @@ export function startRace(stage, p, api) {
       ctx.save(); ctx.translate(16 + pw * Math.min(1, player.z / finish), py + 4); drawFace(ctx, face, 0, 0, 10, p.rider); ctx.restore();
     }
     if (!started) {
-      ctx.font = `600 ${Math.round(21 * k)}px Fredoka, sans-serif`; ctx.fillStyle = '#e8558f'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 5;
-      for (const [t, yy] of [['Tahan & geser jari buat nyetir 👆', H * 0.55], ['tahan = ngegas · salip mepet = bonus', H * 0.61]]) { ctx.strokeText(t, W / 2, yy); ctx.fillText(t, W / 2, yy); }
+      const tips = [['Tahan & geser jari buat nyetir 👆', H * 0.55], ['tahan = ngegas · salip mepet = bonus', H * 0.61]];
+      let fs = Math.round(21 * k);
+      ctx.font = `600 ${fs}px Fredoka, sans-serif`;
+      const widest = Math.max(...tips.map(([t]) => ctx.measureText(t).width));
+      if (widest > W - 32) { fs = Math.floor(fs * (W - 32) / widest); ctx.font = `600 ${fs}px Fredoka, sans-serif`; } // di HP sempit dulu kepotong
+      ctx.fillStyle = '#e8558f'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 5;
+      for (const [t, yy] of tips) { ctx.strokeText(t, W / 2, yy); ctx.fillText(t, W / 2, yy); }
     }
     ctx.font = `700 ${Math.round(22 * k)}px Fredoka, sans-serif`; ctx.lineWidth = 5; ctx.strokeStyle = '#fff';
     for (const f of floats) { ctx.globalAlpha = Math.max(0, f.life); ctx.strokeText(f.text, f.x, f.y); ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y); }
