@@ -189,6 +189,7 @@ export function startStack(stage, p, api) {
 
   reset();
   raf = requestAnimationFrame(loop);
+  if (window.__lqTest) window.__stack = { drop, size, get moving() { return moving; }, get top() { return layers[layers.length - 1]; } };
   return {
     destroy() {
       done = true;

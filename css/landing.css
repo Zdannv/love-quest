@@ -117,17 +117,23 @@
   overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .lq-clips::-webkit-scrollbar { display: none; }
 .lq-clips:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; border-radius: 20px; }
-.lq-clips li { scroll-snap-align: start; }
-.lq-clips figure { margin: 0; overflow: hidden; background: #fff; border-radius: 24px; box-shadow: 0 6px 0 #f6cfe0, 0 16px 30px rgba(160, 60, 120, .1); }
+.lq-clips li { scroll-snap-align: start; display: flex; } /* semua kartu sama tinggi */
+.lq-clips figure { flex: 1; display: flex; flex-direction: column; margin: 0; overflow: hidden; background: #fff; border-radius: 24px; box-shadow: 0 6px 0 #f6cfe0, 0 16px 30px rgba(160, 60, 120, .1); }
 .lq-clips video { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; background: #ffe9f2; }
-.lq-clips figcaption { padding: 10px 12px 13px; }
+.lq-clips figcaption { flex: 1; padding: 10px 12px 13px; }
 .lq-clips b { display: block; font-size: 15.5px; line-height: 1.2; }
 .lq-clips em { display: inline-block; margin-top: 3px; font-style: normal; font-size: 12px; font-weight: 700; color: var(--pink-deep); }
 .lq-clips small { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.35; color: var(--ink-soft); }
 .lq-clip-cta { margin: 14px auto 0; text-align: center; display: grid; justify-items: center; gap: 8px; }
 .lq-clip-cta small { max-width: 320px; font-size: 13px; line-height: 1.4; color: var(--ink-soft); }
+.lq-clips-box { position: relative; }
+.lq-clips-nav { display: none; }
 @media (min-width: 900px) {
-  .lq-clips { grid-auto-flow: row; grid-template-columns: repeat(5, 1fr); margin: 18px 0 0; padding: 6px 0 0; overflow: visible; }
+  .lq-clips { grid-auto-columns: 210px; margin: 18px 0 0; padding: 6px 2px 14px; scroll-padding: 0 2px; }
+  .lq-clips-nav { display: grid; place-items: center; position: absolute; top: 42%; z-index: 2; width: 46px; height: 46px; padding: 0 0 4px; border: 0; border-radius: 50%; cursor: pointer;
+    font: 700 30px/1 inherit; color: var(--pink-deep); background: #fff; box-shadow: 0 4px 0 #f6cfe0, 0 10px 24px rgba(160, 60, 120, .18); }
+  .lq-clips-nav.prev { left: -20px; } .lq-clips-nav.next { right: -20px; }
+  .lq-clips-nav:hover { transform: scale(1.06); }
   .lq-sec#game .lq-hint { display: none; }
 }
 /* tombol beli kecil di bawah "Cobain gratis" + ruang buat bar beli */

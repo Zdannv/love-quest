@@ -142,6 +142,40 @@ const BRAINS = {
 
   // Masak Bareng: koki kedua yang ngerjain pesanan sendiri (ambil bahan, potong, masak, antar ke SAJI).
   // HP kita jadi tuan rumah dapur; bot cuma ngirim posisi (ckp) & aksi (cki), sama kayak HP pasangan.
+  // Puzzle Bareng: bot ikut nyusun. Baca papan dari layar, pilih keping yang salah tempat, tukar ke posisi yang bener.
+  // Keping yang lagi kamu pilih nggak diganggu.
+  puzzle({ emit, every, later, stage, status }) {
+    let busy = false, moves = 0;
+    const tiles = () => [...stage.querySelectorAll('.puzzle-board .tile')];
+    const read = () => {
+      const ts = tiles(), n = Math.round(Math.sqrt(ts.length));
+      return ts.map((t) => { const [x, y] = t.style.backgroundPosition.split(' ').map(parseFloat); return Math.round((y / 100) * (n - 1)) * n + Math.round((x / 100) * (n - 1)); });
+    };
+    const shown = () => Number((document.querySelector('#hud-stats')?.textContent.match(/(\d+)\D*$/) || [])[1]) || 0;
+    every(400, () => {
+      const board = stage.querySelector('.puzzle-board');
+      if (!board || busy || board.classList.contains('solved')) return;
+      const order = read(), mine = tiles().findIndex((t) => t.classList.contains('sel'));
+      const wrong = order.map((v, i) => (v !== i ? i : -1)).filter((i) => i >= 0 && i !== mine && order.indexOf(i) !== mine);
+      if (!wrong.length) return;
+      const pos = pickOne(wrong);
+      busy = true;
+      later(rand(1500, 2500), () => {
+        const from = read().indexOf(pos);
+        emit('pz-sel', { pos: from }); status('milih kepingan 🧩');
+        later(rand(600, 900), () => {
+          const cur = read(), f = cur.indexOf(pos);
+          if (f >= 0 && cur[pos] !== pos && !tiles()[f]?.classList.contains('sel')) {
+            [cur[f], cur[pos]] = [cur[pos], cur[f]];
+            moves = Math.max(moves, shown()) + 1;
+            emit('pz-state', { order: cur, moves }); status('nuker kepingan ✨');
+          } else emit('pz-sel', { pos: -1 });
+          later(300, () => { busy = false; });
+        });
+      });
+    });
+    return {};
+  },
   cook({ emit, every, status }) {
     const { MAP, CRATE, CHOP, COOK, RECIPES, E } = COOK_WORLD;
     const ROWS = MAP.length, COLS = MAP[0].length;

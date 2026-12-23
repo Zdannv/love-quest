@@ -114,6 +114,7 @@ export function startPop(stage, p, api) {
   }
 
   stats();
+  if (window.__lqTest) window.__pop = { holes };
   return {
     destroy() {
       done = true;

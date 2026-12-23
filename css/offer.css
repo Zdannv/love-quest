@@ -20,7 +20,7 @@
 .of-perks { list-style: none; padding: 0; margin: 0 0 14px; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; font-weight: 600; color: #23935b; }
 .of-perks li::before { content: '✓ '; font-weight: 800; }
 a.btn { display: inline-block; text-align: center; text-decoration: none; }
-.of-go { display: block; width: 100%; font-size: 18px; padding: 14px 16px; white-space: nowrap; }
+.btn.of-go { display: block; width: 100%; font-size: clamp(16px, 4.9vw, 19px); padding: 14px 12px; white-space: nowrap; }
 
 /* Bar beli nempel di bawah layar */
 .buy-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 18; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));

@@ -501,6 +501,12 @@ if (CONFIG.demo && 'IntersectionObserver' in window) {
   }), { threshold: 0.5 });
   document.querySelectorAll('.lq-clips video').forEach((v) => io.observe(v));
 }
+// Panah kiri/kanan cuplikan (laptop; di HP tinggal geser)
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-clips]'); if (!b) return;
+  const row = b.parentElement.querySelector('.lq-clips');
+  row?.scrollBy({ left: Number(b.dataset.clips) * row.clientWidth * 0.8, behavior: 'smooth' });
+});
 // Pengumuman dari halaman owner (di landing, di game, atau dua-duanya)
 if (CONFIG.announcement) {
   const a = CONFIG.announcement, here = CONFIG.demo && !CONFIG.showcase ? 'landing' : 'game';
@@ -1240,6 +1246,7 @@ const TRIAL_NET = {
   race: { game: 'race', brain: 'race' },
   balloon: { game: 'balloon', brain: 'balloon' },
   cook: { game: 'cook', brain: 'cook' },
+  puzzle: { game: 'puzzle', brain: 'puzzle' },
 };
 function startTrial(id) {
   const g = trialGame(id);

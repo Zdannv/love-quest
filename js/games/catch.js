@@ -236,6 +236,7 @@ export function startCatch(stage, p, api) {
     api.finish({ win, score, stars: win ? Math.max(1, starsFor(score, p.target)) : 0, detail });
   }
 
+  if (window.__lqTest) window.__catch = { player, get items() { return items; } };
   return {
     destroy() {
       done = true;

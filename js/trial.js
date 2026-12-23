@@ -1,5 +1,5 @@
 // Coba gratis (/?lihat=coba): kenalin produknya, ujungnya ngajak beli.
-// - Satu halaman utama: 11 game unggulan (lawan bot "pasanganmu"), sisanya kekunci, fitur lain diringkas.
+// - Satu halaman utama: 12 game unggulan (lawan bot "pasanganmu"), sisanya kekunci, fitur lain diringkas.
 // - Tiap game cuma 20 detik. Habis waktunya → popup promo (bisa ditutup) → balik ke halaman utama → tawaran lagi.
 // - Nggak ada menu bawah, kode room, atau pilihan mode: tombol yang nempel cuma "Beli".
 import { CONFIG } from './config.js';
@@ -27,11 +27,10 @@ export function renderHub(root) {
         <div class="tr-duo" aria-hidden="true">
           <figure><img src="${FACE_ME}" alt=""><figcaption>Kamu</figcaption></figure>
           <span class="tr-heart">💞</span>
-          <figure class="bot"><img src="${FACE_BOT}" alt=""><figcaption>Pasanganmu <small>🤖 bot</small></figcaption></figure>
+          <figure class="bot"><img src="${FACE_BOT}" alt=""><figcaption>Pasanganmu</figcaption></figure>
         </div>
         <h1>Coba main berdua 🎮</h1>
         <p>Di sini kamu main lawan <b>bot</b> yang jadi "pasanganmu". Kalau udah beli, lawannya <b>pasanganmu beneran</b>, main bareng dari HP masing-masing.</p>
-        <ul class="tr-rules"><li>⏱️ Tiap game <b>${T().seconds} detik</b></li><li>🎁 Gratis, tanpa daftar</li><li>💞 Main berdua, bukan sendirian</li></ul>
       </header>
 
       <section class="tr-sec">
@@ -40,7 +39,7 @@ export function renderHub(root) {
           <li><button type="button" data-trial-play="${g.id}" class="${done.includes(g.id) ? 'done' : ''}">
             <img src="${IMG(g)}" alt="" loading="lazy" decoding="async" width="320" height="400">
             <b>${esc(g.name)}</b><em>${TAG[g.tag] || esc(g.tag)}</em>
-            <i class="tr-go">${done.includes(g.id) ? '✓ udah dicoba' : `▶ ${T().seconds} dtk`}</i>
+            <i class="tr-go">${done.includes(g.id) ? '✓ udah dicoba' : '▶ Main'}</i>
           </button></li>`).join('')}
         </ul>
       </section>
@@ -56,14 +55,10 @@ export function renderHub(root) {
       </section>
 
       <section class="tr-sec">
-        <h2>💌 Selain game, kalian juga dapet</h2>
-        <div class="tr-feats">
-          <button type="button" data-trial-feat="talk"><span>💬</span><b>Deep Talk</b><small>100+ kartu obrolan berdua</small></button>
-          <button type="button" data-trial-feat="pet"><span>🐾</span><b>Peliharaan</b><small>Pet 3D yang dirawat bareng</small></button>
-          <button type="button" data-trial-feat="letter"><span>✉️</span><b>Surat rahasia</b><small>Kebuka setelah namatin level</small></button>
-          <button type="button" data-trial-feat="memo"><span>🏆</span><b>Kenangan</b><small>Skor, rekor & streak berdua</small></button>
+        <h2>👆 Coba juga fitur lainnya</h2>
+        <div class="tr-feats">${[['talk', '💬', 'Deep Talk', '100+ kartu obrolan'], ['pet', '🐾', 'Peliharaan', 'Pet 3D berdua'], ['letter', '✉️', 'Surat rahasia', 'Buat pasanganmu'], ['memo', '🏆', 'Kenangan', 'Skor & streak']].map(([id, ic, t, d]) => `
+          <button type="button" data-trial-feat="${id}"><span>${ic}</span><i class="tr-try">▶ Coba</i><b>${t}</b><small>${d}</small></button>`).join('')}
         </div>
-        <p class="tr-note">Fitur di atas cuma contoh. Di versi kalian, nama, muka, pesan & foto diganti punya kalian.</p>
       </section>
 
       <section class="tr-sec tr-offer">${offerCard()}</section>
@@ -84,7 +79,7 @@ export function makeClock({ screen, stage, seconds, onEnd, sfx, peerText = 'ikut
   const el = document.createElement('div');
   el.className = 'tr-hud';
   el.innerHTML = `<span class="tr-time" role="timer" aria-live="off"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5"/><circle class="p" cx="18" cy="18" r="15.5"/></svg><b>${seconds}</b></span>
-    <span class="tr-peer"><img src="${FACE_BOT}" alt=""><span><b>Pasanganmu</b> <small>🤖 bot</small><i data-peer-status>${esc(peerText)}</i></span></span>`;
+    <span class="tr-peer"><img src="${FACE_BOT}" alt=""><span><b>Pasanganmu</b><i data-peer-status>${esc(peerText)}</i></span></span>`;
   screen.querySelector('.hud')?.after(el);
   const num = el.querySelector('b'), ring = el.querySelector('.p'), stat = el.querySelector('[data-peer-status]');
   let left = seconds, running = false, iv = 0, ended = false;
@@ -117,15 +112,15 @@ export function makeClock({ screen, stage, seconds, onEnd, sfx, peerText = 'ikut
 
 // ---------- Popup promo di dalam game (waktu habis / game selesai) ----------
 export function promoHtml({ game, reason = 'time', result = null }) {
-  const name = esc(game?.name || 'game ini');
+  const name = esc(game?.name || 'game ini'), duel = game?.tag === 'duel';
   const head = reason === 'time'
-    ? `<span class="pm-kick">⏰ ${T().seconds} detik coba habis!</span><h2>Seru kan? Lanjutin bareng dia 💞</h2>`
-    : `<span class="pm-kick">${esc(result?.icon || '🎉')} ${esc(result?.title || 'Selesai!')}</span><h2>Bayangin kalau lawannya dia beneran 💞</h2>`;
+    ? `<span class="pm-kick">⏰ Waktu coba habis!</span><h2>Seru kan? Lanjutin bareng dia 💞</h2>`
+    : `<span class="pm-kick">${esc(result?.icon || '🎉')} ${esc(result?.title || 'Selesai!')}</span><h2>Bayangin kalau ${duel ? 'lawannya' : 'temen mainnya'} dia beneran 💞</h2>`;
   return `
     <div class="pm">
       ${head}
       <div class="pm-duo" aria-hidden="true"><img src="${FACE_ME}" alt=""><span>🎮</span><img src="${FACE_BOT}" alt=""></div>
-      <p>Barusan kamu main <b>${name}</b> lawan bot. Di versi lengkap, kamu mainnya sama <b>pasanganmu</b> dari HP masing-masing, <b>tanpa batas waktu</b>, pakai muka kalian berdua.</p>
+      <p>Barusan kamu main <b>${name}</b> ${duel ? 'lawan' : 'bareng'} bot. Di versi lengkap, kamu mainnya sama <b>pasanganmu</b> dari HP masing-masing, <b>tanpa batas waktu</b>, pakai muka kalian berdua.</p>
       <ul class="pm-list">
         <li>✅ 20+ game berdua & 120 level kebuka semua</li>
         <li>✅ Muka, nama & pesan kalian di dalam game</li>
@@ -170,7 +165,7 @@ export function closeSheet() {
 const BACK_OFFERS = [
   { kicker: '🎁 Masih penasaran?', title: 'Semua game kebuka, main bareng dia', sub: 'Yang barusan kamu coba cuma sebagian kecil. Ini semua yang kamu dapet:' },
   { kicker: '💞 Kado yang beda', title: 'Bikin versi kalian sekarang', sub: 'Akun langsung jadi setelah bayar. Isi nama, foto & pesan sendiri, kirim link-nya ke dia.' },
-  { kicker: '⏱️ Tanpa batas 20 detik', title: 'Main sepuasnya, berdua', sub: 'Sekali bayar, selamanya. Nggak ada langganan bulanan.' },
+  { kicker: '⏱️ Tanpa batas waktu', title: 'Main sepuasnya, berdua', sub: 'Sekali bayar, selamanya. Nggak ada langganan bulanan.' },
 ];
 let backN = 0;
 export function backOffer() { const o = BACK_OFFERS[backN++ % BACK_OFFERS.length]; offerSheet(o); }

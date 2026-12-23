@@ -146,6 +146,7 @@ export function startThrow(stage, p, api) {
     api.finish({ win, stars, score: hits, detail: win ? `Kena ${hits} kali, sisa ${spare} lemparan` : `Kena ${hits} dari ${p.target}` });
   }
 
+  if (window.__lqTest) window.__throw = { target, throwHeart, size, launchY, targetY, R };
   return {
     destroy() {
       done = true;
