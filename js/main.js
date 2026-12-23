@@ -493,13 +493,31 @@ document.querySelectorAll('.tutorial video').forEach((v) => {
 if (CONFIG.demo && $('#lp-prices')) $('#lp-prices').innerHTML = offerCard();
 if (CONFIG.demo && $('#buy-bar')) $('#buy-bar').innerHTML = buyBar();
 document.querySelectorAll('[data-offer-price]').forEach((el) => { el.textContent = rp(offerPrice()); });
-// Cuplikan game di landing: videonya baru dimuat & diputer pas kelihatan (hemat kuota)
-if (CONFIG.demo && 'IntersectionObserver' in window) {
-  const io = new IntersectionObserver((es) => es.forEach((en) => {
+// Cuplikan game di landing (hemat kuota, tapi nggak kosong pas digeser):
+// - poster (webp kecil) baru dimuat pas bagian cuplikan udah deket
+// - video kartu yang kelihatan + 1 kartu di kanan/kirinya diunduh duluan
+// - yang diputer cuma kartu yang beneran kelihatan
+const clipRow = document.querySelector('.lq-clips');
+if (CONFIG.demo && clipRow && 'IntersectionObserver' in window) {
+  const vids = [...clipRow.querySelectorAll('video[data-clip]')];
+  let armed = false, raf = 0;
+  const load = (v) => { if (!v.getAttribute('src')) { v.preload = 'auto'; v.src = v.dataset.clip; } };
+  const prep = () => {
+    const r = clipRow.getBoundingClientRect(), pad = r.width * 0.6;
+    vids.forEach((v) => { const b = v.getBoundingClientRect(); if (b.right > r.left - pad && b.left < r.right + pad) load(v); });
+  };
+  new IntersectionObserver((es, o) => {
+    if (!es.some((e) => e.isIntersecting)) return;
+    o.disconnect(); armed = true;
+    vids.forEach((v) => { v.poster = v.dataset.poster; });
+    prep();
+  }, { rootMargin: '700px 0px' }).observe(clipRow);
+  clipRow.addEventListener('scroll', () => { if (armed && !raf) raf = requestAnimationFrame(() => { raf = 0; prep(); }); }, { passive: true });
+  const seen = new IntersectionObserver((es) => es.forEach((en) => {
     const v = en.target;
-    if (en.isIntersecting) { if (!v.getAttribute('src')) v.src = v.dataset.src; v.play().catch(() => {}); } else v.pause();
-  }), { threshold: 0.5 });
-  document.querySelectorAll('.lq-clips video').forEach((v) => io.observe(v));
+    if (en.isIntersecting) { load(v); v.play().catch(() => {}); } else v.pause();
+  }), { threshold: 0.6 });
+  vids.forEach((v) => seen.observe(v));
 }
 // Panah kiri/kanan cuplikan (laptop; di HP tinggal geser)
 document.addEventListener('click', (e) => {
