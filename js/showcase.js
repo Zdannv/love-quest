@@ -3,9 +3,11 @@
 const IMG = '/img/contoh/';
 
 export const SHOWCASES = {
-  'kirana-arga': {
-    tagline: 'Pakai foto kalian · Tema Biru Langit · 🐹🦊 · lagu Lucu',
-    names: { pasangan: 'Kirana', pengirim: 'Arga' },
+  // Coba gratis dari landing: yang main = "Kamu", lawan / partnernya bot = "Pasanganmu".
+  // Fotonya contoh (gambar AI). Di versi asli, muka & nama ini diganti punya kalian.
+  coba: {
+    tagline: 'Coba gratis · lawan bot dulu',
+    names: { pasangan: 'Kamu', pengirim: 'Pasanganmu' },
     theme: 'sky',
     characters: { pasangan: 'hamster', pengirim: 'fox' },
     music: 'lucu',
@@ -14,26 +16,30 @@ export const SHOWCASES = {
     birthdays: { pasangan: '2015-02-14', pengirim: '2013-05-20' },
     talkCustom: [
       'Kapan pertama kali kamu ngerasa kangen aku?',
-      'Kalau kita ke Bandung lagi, mau ngulang ke mana dulu?',
+      'Kalau kita liburan berdua lagi, mau ke mana dulu?',
     ],
     messages: {
       0: 'Level pertama beres berdua! Liat deh, yang terbang muka kita hehe 📸',
       2: 'Balonnya sampai! Kalau bareng kamu, terbang setinggi apa pun berani 🎈',
     },
-    finalLetter: `Hai Kirana,
+    finalLetter: `Hai sayang,
 
-Selamat udah namatin semua level! Tiap foto di game ini Arga pilih satu-satu, soalnya tiap foto ada ceritanya.
+Ini contoh surat rahasia. Di versi kalian, surat ini kamu yang nulis, dan baru kebuka setelah kalian namatin level bareng.
 
-Makasih udah jadi tempat pulang paling nyaman. Masih banyak level yang mau aku lewatin bareng kamu 💙`,
+Isinya bebas: ucapan anniv, permintaan maaf, atau sekadar "makasih udah ada" 💙`,
   },
 };
+// Link lama (iklan / postingan sebelumnya) tetap jalan
+const ALIAS = { 'kirana-arga': 'coba' };
 
 // Isi CONFIG dari contoh yang dipilih
 export function applyShowcase(CONFIG, id) {
+  id = ALIAS[id] || id;
   const s = SHOWCASES[id];
   if (!s) return false;
   CONFIG.demo = false;
   CONFIG.showcase = id;
+  CONFIG.trialMode = id === 'coba'; // mode coba gratis (lihat js/trial.js)
   CONFIG.slug = `contoh-${id}`;
   CONFIG.names = { ...s.names };
   CONFIG.theme = s.theme;

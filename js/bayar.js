@@ -1,9 +1,10 @@
-// Halaman /bayar: pilih paket → bayar di Midtrans → balik ke sini → login CMS langsung muncul.
+// Halaman /bayar: 1 paket (semua fitur) → bayar di Midtrans → balik ke sini → login CMS langsung muncul.
 // Kode rahasia pesanan disimpen di HP ini aja, jadi cuma yang bayar yang bisa ambil login-nya.
 import { CONFIG } from './config.js';
 import { esc } from './util.js';
 import { loadSite } from './site.js';
 import { track as trackEvent } from './track.js';
+import { offerList, offerTotalBox, offerPrice } from './offer.js';
 
 const $ = (s) => document.querySelector(s);
 const { url, anonKey } = CONFIG.cloud;
@@ -11,7 +12,7 @@ const FN = `${url.replace(/\/$/, '')}/functions/v1/${CONFIG.checkout?.fn || 'che
 const KEY = (id) => `lq-order-${id}`;
 const rupiah = (n) => `Rp${n.toLocaleString('id-ID')}`;
 await loadSite();
-const PRICE = { basic: CONFIG.prices?.basic || 29000, custom: CONFIG.prices?.custom || 49000 };
+const PRICE = { basic: CONFIG.prices?.basic || 29000, custom: offerPrice() }; // yang dijual cuma paket 'custom' (semua fitur)
 const wa = (t) => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(t)}`;
 
 async function call(body) {
@@ -24,7 +25,7 @@ const show = (id) => ['#pay-form', '#pay-wait', '#pay-done', '#pay-fail'].forEac
 
 // ---------- Formulir ----------
 const params = new URLSearchParams(location.search);
-let plan = params.get('paket') === 'custom' ? 'custom' : 'basic';
+const plan = 'custom'; // cuma 1 paket sekarang (link lama ?paket=basic ikut jadi paket lengkap)
 let promo = null; // { code, discount, final } kalau kode promo berlaku
 
 // ---------- Kode promo ----------
@@ -46,19 +47,13 @@ function renderAmount() {
   $('#pay-amt').innerHTML = promo ? `<s>${rupiah(full)}</s> ${rupiah(promo.final)}` : rupiah(full);
 }
 function renderPlans() {
-  $('#pay-plans').innerHTML = CONFIG.packages.map((pk, i) => {
-    const id = i ? 'custom' : 'basic';
-    return `<label class="pay-plan ${plan === id ? 'on' : ''}"><input type="radio" name="plan" value="${id}" ${plan === id ? 'checked' : ''}>
-      <span class="pp-head"><b>${esc(pk.name)}</b><em>${esc(pk.price)}</em></span>
-      <ul>${(pk.highlights || []).slice(0, 4).map((f) => `<li>${esc(f)}</li>`).join('')}</ul></label>`;
-  }).join('');
+  $('#pay-plans').innerHTML = `<div class="pay-offer"><div class="po-head"><b>${esc(CONFIG.offer?.name || 'Love Quest')}</b><span>semua fitur · sekali bayar, selamanya</span></div>${offerList()}${offerTotalBox()}</div>`;
   renderAmount();
 }
-$('#pay-plans').addEventListener('change', (e) => { plan = e.target.value; renderPlans(); if ($('#pay-code').value.trim()) checkPromo($('#pay-code').value); });
 $('#pay-apply').addEventListener('click', () => checkPromo($('#pay-code').value));
 $('#pay-promo-toggle').addEventListener('click', () => { $('#pay-promo').hidden = false; $('#pay-promo-toggle').hidden = true; $('#pay-code').focus(); });
 $('#pay-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); checkPromo($('#pay-code').value); } });
-$('#pay-wa').href = wa('Halo! Aku mau pesan Love Quest 💖');
+$('#pay-help').href = wa('Halo! Aku mau tanya soal Love Quest 💖'); // WhatsApp cuma buat tanya-tanya, bayarnya otomatis
 $('#pf-wa').href = wa('Halo! Aku udah coba bayar Love Quest tapi belum berhasil, bisa dibantu? 🙏');
 
 $('#pay-form').addEventListener('submit', async (e) => {
@@ -67,7 +62,7 @@ $('#pay-form').addEventListener('submit', async (e) => {
   err.hidden = true; btn.disabled = true; btn.textContent = 'Nyiapin pembayaran…';
   try {
     const r = await call({ action: 'create', plan, promo: promo?.code || undefined, email: $('#pay-email').value, names: { pengirim: $('#pay-pengirim').value, pasangan: $('#pay-pasangan').value } });
-    try { localStorage.setItem(KEY(r.order_id), r.secret); localStorage.setItem('lq-order-last', r.order_id); localStorage.setItem('lq-order-last-at', String(Date.now())); } catch {}
+    try { localStorage.setItem(KEY(r.order_id), r.secret); localStorage.setItem(`${KEY(r.order_id)}-pay`, JSON.stringify({ url: r.redirect_url, at: Date.now() })); localStorage.setItem('lq-order-last', r.order_id); localStorage.setItem('lq-order-last-at', String(Date.now())); } catch {}
     trackEvent('bayar_submit');
     location.href = r.redirect_url;
   } catch (x) {
@@ -77,7 +72,9 @@ $('#pay-form').addEventListener('submit', async (e) => {
 });
 
 // ---------- Habis bayar ----------
+let run = 0;
 async function track(orderId) {
+  const me = ++run;
   let secret = null;
   try { secret = localStorage.getItem(KEY(orderId)); } catch {}
   if (!secret) {
@@ -89,11 +86,15 @@ async function track(orderId) {
   }
   // Login yang udah pernah diambil di HP ini: tampilin lagi tanpa bikin password baru
   try { const saved = JSON.parse(localStorage.getItem(`${KEY(orderId)}-login`)); if (saved) { done(saved); return; } } catch {}
-  show('#pay-wait');
+  show('#pay-wait'); waitView(false);
+  // Balik dari Midtrans dengan status sukses → tungguin; selain itu (belum bayar / VA belum ditransfer) langsung kasih pilihan
+  const justPaid = ['settlement', 'capture'].includes(params.get('transaction_status'));
   const t0 = Date.now();
+  let first = true;
   for (;;) {
     let r;
     try { r = await call({ action: 'status', order_id: orderId, secret }); } catch (x) { r = { status: 'error', msg: x.message }; }
+    if (me !== run) return; // udah ada pengecekan yang lebih baru
     if (r.status === 'paid') {
       const login = await call({ action: 'claim', order_id: orderId, secret });
       try { localStorage.setItem(`${KEY(orderId)}-login`, JSON.stringify(login)); } catch {}
@@ -107,12 +108,26 @@ async function track(orderId) {
       $('#pf-wa').href = wa(`Halo! Pembayaran Love Quest-ku udah masuk (kode ${orderId}), tapi akunnya belum jadi 🙏`);
       return;
     }
-    if (Date.now() - t0 > 90000) { // pembayaran belum dilakukan (misalnya transfer bank yang masih nunggu)
-      $('#pay-wait-txt').textContent = 'Pembayaranmu belum masuk. Kalau pakai transfer bank/VA, selesain dulu bayarnya, terus tap Cek lagi.';
-      $('#pay-recheck').hidden = false; return;
-    }
+    if (r.status === 'error' && first) { waitView(true, orderId, `Nggak bisa ngecek pesanan sekarang (${r.msg}). Coba Cek lagi bentar ya.`); }
+    else if (first && !justPaid) waitView(true, orderId); // belum dibayar: jangan muter terus, tetep ngecek diem-diem
+    first = false;
+    if (Date.now() - t0 > 90000) { waitView(true, orderId); return; }
     await new Promise((res) => setTimeout(res, 3000));
+    if (me !== run) return;
   }
+}
+// Tampilan "belum dibayar": lanjut bayar (link Midtrans yang sama, berlaku ~24 jam), cek lagi, atau pesan baru
+function waitView(unpaid, orderId, msg) {
+  $('#pay-spin').hidden = unpaid;
+  $('#pay-wait-title').textContent = unpaid ? 'Pesananmu belum dibayar' : 'Ngecek pembayaran…';
+  let pay = null;
+  try { pay = JSON.parse(localStorage.getItem(`${KEY(orderId)}-pay`)); } catch {}
+  const canResume = unpaid && pay?.url && Date.now() - pay.at < 23 * 3600e3;
+  $('#pay-wait-txt').textContent = msg || (!unpaid ? 'Biasanya cuma beberapa detik. Jangan tutup halaman ini ya.'
+    : canResume ? 'Tap Lanjut bayar buat selesain pembayarannya. Kalau barusan udah transfer/scan QRIS, tunggu sebentar terus tap Cek lagi.'
+    : 'Kalau barusan udah transfer/scan QRIS, tunggu sebentar terus tap Cek lagi. Belum bayar? Bikin pesanan baru aja.');
+  $('#pay-resume').hidden = !canResume; if (canResume) $('#pay-resume').href = pay.url;
+  $('#pay-recheck').hidden = !unpaid; $('#pay-new').hidden = !unpaid;
 }
 function done(l) {
   show('#pay-done');
@@ -124,7 +139,17 @@ function done(l) {
     try { await navigator.clipboard.writeText(text); $('#pd-copy').textContent = '✅ Disalin'; } catch { $('#pd-copy').textContent = 'Salin manual ya'; }
   };
 }
-$('#pay-recheck').addEventListener('click', () => { $('#pay-recheck').hidden = true; $('#pay-wait-txt').textContent = 'Ngecek lagi…'; track(params.get('order')); });
+let rechecking = false;
+$('#pay-recheck').addEventListener('click', async () => {
+  if (rechecking) return; rechecking = true;
+  const id = params.get('order'), btn = $('#pay-recheck');
+  btn.disabled = true; btn.textContent = 'Ngecek…';
+  let st = null;
+  try { st = (await call({ action: 'status', order_id: id, secret: localStorage.getItem(KEY(id)) })).status; } catch {}
+  btn.disabled = false; btn.textContent = 'Udah bayar? Cek lagi'; rechecking = false;
+  if (st && st !== 'pending') { params.set('transaction_status', 'settlement'); track(id); }
+  else $('#pay-wait-txt').textContent = 'Belum masuk juga. Kalau pakai VA/QRIS, kadang perlu 1–2 menit, coba cek lagi ya.';
+});
 
 // Pesanan terakhir di HP ini (misalnya bayar VA di aplikasi bank terus nggak balik ke sini): tawarin lanjutin
 function forgetLast(orderId) { try { if (localStorage.getItem('lq-order-last') === orderId) { localStorage.removeItem('lq-order-last'); localStorage.removeItem('lq-order-last-at'); } } catch {} }
@@ -141,13 +166,13 @@ async function offerLast() {
   el.innerHTML = st === 'paid'
     ? `<b>🎉 Pesananmu udah lunas!</b><span>Tap buat lihat login CMS kamu · ${esc(id)}</span>`
     : st === 'need_help' ? `<b>Pesananmu perlu dibantu admin</b><span>Tap buat lihat detailnya · ${esc(id)}</span>`
-    : `<b>Lanjutin pesanan sebelumnya?</b><span>Udah bayar? Tap buat cek & ambil login · ${esc(id)}</span>`;
+    : `<b>Lanjutin pesanan sebelumnya?</b><span>Tap buat lanjut bayar, atau ambil login kalau udah bayar · ${esc(id)}</span>`;
   $('#pay-form').prepend(el);
 }
 
 if (params.get('order')) track(params.get('order'));
 else {
   renderPlans(); show('#pay-form'); trackEvent('bayar_view', { once: true });
-  offerLast();
+  if (!params.has('baru')) offerLast();
   if (params.get('promo')) { $('#pay-promo').hidden = false; $('#pay-promo-toggle').hidden = true; $('#pay-code').value = params.get('promo').toUpperCase(); checkPromo(params.get('promo')); }
 }

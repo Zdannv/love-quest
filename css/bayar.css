@@ -64,3 +64,18 @@ body.pay { overflow-x: hidden; }
 .pay-last.paid { background: #eafbf1; box-shadow: inset 0 0 0 2px #9fe3bb; color: #145c36; }
 .pay-last b { font-size: 15.5px; }
 .pay-last span { font-size: 12.5px; overflow-wrap: anywhere; }
+.pay-wait-act { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.pay-wait-act:not(:has(> :not([hidden]))) { display: none; }
+.pay-wait-act .btn { text-align: center; text-decoration: none; }
+.pay-wait-act .link-btn { align-self: center; }
+
+/* 1 paket: ringkasan fitur + nilai dicoret (komponen dari css/offer.css) */
+.pay-offer { border-radius: 22px; padding: 14px 14px 2px; background: #fff7fb; box-shadow: inset 0 0 0 2px #ffd6e7; }
+.po-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 12px; }
+.po-head b { font-size: 18px; }
+.po-head span { font-size: 12.5px; font-weight: 600; color: var(--ink-soft); }
+.pay-offer .of-list { gap: 8px; }
+.pay-offer .of-list li { font-size: 13.5px; }
+.pay-offer .of-pay b { font-size: 30px; }
+.pay-help { margin: 0; text-align: center; font-size: 13.5px; color: var(--ink-soft); }
+.pay-help a { color: var(--pink-deep); font-weight: 600; }

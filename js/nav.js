@@ -43,7 +43,7 @@ export function setupNav() {
   const badge = document.querySelector('#kita-badge');
   function sync() {
     const scr = active();
-    const on = SHOW_ON.includes(scr) && !document.body.classList.contains('is-demo') && !document.body.classList.contains('booting');
+    const on = SHOW_ON.includes(scr) && !['is-demo', 'is-trial', 'booting'].some((c) => document.body.classList.contains(c)); // coba gratis: tanpa menu bawah
     bar.classList.toggle('show', on);
     document.body.classList.toggle('has-tabbar', on);
     bar.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', tabs.find((t) => t.id === b.dataset.tab).screens.includes(scr)));

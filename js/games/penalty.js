@@ -326,6 +326,7 @@ export function startPenalty(stage, p, api) {
     api.finish({ win: a > b, draw: a === b, myGoals: a, oppGoals: b });
   }
 
+  if (window.__lqTest) window.__penalty = { G, choose, get phase() { return phase; }, get mine() { return mine; }, get shooting() { return iShoot(turn); } };
   return {
     destroy() {
       done = true;

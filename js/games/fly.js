@@ -235,6 +235,7 @@ export function startFly(stage, p, api) {
     api.finish({ win, stars, detail: win ? `Lewat ${passed} tiang, dapet ${collected} 💖` : `Lewat ${passed} dari ${p.target} tiang` });
   }
 
+  if (window.__lqTest) window.__fly = { owl, flap, pillarW, get pillars() { return pillars; }, get H() { return H; }, floorY };
   return {
     destroy() {
       done = true;

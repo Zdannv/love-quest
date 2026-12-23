@@ -25,6 +25,8 @@ export function applySite(s) {
   if (pr.basic) CONFIG.packages[0].price = rupiah(pr.basic);
   if (pr.custom) CONFIG.packages[1].price = rupiah(pr.custom);
   CONFIG.prices = { basic: Number(pr.basic) || 29000, custom: Number(pr.custom) || 49000, upgrade: Number(pr.upgrade) || 20000 };
+  // Paket jualan satu-satunya = paket 'custom' (semua fitur); harganya ikut setelan owner
+  if (pr.custom && CONFIG.offer) CONFIG.offer.price = Number(pr.custom);
   const c = s.contact || {};
   if (c.whatsapp) {
     CONFIG.whatsapp = String(c.whatsapp).replace(/\D/g, '').replace(/^0/, '62');

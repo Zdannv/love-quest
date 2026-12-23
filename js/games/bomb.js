@@ -68,7 +68,9 @@ export function startBomb(stage, p, api) {
     } else {
       players = [mk(0, { img: loadImage(p.face), emoji: p.emoji || '😊', name: p.name || 'Kamu', ring: '#ff8fb7', toon: p.toon || 'f' })];
       const bots = [['🤖', 'Robot'], ['🦊', 'Rubah'], ['🐻', 'Beruang']];
-      for (let i = 1; i <= (p.bots || 3); i++) players.push(mk(i, { img: null, emoji: bots[i - 1][0], name: bots[i - 1][1], ring: '#c9b6ff', bot: true, toon: i % 2 ? 'm' : 'f' }));
+      // Coba gratis (p.botPartner): lawannya 1 bot yang pakai muka & nama "pasanganmu"
+      if (p.botPartner) players.push(mk(1, { img: loadImage(p.oppFace), emoji: p.oppEmoji || '😈', name: p.oppName || 'Lawan', ring: '#9fb4ff', bot: true, toon: p.oppToon || 'm' }));
+      else for (let i = 1; i <= (p.bots || 3); i++) players.push(mk(i, { img: null, emoji: bots[i - 1][0], name: bots[i - 1][1], ring: '#c9b6ff', bot: true, toon: i % 2 ? 'm' : 'f' }));
     }
     bombs = []; flames = []; powers = []; time = ROUND; state = 'intro'; stateT = 0; roundResult = null; rain = { n: 0, next: 50, warn: null };
   }

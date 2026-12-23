@@ -20,6 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/offer.css">
   <link rel="stylesheet" href="/css/bayar.css">
 </head>
 <body class="pay">
@@ -46,16 +47,19 @@
       <p class="pay-err" id="pay-err" hidden></p>
       <button class="btn big" id="pay-go" type="submit">Bayar <span id="pay-amt"></span> ▶</button>
       <small class="pay-note">Dengan membayar, kamu setuju dengan <a href="/syarat" target="_blank">Syarat &amp; Ketentuan</a>, <a href="/privasi" target="_blank">Kebijakan Privasi</a>, dan <a href="/refund" target="_blank">Kebijakan Refund</a>.</small>
-      <div class="pay-or"><span>atau</span></div>
-      <a class="wa-btn" id="pay-wa" target="_blank" rel="noopener"><svg class="wa-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.6.3-.2.2-.8.8-.8 2s.9 2.3 1 2.5c.1.2 1.7 2.6 4.2 3.6 1.6.7 2.2.7 3 .6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.2-.2-.4-.3z"/></svg><span><b>Pesan lewat WhatsApp</b><small>Bayar pakai QRIS / transfer, akunnya dibikinin admin</small></span></a>
+      <p class="pay-help">Ada yang mau ditanyain dulu? <a id="pay-help" target="_blank" rel="noopener">Chat admin di WhatsApp</a></p>
     </form>
 
     <!-- 2. Habis bayar: nunggu / berhasil / gagal -->
     <section class="pay-card" id="pay-wait" hidden>
-      <div class="pay-spin"></div>
-      <h1>Ngecek pembayaran…</h1>
+      <div class="pay-spin" id="pay-spin"></div>
+      <h1 id="pay-wait-title">Ngecek pembayaran…</h1>
       <p class="pay-sub" id="pay-wait-txt">Biasanya cuma beberapa detik. Jangan tutup halaman ini ya.</p>
-      <button class="btn ghost" id="pay-recheck" type="button" hidden>Cek lagi</button>
+      <div class="pay-wait-act">
+        <a class="btn big" id="pay-resume" hidden>Lanjut bayar ▶</a>
+        <button class="btn ghost" id="pay-recheck" type="button" hidden>Udah bayar? Cek lagi</button>
+        <a class="link-btn" id="pay-new" href="/bayar?baru=1" hidden>Bikin pesanan baru</a>
+      </div>
     </section>
     <section class="pay-card pay-done" id="pay-done" hidden>
       <div class="pay-big">🎉</div>

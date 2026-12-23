@@ -1,0 +1,39 @@
+/* Kartu harga 1 paket (nilai tiap fitur dicoret → total → harga bayar) + bar beli yang nempel di bawah.
+   Dipakai di landing, coba gratis & /bayar (lihat js/offer.js). */
+
+.of-card { position: relative; max-width: 470px; margin: 0 auto; padding: 22px 18px 20px; text-align: left; background: #fff; border-radius: 28px;
+  box-shadow: 0 0 0 3px var(--pink), 0 8px 0 var(--pink-deep), 0 22px 40px rgba(232, 85, 143, .2); }
+.of-kicker { display: inline-block; padding: 4px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--pink-deep); background: #fff0f7; }
+.of-head h3 { margin: 8px 0 14px; font-size: 25px; line-height: 1.15; }
+.of-list { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 10px; }
+.of-list li { display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 10px; font-size: 14.5px; line-height: 1.3; color: var(--ink); }
+.of-ic { width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center; font-size: 17px; background: linear-gradient(145deg, #ffe3ef, #efe4ff); }
+.of-val { font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--ink-soft); text-decoration-color: #ff4d6d; text-decoration-thickness: 2px; }
+.of-total { position: relative; margin: 4px 0 12px; padding: 14px 16px 12px; border-radius: 20px; background: linear-gradient(160deg, #fff7fb, #ffe9f3); border: 2px dashed #ffb3cf; }
+.of-sum { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 600; color: var(--ink-soft); }
+.of-sum s { text-decoration-color: #ff4d6d; text-decoration-thickness: 2px; }
+.of-pay { display: flex; flex-direction: column; margin-top: 8px; }
+.of-pay span { font-size: 14px; font-weight: 700; color: var(--ink); }
+.of-pay b { margin: 2px 0 3px; font-size: 40px; line-height: 1; color: var(--pink-deep); letter-spacing: -.5px; }
+.of-pay em { font-style: normal; font-size: 12.5px; font-weight: 600; color: var(--ink-soft); }
+.of-badge { position: absolute; top: -13px; right: 14px; padding: 4px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 800; color: #6b4a00; background: #ffd34d; box-shadow: 0 2px 0 #e0b21f; rotate: 3deg; }
+.of-perks { list-style: none; padding: 0; margin: 0 0 14px; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; font-weight: 600; color: #23935b; }
+.of-perks li::before { content: '✓ '; font-weight: 800; }
+a.btn { display: inline-block; text-align: center; text-decoration: none; }
+.of-go { display: block; width: 100%; font-size: 18px; padding: 14px 16px; white-space: nowrap; }
+
+/* Bar beli nempel di bawah layar */
+.buy-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 18; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  transform: translateY(120%); transition: transform .3s ease; pointer-events: none; }
+.buy-bar.show { transform: none; pointer-events: auto; }
+.buy-bar[hidden] { display: none; }
+.buy-bar-in { display: flex; align-items: center; gap: 12px; max-width: 560px; margin: 0 auto; padding: 9px 9px 9px 16px; border-radius: 22px; background: #fff;
+  box-shadow: 0 0 0 2px var(--pink-soft), 0 12px 30px rgba(120, 40, 100, .25); }
+.bb-price { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.1; }
+.bb-price s { font-size: 12.5px; font-weight: 600; color: var(--ink-soft); text-decoration-color: #ff4d6d; text-decoration-thickness: 2px; }
+.bb-price b { font-size: 22px; color: var(--pink-deep); }
+.bb-price small { font-size: 11.5px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bb-go { flex: none; font-size: 16.5px; padding: 12px 22px; }
+
+/* Landing: sekarang cuma 1 paket, jadi kartunya di tengah (bukan grid 2 kolom) */
+.lp-prices#lp-prices { display: block; grid-template-columns: none; }

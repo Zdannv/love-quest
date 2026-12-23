@@ -111,3 +111,27 @@
   .lq-chat.anim > :not(.lq-chat-top) { opacity: 1; translate: none; }
   .lq-chat.anim.play > :not(.lq-chat-top) { animation: none; }
 }
+
+/* ---------- game: cuplikan video (diputer pas kelihatan) + ajakan coba ---------- */
+.lq-clips { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: min(58%, 230px); gap: 12px; margin: 18px -16px 0; padding: 6px 16px 14px;
+  overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.lq-clips::-webkit-scrollbar { display: none; }
+.lq-clips:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; border-radius: 20px; }
+.lq-clips li { scroll-snap-align: start; }
+.lq-clips figure { margin: 0; overflow: hidden; background: #fff; border-radius: 24px; box-shadow: 0 6px 0 #f6cfe0, 0 16px 30px rgba(160, 60, 120, .1); }
+.lq-clips video { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; background: #ffe9f2; }
+.lq-clips figcaption { padding: 10px 12px 13px; }
+.lq-clips b { display: block; font-size: 15.5px; line-height: 1.2; }
+.lq-clips em { display: inline-block; margin-top: 3px; font-style: normal; font-size: 12px; font-weight: 700; color: var(--pink-deep); }
+.lq-clips small { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.35; color: var(--ink-soft); }
+.lq-clip-cta { margin: 14px auto 0; text-align: center; display: grid; justify-items: center; gap: 8px; }
+.lq-clip-cta small { max-width: 320px; font-size: 13px; line-height: 1.4; color: var(--ink-soft); }
+@media (min-width: 900px) {
+  .lq-clips { grid-auto-flow: row; grid-template-columns: repeat(5, 1fr); margin: 18px 0 0; padding: 6px 0 0; overflow: visible; }
+  .lq-sec#game .lq-hint { display: none; }
+}
+/* tombol beli kecil di bawah "Cobain gratis" + ruang buat bar beli */
+.lp-buy-link { display: block; margin-top: 10px; font-size: 14px; font-weight: 600; color: var(--ink-soft); text-decoration: none; }
+.lp-buy-link b { color: var(--pink-deep); }
+.lp-buy-link:hover { color: var(--pink-deep); }
+.lp { padding-bottom: 96px; }

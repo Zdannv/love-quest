@@ -30,7 +30,54 @@ export const CONFIG = {
   orderUrl: 'https://wa.me/6285136086902?text=' + encodeURIComponent('Halo! Aku mau pesan Love Quest 💖'),
   // Bayar otomatis (Midtrans, lihat supabase/functions/checkout). Nyalain kalau edge function + key Midtrans udah siap.
   checkout: { enabled: true, fn: 'checkout' },
-  whatsapp: '6285136086902', // dipakai juga di CMS buat bayar / upgrade paket
+  whatsapp: '6285136086902', // cuma buat kontak/bantuan (bayar semuanya otomatis lewat /bayar)
+
+  // Jualan sekarang cuma 1 paket: semua fitur (paket 'custom' di database), sekali bayar, selamanya.
+  // Harganya ikut pengaturan owner (prices.custom), cadangannya 99.000.
+  // `value` = nilai tiap fitur buat disusun di kartu harga (dicoret, lalu ditotal). Ini nilai fitur, bukan klaim "harga lama".
+  offer: {
+    name: 'Love Quest Lengkap',
+    price: 99000,
+    items: [
+      { icon: '🎮', text: '120 level petualangan + 20+ game duel & co-op berdua', value: 79000 },
+      { icon: '😆', text: 'Muka kalian jadi karakter di game', value: 49000 },
+      { icon: '💌', text: 'Pesan tiap level & surat rahasia, isi sendiri lewat CMS', value: 39000 },
+      { icon: '💬', text: '100+ kartu Deep Talk buat ngobrol berdua', value: 29000 },
+      { icon: '🐾', text: 'Pet 3D (16 hewan), streak & notif ngajak main', value: 29000 },
+      { icon: '🎨', text: 'Logo app pakai foto kalian, 6 tema & 4 lagu', value: 25000 },
+    ],
+    perks: ['Sekali bayar, akses selamanya', 'Akun langsung jadi otomatis', 'Bisa diedit kapan aja'],
+  },
+
+  // Coba gratis: 11 game unggulan lawan bot "pasanganmu", tiap game 20 detik. Sisanya kekunci.
+  // how: 'solo' = versi sendirian yang udah ada lawan botnya, 'net' = versi berdua dengan bot pura-pura jadi pasangan
+  trial: {
+    seconds: 20,
+    games: [
+      { id: 'pillow', name: 'Perang Bantal', img: 'bantal', tag: 'duel', how: 'solo' },
+      { id: 'sumo', name: 'Sumo Gemoy', img: 'sumo', tag: 'duel', how: 'solo' },
+      { id: 'balloon', name: 'Balon Berdua', img: 'balon', tag: 'co-op', how: 'net' },
+      { id: 'cook', name: 'Masak Bareng', img: 'masak', tag: 'co-op', how: 'solo' },
+      { id: 'fly', name: 'Terbang Berdua', img: 'terbang', tag: 'co-op', how: 'net' },
+      { id: 'penalty', name: 'Adu Penalti', img: 'penalti', tag: 'duel', how: 'solo' },
+      { id: 'bomb', name: 'Bom Cinta', img: 'bom', tag: 'duel', how: 'solo' },
+      { id: 'stackco', name: 'Susun Kue Berdua', img: 'kue', tag: 'co-op', how: 'net' },
+      { id: 'memory', name: 'Kartu Kembar', img: 'kartu', tag: 'gantian', how: 'net' },
+      { id: 'popco', name: 'Tap si Imut Berdua', img: 'pop', tag: 'co-op', how: 'net' },
+      { id: 'race', name: 'Ngebut Pulang', img: 'balapan', tag: 'duel', how: 'net' },
+    ],
+    locked: [
+      { id: 'fight', name: 'Gelut Sayang', img: 'gelut', tag: 'duel' },
+      { id: 'coop', name: 'Jalan Pulang Berdua', img: 'coop', tag: 'co-op' },
+      { id: 'math', name: 'Adu Hitung', img: 'hitung', tag: 'duel' },
+      { id: 'tebak', name: 'Tebak Pasangan', img: 'kuis', tag: 'kenalan' },
+      { id: 'puzzle', name: 'Puzzle Bareng', img: 'puzzle', tag: 'co-op' },
+      { id: 'throwco', name: 'Lempar Hati Berdua', img: 'lempar', tag: 'co-op' },
+      { id: 'catchco', name: 'Tangkap Cinta Berdua', img: 'tangkap', tag: 'co-op' },
+      { id: 'simonco', name: 'Ingat Urutan Bareng', img: 'urutan', tag: 'co-op' },
+      { id: 'odd', name: 'Cari yang Beda', img: 'beda', tag: 'adu cepet' },
+    ],
+  },
 
   // Model: sekali bayar, akses selamanya (nggak ada biaya bulanan).
   // Upgrade Love Quest → Premium = bayar selisihnya (Rp20.000).

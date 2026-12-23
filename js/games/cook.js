@@ -36,6 +36,8 @@ const final = (it) => it && it.k !== 'plate' && it.s !== 'gosong' && (it.k === '
 const sameDish = (items, need) => items.length === need.length && items.map((i) => `${i.k}:${i.s}`).sort().join() === [...need].sort().join();
 const kindAt = (x, y) => (x < 0 || y < 0 || x >= COLS || y >= ROWS ? '#' : MAP[y][x]);
 const walkable = (x, y) => kindAt(x, y) === '.';
+// Isi dapur buat bot koki di Coba gratis (js/trial-bots.js)
+export const COOK_WORLD = { MAP, CRATE, CHOP, COOK, RECIPES, E };
 
 export function startCook(stage, p, api) {
   const duel = p.duel || null;
