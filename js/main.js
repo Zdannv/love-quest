@@ -27,6 +27,7 @@ import { shareCard } from './share.js';
 import { applySettings, openSettings } from './settings.js';
 import { esc, pick, shuffle } from './util.js';
 import { offerCard, buyBar, rp, offerPrice } from './offer.js';
+import { initPixel, px, offerData } from './pixel.js';
 import { renderHub, mountBuyBar, makeClock, promoHtml, offerSheet, closeSheet, backOffer, lockedOffer, trialGame, lockedGame, markPlayed } from './trial.js';
 import { setRole } from './profile.js';
 
@@ -557,9 +558,9 @@ if (CONFIG.demo && !CONFIG.showcase && $('.lp')) {
     }).catch(() => {});
 }
 document.addEventListener('click', (e) => {
-  if (e.target.closest('[data-try]')) { track('try_click'); $('#btn-play').click(); return; }
-  if (e.target.closest('[data-try-link]')) track('try_click'); // link ke halaman coba gratis
-  if (e.target.closest('a[data-buy]')) { track('paket_open'); sfx('click'); }
+  if (e.target.closest('[data-try]')) { track('try_click'); px('KlikCoba'); $('#btn-play').click(); return; }
+  if (e.target.closest('[data-try-link]')) { track('try_click'); px('KlikCoba'); } // link ke halaman coba gratis
+  if (e.target.closest('a[data-buy]')) { track('paket_open'); px('AddToCart', { ...offerData(offerPrice()), dari: CONFIG.showcase ? 'coba' : 'landing' }); sfx('click'); }
 });
 // Bar beli di bawah landing: muncul setelah lewat tombol di hero, ngumpet pas kartu harga kelihatan (biar nggak dobel)
 if (CONFIG.demo && !CONFIG.showcase && $('#buy-bar') && 'IntersectionObserver' in window) {
@@ -595,6 +596,12 @@ if (CONFIG.demo && !CONFIG.showcase && $('.lp')) {
     apply();
   }
 }
+// Meta Pixel cuma di halaman jualan (landing & coba gratis), bukan di game/CMS pembeli
+if ((CONFIG.demo && !CONFIG.slug) || CONFIG.trialMode) {
+  initPixel();
+  if (CONFIG.showcase) px('StartTrial', { value: 0, currency: 'IDR' }, { once: 'coba' });
+  else px('ViewContent', offerData(offerPrice()), { once: 'landing' });
+}
 if (CONFIG.demo && !CONFIG.showcase) track('landing_view', { once: true });
 if (CONFIG.slug) track('game_open', { once: true });
 
@@ -610,7 +617,7 @@ function showPackages() {
 const waLink = (t) => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(t)}`;
 const fillWa = (root = document) => root.querySelectorAll('[data-wa]').forEach((a) => { a.href = waLink(a.dataset.wa); });
 fillWa();
-document.addEventListener('click', (e) => { const a = e.target.closest('[data-wa]'); if (!a) return; a.href = waLink(a.dataset.wa); track('wa_click'); });
+document.addEventListener('click', (e) => { const a = e.target.closest('[data-wa]'); if (!a) return; a.href = waLink(a.dataset.wa); track('wa_click'); px('Contact'); });
 document.addEventListener('click', (e) => {
   if (!e.target.closest('[data-paket]')) return;
   track('paket_open');
@@ -1268,7 +1275,8 @@ const TRIAL_NET = {
 };
 function startTrial(id) {
   const g = trialGame(id);
-  if (!g) { lockedOffer(id); return; }
+  if (!g) { lockedOffer(id); px('KlikGameTerkunci', { game: id }); return; }
+  px('CobaGame', { game: g.name });
   markPlayed(id);
   closeSheet();
   if (!TRIAL_NET[id]) {
@@ -1341,6 +1349,7 @@ function trialFinish(token, g, r = {}) {
   }, 800);
 }
 function trialPromo(g, reason, result = null) {
+  px('PromoCoba', { game: g?.name, alasan: reason === 'time' ? 'waktu habis' : 'game selesai' });
   closeSheet();
   modal.querySelector('.modal-card').innerHTML = promoHtml({ game: g, reason, result });
   modal.classList.remove('hidden');

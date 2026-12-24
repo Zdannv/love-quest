@@ -4,6 +4,7 @@ import { CONFIG } from './config.js';
 import { esc } from './util.js';
 import { loadSite } from './site.js';
 import { track as trackEvent } from './track.js';
+import { initPixel, px, pxIds, offerData } from './pixel.js';
 import { offerList, offerTotalBox, offerPrice } from './offer.js';
 
 const $ = (s) => document.querySelector(s);
@@ -12,6 +13,7 @@ const FN = `${url.replace(/\/$/, '')}/functions/v1/${CONFIG.checkout?.fn || 'che
 const KEY = (id) => `lq-order-${id}`;
 const rupiah = (n) => `Rp${n.toLocaleString('id-ID')}`;
 await loadSite();
+initPixel();
 const PRICE = { basic: CONFIG.prices?.basic || 29000, custom: offerPrice() }; // yang dijual cuma paket 'custom' (semua fitur)
 const wa = (t) => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(t)}`;
 
@@ -61,9 +63,11 @@ $('#pay-form').addEventListener('submit', async (e) => {
   const btn = $('#pay-go'), err = $('#pay-err');
   err.hidden = true; btn.disabled = true; btn.textContent = 'Nyiapin pembayaran…';
   try {
-    const r = await call({ action: 'create', plan, promo: promo?.code || undefined, email: $('#pay-email').value, names: { pengirim: $('#pay-pengirim').value, pasangan: $('#pay-pasangan').value } });
+    const r = await call({ action: 'create', plan, promo: promo?.code || undefined, email: $('#pay-email').value, names: { pengirim: $('#pay-pengirim').value, pasangan: $('#pay-pasangan').value }, meta: pxIds() });
     try { localStorage.setItem(KEY(r.order_id), r.secret); localStorage.setItem(`${KEY(r.order_id)}-pay`, JSON.stringify({ url: r.redirect_url, at: Date.now() })); localStorage.setItem('lq-order-last', r.order_id); localStorage.setItem('lq-order-last-at', String(Date.now())); } catch {}
     trackEvent('bayar_submit');
+    try { localStorage.setItem(`${KEY(r.order_id)}-amt`, String(r.amount || PRICE[plan] || 0)); } catch {}
+    px('AddPaymentInfo', offerData(r.amount || PRICE[plan]), { id: `${r.order_id}-pay` });
     location.href = r.redirect_url;
   } catch (x) {
     err.textContent = x.message; err.hidden = false;
@@ -99,6 +103,13 @@ async function track(orderId) {
       const login = await call({ action: 'claim', order_id: orderId, secret });
       try { localStorage.setItem(`${KEY(orderId)}-login`, JSON.stringify(login)); } catch {}
       trackEvent('bayar_paid');
+      // Pembelian: sekali per pesanan; event_id = kode pesanan (sama dengan yang dikirim server lewat Conversions API)
+      try {
+        if (!localStorage.getItem(`${KEY(orderId)}-px`)) {
+          localStorage.setItem(`${KEY(orderId)}-px`, '1');
+          px('Purchase', { ...offerData(Number(localStorage.getItem(`${KEY(orderId)}-amt`)) || PRICE.custom), order_id: orderId }, { id: orderId });
+        }
+      } catch {}
       done(login); return;
     }
     if (r.status === 'failed') { forgetLast(orderId); show('#pay-fail'); return; }
@@ -172,7 +183,7 @@ async function offerLast() {
 
 if (params.get('order')) track(params.get('order'));
 else {
-  renderPlans(); show('#pay-form'); trackEvent('bayar_view', { once: true });
+  renderPlans(); show('#pay-form'); trackEvent('bayar_view', { once: true }); px('InitiateCheckout', { ...offerData(PRICE[plan] || PRICE.custom), num_items: 1 }, { once: 'bayar' });
   if (!params.has('baru')) offerLast();
   if (params.get('promo')) { $('#pay-promo').hidden = false; $('#pay-promo-toggle').hidden = true; $('#pay-code').value = params.get('promo').toUpperCase(); checkPromo(params.get('promo')); }
 }

@@ -30,6 +30,8 @@ export const CONFIG = {
   orderUrl: 'https://wa.me/6285136086902?text=' + encodeURIComponent('Halo! Aku mau pesan Love Quest 💖'),
   // Bayar otomatis (Midtrans, lihat supabase/functions/checkout). Nyalain kalau edge function + key Midtrans udah siap.
   checkout: { enabled: true, fn: 'checkout' },
+  // Meta Pixel (dataset Events Manager) buat iklan FB/IG. Kosongin buat matiin. Lihat js/pixel.js
+  metaPixel: '1654558549096649',
   whatsapp: '6285136086902', // cuma buat kontak/bantuan (bayar semuanya otomatis lewat /bayar)
 
   // Jualan sekarang cuma 1 paket: semua fitur (paket 'custom' di database), sekali bayar, selamanya.

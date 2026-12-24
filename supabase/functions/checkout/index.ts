@@ -11,6 +11,8 @@
 //   MIDTRANS_PRODUCTION   ("true" kalau udah pakai key production, selain itu dianggap sandbox)
 //   SITE_URL              (opsional, default https://lovequest.id)
 //   TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID  (opsional: notif ke HP owner tiap ada penjualan)
+//   META_CAPI_TOKEN       (opsional: access token Conversions API dari Meta Events Manager → kirim Purchase dari server)
+//   META_PIXEL_ID         (opsional, default dataset Love Quest), META_TEST_EVENT_CODE (opsional, buat tab Test Events)
 // Deploy dengan "Verify JWT" DIMATIKAN (Midtrans nggak kirim token Supabase).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -56,6 +58,34 @@ const auth = () => 'Basic ' + btoa(`${SERVER_KEY}:`);
 const wib = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date()).replaceAll('-', '');
 
 // Lunas → bikin akun + game (aman dipanggil berkali-kali, cuma jalan sekali)
+// ---------- Meta Conversions API: kirim "Purchase" dari server (tetap kecatet walau browser pembeli blokir Pixel) ----------
+// event_id = kode pesanan, sama dengan event Pixel di halaman /bayar → Meta ngegabungin, nggak dihitung dobel.
+const META_TOKEN = (Deno.env.get('META_CAPI_TOKEN') || '').trim();
+const META_PIXEL = (Deno.env.get('META_PIXEL_ID') || '1654558549096649').trim();
+const META_TEST = (Deno.env.get('META_TEST_EVENT_CODE') || '').trim();
+const META_API = (Deno.env.get('META_GRAPH_VERSION') || 'v24.0').trim();
+async function metaPurchase(o: { id: string; email: string; amount: number; plan: string; meta?: Record<string, string> | null }) {
+  if (!META_TOKEN || !META_PIXEL) return;
+  try {
+    const m = o.meta || {}, em = await sha('SHA-256', String(o.email || '').trim().toLowerCase());
+    const user_data: Record<string, unknown> = { em: [em], external_id: [em] };
+    if (m.ip) user_data.client_ip_address = m.ip;
+    if (m.ua) user_data.client_user_agent = m.ua;
+    if (m.fbp) user_data.fbp = m.fbp;
+    if (m.fbc) user_data.fbc = m.fbc;
+    const event = {
+      event_name: 'Purchase', event_time: Math.floor(Date.now() / 1000), event_id: o.id, action_source: 'website',
+      event_source_url: m.url || `${SITE}/bayar`, user_data,
+      custom_data: { currency: 'IDR', value: o.amount, content_ids: [o.plan], content_type: 'product', content_name: 'Love Quest Lengkap', order_id: o.id },
+    };
+    const res = await fetch(`https://graph.facebook.com/${META_API}/${META_PIXEL}/events?access_token=${encodeURIComponent(META_TOKEN)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data: [event], ...(META_TEST ? { test_event_code: META_TEST } : {}) }),
+    });
+    if (!res.ok) console.log('meta capi gagal', res.status, (await res.text()).slice(0, 300));
+  } catch (e) { console.log('meta capi error', (e as Error)?.message); }
+}
+
 async function fulfill(orderId: string) {
   const { data: kind } = await db.from('orders').select('plan, couple_id').eq('id', orderId).maybeSingle();
   if (kind?.plan === 'upgrade') {
@@ -99,6 +129,7 @@ Beresin di lovequest.id/owner`);
   await db.from('couples').update({ plan: o.plan, paid_until: null, active: true, owner_email: o.email, note: `Midtrans ${orderId}` }).eq('id', couple.id);
   await db.from('orders').update({ status: 'paid', couple_id: couple.id, slug: couple.slug, paid_at: new Date().toISOString() }).eq('id', orderId);
   if (o.promo_code) await db.rpc('promo_use', { p_code: o.promo_code });
+  await metaPurchase(o);
   await notify(`🎉 Penjualan baru!
 ${o.plan === 'custom' ? 'Love Quest Premium' : 'Love Quest'} · ${rp(o.amount)}${o.promo_code ? ` (promo ${o.promo_code})` : ''}
 ${o.email}${o.names?.pengirim ? ` · ${o.names.pengirim} → ${o.names.pasangan || '?'}` : ''}
@@ -201,7 +232,16 @@ Deno.serve(async (req) => {
       if (!pc?.ok) return json({ error: pc?.message || 'Kode promo nggak berlaku' }, 400);
       promo = pc.code; discount = pc.discount; amount = pc.final;
     }
-    const { error } = await db.from('orders').insert({ id, plan, amount, email, names, token_hash: await sha('SHA-256', secret), promo_code: promo, discount });
+    // Data buat Meta (nyocokin pembelian ke iklan): cookie _fbp/_fbc dari browser + IP & browser pembeli
+    const bm = body.meta || {}, cut = (v: unknown, n: number) => (typeof v === 'string' && v ? v.slice(0, n) : undefined);
+    const meta = {
+      fbp: cut(bm.fbp, 120), fbc: cut(bm.fbc, 300), url: cut(bm.url, 500),
+      ua: cut(req.headers.get('user-agent'), 400),
+      ip: cut(req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim(), 64),
+    };
+    const row = { id, plan, amount, email, names, token_hash: await sha('SHA-256', secret), promo_code: promo, discount };
+    let { error } = await db.from('orders').insert({ ...row, meta });
+    if (error && /meta/i.test(error.message)) ({ error } = await db.from('orders').insert(row)); // kolom meta belum dibikin (migration-14)
     if (error) return json({ error: 'Gagal nyimpen pesanan, coba lagi ya' }, 500);
     const res = await fetch(SNAP, {
       method: 'POST',
@@ -220,7 +260,7 @@ Deno.serve(async (req) => {
       const detail = Array.isArray(snap.error_messages) ? snap.error_messages.join(', ') : (snap.error || snap.message || '');
       return json({ error: detail ? `Midtrans: ${detail}` : 'Midtrans lagi nggak bisa dihubungi, coba sebentar lagi ya' }, 502);
     }
-    return json({ ok: true, order_id: id, secret, redirect_url: snap.redirect_url });
+    return json({ ok: true, order_id: id, secret, redirect_url: snap.redirect_url, amount });
   }
 
   if (body.action === 'status' || body.action === 'claim') {
