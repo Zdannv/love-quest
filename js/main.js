@@ -1275,7 +1275,7 @@ const TRIAL_NET = {
 };
 function startTrial(id) {
   const g = trialGame(id);
-  if (!g) { lockedOffer(id); px('KlikGameTerkunci', { game: id }); return; }
+  if (!g) { px('KlikGameTerkunci', { game: lockedGame(id)?.name || id }); lockedOffer(id); return; }
   px('CobaGame', { game: g.name });
   markPlayed(id);
   closeSheet();
@@ -1365,9 +1365,9 @@ if (TRIAL) document.addEventListener('click', (e) => {
   const p = e.target.closest('[data-trial-play]');
   if (p) { sfx('click'); startTrial(p.dataset.trialPlay); return; }
   const l = e.target.closest('[data-trial-lock]');
-  if (l) { sfx('click'); lockedOffer(l.dataset.trialLock); return; }
+  if (l) { sfx('click'); px('KlikGameTerkunci', { game: lockedGame(l.dataset.trialLock)?.name || l.dataset.trialLock }); lockedOffer(l.dataset.trialLock); return; }
   const f = e.target.closest('[data-trial-feat]');
-  if (f) { sfx('click'); show(f.dataset.trialFeat); return; }
+  if (f) { px('CobaFitur', { fitur: f.dataset.trialFeat }); sfx('click'); show(f.dataset.trialFeat); return; }
   if (e.target.closest('[data-trial-home]')) { sfx('click'); closeModal(); stopGame(); show('home'); }
 });
 if (window.__lqTest) window.__trial = startTrial;

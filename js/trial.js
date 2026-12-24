@@ -45,7 +45,7 @@ export function renderHub(root) {
       </section>
 
       <section class="tr-sec">
-        <h2>🔒 Kebuka setelah beli <small>dan masih banyak lagi</small></h2>
+        <h2>🔒 120 level & 20+ game <small>kebuka setelah beli</small></h2>
         <ul class="tr-games tr-locked">${locked.map((g) => `
           <li><button type="button" data-trial-lock="${g.id}">
             <img src="${IMG(g)}" alt="" loading="lazy" decoding="async" width="320" height="400">

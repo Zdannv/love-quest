@@ -55,6 +55,7 @@ function renderPlans() {
 $('#pay-apply').addEventListener('click', () => checkPromo($('#pay-code').value));
 $('#pay-promo-toggle').addEventListener('click', () => { $('#pay-promo').hidden = false; $('#pay-promo-toggle').hidden = true; $('#pay-code').focus(); });
 $('#pay-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); checkPromo($('#pay-code').value); } });
+document.addEventListener('click', (e) => { if (e.target.closest('a[href*="wa.me"]')) px('Contact'); });
 $('#pay-help').href = wa('Halo! Aku mau tanya soal Love Quest 💖'); // WhatsApp cuma buat tanya-tanya, bayarnya otomatis
 $('#pf-wa').href = wa('Halo! Aku udah coba bayar Love Quest tapi belum berhasil, bisa dibantu? 🙏');
 
