@@ -15,9 +15,9 @@ export function maybeWelcome({ sfx, onStart } = {}) {
   const face = (src, emoji) => (src ? `<img src="${esc(src)}" alt="">` : `<span>${emoji}</span>`);
   const fromName = n.raw?.pengirim ? esc(n.pengirim) : 'Seseorang yang sayang kamu';
   const SLIDES = [
-    { ic: '💞', t: '120 level main berdua', d: `Duel, masak bareng, sampai tebak-tebakan dari HP masing-masing. Tiap level beres ada pesan dari ${fromName} 💌, dan surat rahasia nunggu di level 60.` },
-    { ic: '🤖', t: 'Pasangan belum online?', d: 'Tetep bisa main, latihan lawan bot dulu. Ada juga kartu Deep Talk & peliharaan yang dirawat berdua.' },
-    { ic: '🔥', t: 'Main tiap hari', d: 'Jaga streak berdua biar apinya nggak padam. Pasang game ini di home screen biar gampang dibuka.' },
+    { ic: '🗺️', t: 'Petualangan', d: `120 level buat berdua. Tiap level beres, ada pesan dari ${fromName} yang kebuka.` },
+    { ic: '🎮', t: 'Main Terus', d: 'Pilih satu game, adu skor sampai bosen. Yang kalah traktir ya.' },
+    { ic: '🔥', t: 'Main tiap hari', d: 'Main berdua tiap hari biar streak kalian nyala terus.' },
   ];
   const el = document.createElement('div');
   el.className = 'welcome';
@@ -40,7 +40,7 @@ export function maybeWelcome({ sfx, onStart } = {}) {
       </div>`).join('')}
       <div class="wl-foot" hidden>
         <div class="wl-dots">${SLIDES.map((_, i) => `<i data-d="${i}"></i>`).join('')}</div>
-        <button class="btn" type="button" data-wl="next">Lanjut ▶</button>
+        <button class="btn" type="button" data-wl="next">Lanjut</button>
       </div>
     </div>`;
   document.body.appendChild(el);
@@ -54,7 +54,7 @@ export function maybeWelcome({ sfx, onStart } = {}) {
     pages.forEach((p, k) => p.classList.toggle('on', k === i + 1));
     foot.hidden = i < 0;
     el.querySelectorAll('.wl-dots i').forEach((d, k) => d.classList.toggle('on', k === i));
-    next.textContent = i === SLIDES.length - 1 ? 'Main berdua sekarang 💖' : 'Lanjut ▶';
+    next.textContent = i === SLIDES.length - 1 ? 'Mulai main' : 'Lanjut';
   }
   function close() {
     try { localStorage.setItem(KEY(), '1'); } catch {}
@@ -74,7 +74,7 @@ export function maybeWelcome({ sfx, onStart } = {}) {
         s.style.setProperty('--x', `${(Math.random() - 0.5) * 320}px`);
         s.style.setProperty('--y', `${-120 - Math.random() * 220}px`);
         s.style.setProperty('--r', `${Math.random() * 720}deg`);
-        s.style.background = ['#ff8fb7', '#ffd166', '#8fd3ff', '#b9f0d2', '#c9a6ff'][i % 5];
+        s.style.background = ['#9a68e6', '#ffd166', '#8fd3ff', '#b9f0d2', '#c9a6ff'][i % 5];
         el.querySelector('.wl-box').appendChild(s);
       }
       setTimeout(() => go(0), 1100);

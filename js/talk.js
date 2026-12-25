@@ -121,13 +121,13 @@ export function initTalk({ sfx }) {
     setSync(v) {
       sync = v;
       $('#screen-talk').classList.toggle('synced', v);
-      if (v) $('#talk-count').textContent = `💞 Bareng ${peerNet()?.name || ''}`;
+      if (v) $('#talk-count').textContent = `bareng ${peerNet()?.name || ''}`;
     },
     // Tiap buka layar ini: kartunya ketutup lagi
     reset() {
       $('#talk-card').classList.remove('flipped');
       $('#talk-count').textContent = `${cards.length} kartu`;
-      $('#talk-next').textContent = 'Tarik kartu 🃏';
+      $('#talk-next').textContent = 'Tarik kartu';
       $('#talk-prog').style.width = '0%';
       $('#talk-left').textContent = 'Pilih topik dulu';
     },

@@ -51,7 +51,7 @@ function startFlyRace(stage, api, ctx) {
     shown = true;
     const a = mine.passed, b = peerState.passed;
     api.finish({
-      win: a >= b,
+      win: a >= b, draw: a === b,
       icon: a > b ? '🏆' : a === b ? '🤝' : '🥈',
       title: a > b ? 'Kamu menang!' : a === b ? 'Seri, kompak banget!' : `${ctx.peer.name} menang!`,
       detail: `Kamu lewat ${a} tiang · ${ctx.peer.name} lewat ${b} tiang`,
@@ -165,7 +165,7 @@ function startTebak(stage, api, ctx) {
       return;
     }
     const label = score >= 7 ? 'Jodoh banget ini mah 💍' : score >= 5 ? 'Kompak parah! 💞' : score >= 3 ? 'Lumayan kenal lah ya 😆' : 'Kayaknya perlu lebih sering ngobrol nih 🤭';
-    api.finish({ win: true, icon: score >= 5 ? '💞' : '🤭', title: `Kompak ${score}/${ROUNDS}`, detail: label });
+    api.finish({ win: true, score, icon: score >= 5 ? '💞' : '🤭', title: `Kompak ${score}/${ROUNDS}`, detail: label });
   }
   render();
   return { destroy() { done = true; off(); clearTimeout(timer); } };
@@ -229,7 +229,7 @@ function startPuzzleTogether(stage, api, ctx) {
     clearInterval(tick);
     const secs = Math.round((performance.now() - t0) / 1000);
     const stars = lv ? starsBy(1 - secs / lv.time, 0, 0.3, 0.6) || 1 : undefined;
-    setTimeout(() => api.finish({ win: true, stars, icon: '🧩', title: 'Fotonya utuh lagi!', detail: `Kalian beresin bareng dalam ${secs} detik, ${moves} langkah 💞` }), 600);
+    setTimeout(() => api.finish({ win: true, stars, secs, icon: '🧩', title: 'Fotonya utuh lagi!', detail: `Kalian beresin bareng dalam ${secs} detik, ${moves} langkah 💞` }), 600);
   }
   board.addEventListener('pointerdown', (e) => {
     const t = e.target.closest('.tile');
@@ -353,7 +353,7 @@ function startMemoryTurns(stage, api, ctx) {
     done = true;
     const a = score[ctx.me.role], b = score[ctx.peer.role];
     setTimeout(() => api.finish({
-      win: a >= b, icon: a > b ? '🏆' : a === b ? '🤝' : '🥈',
+      win: a >= b, draw: a === b, icon: a > b ? '🏆' : a === b ? '🤝' : '🥈',
       title: a > b ? 'Kamu menang!' : a === b ? 'Seri!' : `${ctx.peer.name} menang!`,
       detail: `Kamu ${a} pasang · ${ctx.peer.name} ${b} pasang`,
     }), 500);
@@ -783,7 +783,7 @@ function startCoopDuo(stage, api, ctx) {
     duel: { role: ctx.me.role, send: ctx.send, on: ctx.on },
     level: ctx.level?.params.level || 0, single: !!ctx.level,
   }, { ...api, finish: (r) => api.finish({
-    win: r.win, clear: r.clear, gems: r.gems, icon: r.levels >= COOP_LEVELS.length ? '🏠' : '💞',
+    win: r.win, clear: r.clear, gems: r.gems, levels: r.levels, icon: r.levels >= COOP_LEVELS.length ? '🏠' : '💞',
     title: r.levels >= COOP_LEVELS.length ? 'Kalian sampai rumah bareng!' : `Kalian lewatin ${r.levels} level`,
     detail: `Jalan Pulang Berdua · ${r.levels}/${COOP_LEVELS.length} level`,
   }) });

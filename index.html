@@ -14,7 +14,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:url" content="https://lovequest.id/">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="theme-color" content="#ffd6e7">
+  <meta name="theme-color" content="#e8dcfb">
   <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=2">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -26,6 +26,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/app.css">
   <link rel="stylesheet" href="/css/landing.css">
   <link rel="stylesheet" href="/css/offer.css">
   <link rel="stylesheet" href="/css/trial.css">
@@ -51,8 +52,6 @@
     })();
   </script>
   <div id="splash" aria-hidden="true"><div class="sp-hearts"><i></i><i></i></div><b class="sp-t">Nyiapin game kalian…</b><span class="sp-bar"><i></i></span><small class="sp-s">LOVEQUEST</small><em class="sp-tag">A Little Game, A Deeper Connection.</em></div>
-  <div id="bg-hearts" aria-hidden="true"></div>
-
   <main id="app">
     <!-- HOME -->
     <section id="screen-home" class="screen active">
@@ -61,8 +60,6 @@
         <span class="desk-brand"><img decoding="async" src="/icons/icon-192.png" alt="">Love Quest</span>
       </header>
       <div class="home-wrap">
-        <div class="mascots" aria-hidden="true"><span>🦉</span><span>💖</span><span>🐱</span></div>
-        <h1 class="title"><span class="title-owner"><span class="nm">Ayang</span>'s<br></span><span class="title-2">Love Quest</span></h1>
         <div class="lp" data-demo-only>
           <section class="lp-hero">
             <div class="lp-hero-txt">
@@ -188,20 +185,26 @@
           <footer class="lp-foot"><p class="lp-foot-brand"><b>LOVEQUEST</b></p><nav class="lp-legal"><a href="/syarat">Syarat &amp; Ketentuan</a><a href="/privasi">Privasi</a><a href="/refund">Refund</a><a href="/kontak">Kontak</a></nav>© 2026 Love Quest · lovequest.id · Foto contoh: Freepik</footer>
         </div>
 
-        <button class="home-hero" id="btn-play">
-          <span class="hero-txt"><small id="hero-kicker">Main berdua</small><b id="hero-title">Main yuk!</b><span class="hero-prog"><i id="hero-bar"></i></span><em id="hero-sub">120 level berdua nungguin</em></span>
-          <span class="hero-go" aria-hidden="true">▶</span>
-          <span class="hero-deco" aria-hidden="true"><span>🎮</span><span>⭐</span><span>💖</span></span>
+        <!-- Beranda game pembeli: dua pilihan main + misi & streak hari ini. Fitur lain lewat menu bawah. -->
+        <header class="hm-top">
+          <span class="hm-avas" id="hm-avas" aria-hidden="true"></span>
+          <h1 class="hm-name"><span id="hm-names">Love Quest</span><small id="hm-days">Love Quest kalian</small></h1>
+          <button class="hm-gear" type="button" data-settings aria-label="Pengaturan"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button>
+        </header>
+        <button class="hm-card adv" id="btn-play" type="button">
+          <span class="hm-txt"><small>Petualangan</small><b id="hero-title">Level 1</b><em id="hero-sub">Tiap level ada pesannya</em></span>
+          <span class="hm-ic" id="hero-ic" aria-hidden="true">🗺️</span>
+          <span class="hm-prog"><i id="hero-bar"></i></span>
         </button>
-        <section class="daily-card" id="daily-home" hidden></section>
-        <div class="home-grid">
-          <button class="home-tile t-talk" id="btn-talk"><span class="ht-ic">💬</span><b>Deep Talk</b><small>Kartu obrolan berdua</small></button>
-          <button class="home-tile t-pet" id="btn-pet"><span class="ht-ic">🐾</span><b>Peliharaan</b><small>Rawat bareng tiap hari</small></button>
-          <button class="home-tile t-memo wide" id="btn-memo"><span class="ht-ic">🏆</span><b>Kenangan</b><small>Lencana &amp; perjalanan kalian berdua</small></button>
-        </div>
+        <button class="hm-card free" id="btn-free" type="button">
+          <span class="hm-txt"><small>Main Terus</small><b>Adu skor sampai bosen</b><em id="free-sub">Pilih 1 game, skornya jalan terus</em></span>
+          <span class="hm-fan" id="free-ic" aria-hidden="true"></span>
+        </button>
+        <section class="hm-daily" id="daily-home" hidden></section>
         <div class="streak-slot" id="streak-home" hidden></div>
-        <button class="btn ghost install-btn" id="btn-install" hidden>📲 Pasang ke home screen</button>
-        <button class="btn ghost settings-btn" type="button" data-settings>⚙️ Pengaturan</button>
+        <button class="btn ghost install-btn" id="btn-install" hidden>Pasang di home screen</button>
+        <!-- dipencet lewat menu bawah (js/nav.js) -->
+        <span hidden><button id="btn-talk" type="button">Deep Talk</button><button id="btn-pet" type="button">Pet</button><button id="btn-memo" type="button">Kenangan</button></span>
       </div>
     </section>
 
@@ -209,7 +212,7 @@
     <section id="screen-memo" class="screen">
       <header class="topbar">
         <button class="icon-btn" data-go="home" aria-label="Kembali">⬅️</button>
-        <div class="star-total">🏆 Kenangan Kita</div>
+        <div class="star-total">Kenangan</div>
         <span class="topbar-gap" aria-hidden="true"></span>
       </header>
       <div class="memo-root" id="memo-root"></div>
@@ -219,7 +222,7 @@
     <section id="screen-pet" class="screen">
       <header class="topbar">
         <button class="icon-btn" data-go="home" aria-label="Kembali">⬅️</button>
-        <div class="star-total">🐾 Peliharaan Kita</div>
+        <div class="star-total">Pet kalian</div>
         <span class="topbar-gap" aria-hidden="true"></span>
       </header>
       <div class="pet-root" id="pet-root"></div>
@@ -229,12 +232,11 @@
     <section id="screen-talk" class="screen">
       <header class="topbar">
         <button class="icon-btn" data-go="home" aria-label="Beranda">🏠</button>
-        <div class="star-total" id="talk-count">💬</div>
+        <div class="star-total">Deep Talk <small id="talk-count"></small></div>
         <span class="topbar-gap" aria-hidden="true"></span>
       </header>
       <div class="talk-wrap">
-        <h2 class="talk-title">Kartu Deep Talk</h2>
-        <p class="talk-sub">Tarik satu kartu, jawab gantian, dengerin baik-baik 🤍</p>
+        <p class="talk-sub">Tarik satu kartu, jawab gantian</p>
         <div class="talk-cats" id="talk-cats"></div>
         <button class="talk-card" id="talk-card" type="button" aria-live="polite">
           <span class="talk-inner">
@@ -243,7 +245,7 @@
           </span>
         </button>
         <div class="talk-bar"><div class="talk-prog"><i id="talk-prog"></i></div><span id="talk-left"></span></div>
-        <button class="btn" id="talk-next" type="button">Tarik kartu 🃏</button>
+        <button class="btn" id="talk-next" type="button">Tarik kartu</button>
       </div>
     </section>
 
@@ -274,14 +276,12 @@
     <section id="screen-online" class="screen">
       <header class="topbar">
         <button class="icon-btn" data-go="home" aria-label="Beranda">🏠</button>
-        <div class="star-total">💞 Berdua</div>
+        <div class="star-total">Main</div>
         <span class="topbar-gap" aria-hidden="true"></span>
       </header>
-      <div class="pn" id="duo-nav"></div>
-      <div class="talk-wrap">
-        <div class="ol-card" id="ol-room"></div>
-        <div class="ol-map" id="ol-map"></div>
-        <div class="ol-games" id="ol-games"></div>
+      <div class="lb">
+        <div class="lb-room" id="ol-room"></div>
+        <div class="lb-main" id="ol-map"></div>
       </div>
     </section>
 
@@ -315,10 +315,10 @@
           <div class="pause-ico" aria-hidden="true"><i></i><i></i></div>
           <h2>Jeda dulu</h2>
           <p id="pause-sub">Santai, game-nya berhenti sampai kamu lanjut</p>
-          <button class="btn" id="btn-resume">▶ Lanjut main</button>
-          <button class="btn ghost" id="btn-restart">🔁 Ulangi dari awal</button>
-          <button class="btn ghost" type="button" data-settings>⚙️ Pengaturan</button>
-          <button class="btn ghost" id="btn-quit">🚪 Keluar</button>
+          <button class="btn" id="btn-resume">Lanjut main</button>
+          <button class="btn ghost" id="btn-restart">Ulangi dari awal</button>
+          <button class="btn ghost" type="button" data-settings>Pengaturan</button>
+          <button class="btn ghost" id="btn-quit">Keluar</button>
         </div>
       </div>
     </section>

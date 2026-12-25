@@ -1,14 +1,15 @@
 // Main Berdua (online): dua HP nyambung lewat Supabase Realtime (broadcast + presence), tanpa database.
 // Game pasangan otomatis masuk room berdua. Bisa juga pakai kode 4 angka buat main sama temen.
-// Isinya: petualangan 120 level berdua (duo-levels.js) + game bebas (duel, bareng, Deep Talk bareng).
+// Pilihannya cuma dua: Petualangan (120 level, tiap level ada pesannya) & Main Terus (satu game, skor jalan terus).
 // Pasangan belum online? Tetep bisa main: latihan lawan bot (versi sendirian dari game yang sama).
 import { CONFIG } from './config.js';
 import { getNames, getFace, getChars } from './personal.js';
 import { esc } from './util.js';
-import { gameTile, gameHead } from './game-look.js';
+import { gameColor, GAME_SUB } from './game-look.js';
+import { lastScores } from './series.js';
 import { ONLINE_GAMES } from './online-games.js';
 import { whoAmI, askProfile, forget, setRole } from './profile.js';
-import { DUO_LEVELS, DUO_WORLDS, LETTER_AFTER, PER_WORLD, DUO_NAMES, DUO_ICONS, DUO_DESC, DUO_TYPES, TRACK_LEN, trackLevel, getDuoLevel, duoLabel, duoStars, duoUnlocked, mergeDuo } from './duo-levels.js';
+import { DUO_LEVELS, DUO_WORLDS, LETTER_AFTER, PER_WORLD, DUO_NAMES, DUO_ICONS, DUO_DESC, DUEL_TYPES, getDuoLevel, duoLabel, duoStars, duoUnlocked, mergeDuo } from './duo-levels.js';
 import { pickQuestions } from './couple-questions.js';
 import { sendInvite, pushState, enablePush } from './streak.js';
 
@@ -40,7 +41,9 @@ export function send(type, data = {}) {
 // ---------- Siapa aku ----------
 export const myRole = () => whoAmI();
 export const nameOf = (role) => getNames()[role] || (role === 'pasangan' ? 'Pemain 1' : 'Pemain 2');
-export const me = () => ({ id: myId, role: myRole(), name: nameOf(myRole()) });
+const VER = 2; // naik kalau susunan level / alur main berdua berubah: dua HP harus sama
+export const me = () => ({ id: myId, role: myRole(), name: nameOf(myRole()), v: VER });
+const oldPeer = () => Boolean(net.peer && net.peer.v !== VER);
 export const peer = () => net.peer;
 export function playerLook(role, fallbackName) {
   return { name: fallbackName || nameOf(role), face: getFace(role) || null, emoji: getChars()[role]?.emoji || '💖' };
@@ -100,129 +103,126 @@ async function joinRoom(code) {
 let ui = null; // { sfx, toast, modal(html), closeModal(), startGame(game, seed), startLevel(idx, seed), openTalk() }
 let pendingInvite = null;
 
-function avatar(role, name, online, label) {
-  const look = playerLook(role, name);
-  const img = look.face ? `<img src="${esc(look.face)}" alt="">` : `<span>${look.emoji}</span>`;
-  return `<div class="ol-player ${online ? 'on' : ''}"><div class="ol-ava">${img}</div><b>${esc(label || look.name)}</b><small>${online ? '● online' : 'belum masuk'}</small></div>`;
+const ready = () => net.status === 'on' && net.peer && myRole() && net.peer.role !== myRole();
+const face = (role, name) => { const l = playerLook(role, name); return l.face ? `<img src="${esc(l.face)}" alt="">` : `<i>${l.emoji}</i>`; };
+
+let olTab = 'adv', openWorld = -1;
+// Kartu paling atas: siapa yang udah masuk. Yang jarang dipake (link, kode room, ganti profil) masuk "Opsi lain".
+function roomHtml(role) {
+  const cr = coupleRoom(), p = net.peer, other = role === 'pasangan' ? 'pengirim' : 'pasangan';
+  const pick = (r) => `<button type="button" class="ol-pickme" data-ol="profile"><span class="ol-ava">${face(r)}</span><b>${esc(nameOf(r))}</b><small>Ini aku</small></button>`;
+  if (!role) return `<p class="ol-step"><b>Kamu yang mana?</b><small>Pilih sekali aja, habis itu HP ini inget kamu</small></p>
+    <div class="ol-pick">${pick('pasangan')}<span class="ol-vs">💞</span>${pick('pengirim')}</div>`;
+  const friendRoom = Boolean(net.code && net.code !== cr);
+  const nm = p?.name || (friendRoom ? 'Temanmu' : nameOf(other)), on = ready();
+  let t = `${nm} belum masuk`, sub = friendRoom ? `Kasih kode ${net.code} ke dia` : 'Panggil biar main bareng';
+  if (net.status === 'connecting') { t = 'Lagi nyambung…'; sub = 'Bentar ya'; }
+  else if (net.status === 'error') { t = 'Gagal nyambung'; sub = 'Cek internet, terus coba lagi'; }
+  else if (!net.code) { t = 'Belum ada room'; sub = 'Bikin room atau masukin kode'; }
+  else if (p && p.role === role) { t = 'Profil kalian sama'; sub = 'Salah satu ganti profil dulu yaa'; }
+  else if (on && oldPeer()) { t = `${nm} masih versi lama`; sub = 'Minta dia tutup terus buka lagi game-nya'; }
+  else if (on) { t = `${nm} udah di sini`; sub = 'Pilih mainnya, langsung gas'; }
+  const canCall = !p && !friendRoom && net.status === 'on';
+  return `
+    <div class="lb-duo ${on ? (oldPeer() ? 'warn' : 'on') : ''}">
+      <span class="lb-avas"><span class="lb-ava on">${face(role)}</span><span class="lb-ava ${p ? 'on' : ''}">${face(p?.role || other, p?.name)}</span></span>
+      <span class="lb-txt" role="status"><b>${esc(t)}</b><small>${esc(sub)}</small></span>
+      ${canCall ? `<button type="button" class="btn small-btn" data-ol="call">Panggil</button>` : net.status === 'error' ? '<button type="button" class="btn small-btn" data-ol="retry">Coba lagi</button>' : ''}
+    </div>
+    ${myPush === 'ok' ? `<button type="button" class="lb-push" data-ol="push"><span>Nyalain notif biar tau pas ${esc(nameOf(other))} ngajak main</span><b>Nyalain</b></button>` : ''}
+    <details class="lb-more" ${friendRoom || !cr ? 'open' : ''}>
+      <summary>Opsi lain</summary>
+      ${friendRoom ? `<p class="ol-code">Kode room: <b>${esc(net.code)}</b></p>` : ''}
+      <div class="lb-opts">
+        ${cr ? '<button type="button" class="btn ghost small-btn" data-ol="invite">Kirim link ke dia</button>' : ''}
+        <button type="button" class="btn ghost small-btn" data-ol="switch">Ganti profil</button>
+        ${cr && friendRoom ? '<button type="button" class="btn ghost small-btn" data-ol="couple">Balik ke room berdua</button>' : ''}
+        <button type="button" class="btn ghost small-btn" data-ol="new">Bikin room baru</button>
+        <form class="ol-join" data-ol-join><input inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="Kode" aria-label="Kode room"><button class="btn small-btn" type="submit">Gabung</button></form>
+      </div>
+      ${myPush === 'ios-install' ? '<p class="lb-tip">Mau dapet notif ajakan main? Tap <b>Share</b>, pilih <b>Add to Home Screen</b>, terus buka dari ikonnya.</p>' : ''}
+    </details>`;
 }
 
-const ready = () => net.status === 'on' && net.peer && myRole() && net.peer.role !== myRole();
+const kindOf = (type) => (DUEL_TYPES.includes(type) ? 'Duel' : 'Satu tim');
+const badge = (type, cls = '') => `<span class="g-ic ${cls}" style="--g:${gameColor(type)}">${DUO_ICONS[type] || ONLINE_GAMES[type]?.icon}</span>`;
+
+// Petualangan: level berikutnya paling gede, dunianya dibuka satu-satu
+function adventureHtml() {
+  const stars = duoStars(), next = DUO_LEVELS.find((L) => !stars[L.id] && duoUnlocked(L, stars));
+  const done = DUO_LEVELS.filter((L) => stars[L.id]).length, lt = ui.letter?.();
+  const shown = openWorld >= 0 ? openWorld : openWorld === -2 ? -1 : next ? next.world : 0;
+  const from = esc(nameOf('pengirim'));
+  return `
+    ${next ? `<button type="button" class="adv-next" data-duo-go="${next.id}">
+      ${badge(next.type, 'big')}
+      <span class="adv-txt"><small>Level ${next.num} · ${kindOf(next.type)}</small><b>${esc(DUO_NAMES[next.type])}</b><em>Ada pesan dari ${from} di level ini</em></span>
+      <span class="adv-go">Main</span>
+    </button>` : `<div class="adv-next done"><span class="adv-txt"><small>120 dari 120 level</small><b>Semua level tamat!</b><em>Ulang level mana aja buat baca pesannya lagi</em></span></div>`}
+    ${lt ? `<button type="button" class="adv-letter ${lt.open ? 'open' : ''}" ${lt.open ? 'data-go="letter"' : 'disabled'}>
+      <span class="al-ic">💌</span><span class="al-txt"><b>${lt.open ? 'Surat rahasia udah kebuka' : 'Surat rahasia'}</b><small>${lt.open ? 'Tap buat baca' : `Kebuka di level ${LETTER_AFTER}`}</small></span>
+      ${lt.open ? '' : `<span class="al-prog"><i style="width:${Math.min(100, (done / LETTER_AFTER) * 100)}%"></i></span><span class="al-n">${Math.min(done, LETTER_AFTER)}/${LETTER_AFTER}</span>`}
+    </button>` : ''}
+    <div class="wds">${DUO_WORLDS.map((w, wi) => {
+      const levels = DUO_LEVELS.filter((L) => L.world === wi), open = duoUnlocked(levels[0], stars), n = levels.filter((L) => stars[L.id]).length, show = shown === wi && open;
+      return `<section class="wd ${open ? '' : 'locked'} ${show ? 'show' : ''} ${n === levels.length ? 'full' : ''}">
+        <button type="button" class="wd-head" data-ol-world="${wi}" aria-expanded="${show}" ${open ? '' : 'disabled'}>
+          <span class="wd-ic">${open ? w.icon : '🔒'}</span><span class="wd-txt"><b>${esc(w.name)}</b><small>Level ${wi * PER_WORLD + 1}–${(wi + 1) * PER_WORLD}</small></span>
+          <span class="wd-n">${n}/${levels.length}</span>
+        </button>
+        ${show ? `<div class="wd-levels">${levels.map((L) => lvlBtn(L, stars, next)).join('')}</div>` : ''}
+      </section>`;
+    }).join('')}</div>`;
+}
+function lvlBtn(L, stars, next) {
+  const s = stars[L.id] || 0, un = duoUnlocked(L, stars);
+  return `<button type="button" class="lv ${un ? '' : 'locked'} ${s ? 'done' : ''} ${next?.id === L.id ? 'now' : ''}" data-duo="${L.id}" ${un ? '' : 'disabled'} aria-label="Level ${L.num}, ${esc(DUO_NAMES[L.type])}${s ? `, ${s} bintang` : ''}">
+    ${un ? badge(L.type) : '<span class="g-ic off">🔒</span>'}<b>${L.num}</b><span class="lv-st" aria-hidden="true">${s ? '★'.repeat(s) + `<i>${'★'.repeat(3 - s)}</i>` : ''}</span></button>`;
+}
+// Lembar level: main apa, dapet bintang berapa, sama pesannya
+function levelSheet(L) {
+  const s = duoStars()[L.id] || 0, from = esc(nameOf('pengirim')), world = DUO_WORLDS[L.world];
+  ui.modal(`<div class="ls">
+      ${badge(L.type, 'big')}
+      <p class="sr-kick">Level ${L.num} · ${esc(world.name)}</p>
+      <h2>${esc(DUO_NAMES[L.type])}</h2>
+      <p class="sr-detail">${esc(DUO_DESC[L.type])}</p>
+      <div class="ls-st" aria-label="${s} dari 3 bintang">${[0, 1, 2].map((k) => `<span class="${k < s ? 'on' : ''}">★</span>`).join('')}</div>
+      <div class="ls-note ${s ? 'open' : ''}"><small>Pesan dari ${from}</small><p>${s ? esc(ui.note(L)) : 'Beresin levelnya dulu buat buka pesannya'}</p></div>
+      <div class="sr-act"><button type="button" class="btn" data-ol-act="play" data-lv="${L.id}">${s ? 'Main lagi' : 'Main'}</button><button type="button" class="btn ghost" data-ol-act="close">Tutup</button></div>
+    </div>`);
+}
+
+// Main Terus: pilih satu game, main sampai bosen
+const GROUPS = [
+  ['Duel', 'Siapa yang menang?', ['pillow', 'sumo', 'bomb', 'fight', 'race', 'penalty', 'math', 'fly', 'memory']],
+  ['Satu tim', 'Kejar rekor bareng', ['balloon', 'cook', 'coop', 'puzzle', 'tebak']],
+  ['Santai', 'Tanpa skor', ['pictio', 'talk']],
+];
+function freeHtml() {
+  const last = lastScores(ui.scope?.() || 'lokal', myRole());
+  return GROUPS.map(([t, sub, ids]) => `<div class="pt-head"><b>${t}</b><small>${sub}</small></div>
+    <div class="pt-grid">${ids.map((id) => `<button type="button" class="pt" data-game="${id}" style="--g:${gameColor(id)}">
+      <span class="pt-ic">${ONLINE_GAMES[id].icon}</span><b>${esc(ONLINE_GAMES[id].name)}</b><small class="${last.by[id] ? 'sc' : ''}">${esc(last.by[id] || GAME_SUB[id] || '')}</small></button>`).join('')}</div>`).join('');
+}
 
 function render() {
   if (!ui) return;
   const role = myRole();
-  const cr = coupleRoom();
-  const p = net.peer;
-  const clash = p && role && p.role === role;
-  const other = role === 'pasangan' ? 'pengirim' : 'pasangan';
-  let status = '';
-  if (!role) status = 'Masuk ke profilmu dulu yaa';
-  else if (net.status === 'connecting') status = 'Lagi nyambung…';
-  else if (net.status === 'error') status = 'Gagal nyambung, cek internet terus coba lagi 🥺';
-  else if (!net.code) status = CONFIG.showcase ? 'Lagi sendirian? Langsung pilih level di bawah, lawannya bot dulu 🤖' : 'Bikin room baru atau masukin kode dari temanmu 👇';
-  else if (!p) status = cr && net.code === cr ? `Nunggu ${esc(nameOf(other))} buka menu Berdua juga… Sambil nunggu, main lawan bot dulu bisa 🤖` : 'Kirim kode ini ke pasangan / temanmu, terus tunggu dia gabung…';
-  else if (clash) status = `Kalian masuk pakai profil yang sama. Salah satu ganti profil dulu yaa`;
-  else status = `✓ ${esc(p.name)} udah masuk! Pilih mainnya di bawah 👇`;
-
-  // Room pakai kode cuma kebuka kalau lagi dipakai (biasanya pasangan langsung nyambung otomatis)
-  const codeOpen = Boolean(net.code && net.code !== cr) || (!cr && role && !CONFIG.showcase); // coba gratis: ditutup biar levelnya langsung keliatan
-  const friendRoom = net.code && net.code !== cr;
-  const pick = (r) => { const look = playerLook(r, nameOf(r)); return `<button type="button" class="ol-pickme" data-ol="profile"><span class="ol-ava">${look.face ? `<img src="${esc(look.face)}" alt="">` : `<span>${look.emoji}</span>`}</span><b>${esc(nameOf(r))}</b><small>Ini aku</small></button>`; };
-  const shareBtn = role && !p && !friendRoom && net.status === 'on'
-    ? `<div class="ol-call"><button type="button" class="btn small-btn" data-ol="call">📣 Panggil ${esc(nameOf(other))}</button><button type="button" class="btn ghost small-btn" data-ol="invite">💌 Kirim link</button></div>
-       ${myPush === 'ok' ? `<button type="button" class="ol-pushask" data-ol="push">🔔 Nyalain notifikasi biar kamu tau pas ${esc(nameOf(other))} ngajak main</button>` : myPush === 'ios-install' ? `<p class="ol-pushask">📲 Biar dapet notif ajakan main: tap <b>Share</b> → <b>Add to Home Screen</b>, terus buka dari ikonnya</p>` : ''}` : '';
-  $('#ol-room').innerHTML = !role ? `
-    <p class="ol-step"><b>Kamu yang mana?</b><small>Pilih sekali aja, habis itu HP ini inget kamu</small></p>
-    <div class="ol-pick">${pick('pasangan')}<span class="ol-vs">💞</span>${pick('pengirim')}</div>` : `
-    <div class="ol-players">
-      ${avatar(role, nameOf(role), net.status === 'on', 'Kamu')}
-      <span class="ol-vs ${ready() ? 'on' : ''}">${ready() ? '💞' : '<i></i><i></i><i></i>'}</span>
-      ${p ? avatar(p.role, p.name, true) : avatar(other, friendRoom ? 'Temanmu' : nameOf(other), false)}
-    </div>
-    <p class="ol-status ${ready() ? 'ok' : ''}">${status}</p>
-    ${shareBtn}
-    ${CONFIG.showcase ? '' : `<p class="ol-me">Kamu masuk sebagai <b>${esc(nameOf(role))}</b> · <button class="link-btn" type="button" data-ol="switch">bukan kamu?</button></p>`}
-    <details class="ol-friends" ${codeOpen ? 'open' : ''}>
-      <summary>${CONFIG.showcase ? '💞 Main bareng pasanganmu beneran? <u>Pakai kode room</u>' : 'Main sama orang lain? <u>Pakai kode room</u>'}</summary>
-      ${net.code && net.code !== cr ? `<p class="ol-code">Kode room: <b>${esc(net.code)}</b></p>` : ''}
-      <div class="ol-code-row">
-        ${cr && net.code !== cr ? '<button type="button" class="btn ghost small-btn" data-ol="couple">Balik ke room berdua</button>' : ''}
-        <button type="button" class="btn ghost small-btn" data-ol="new">Bikin room baru</button>
-        <form class="ol-join" data-ol-join><input inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="Kode" aria-label="Kode room"><button class="btn small-btn" type="submit">Gabung</button></form>
-      </div>
-    </details>`;
-
-  // Peta level berdua: tab Petualangan (campur) / Per game / Main bebas
-  const stars = duoStars();
-  const tabs = `<p class="ol-pickh"><b>Mau main apa berdua?</b>${ready() ? '' : `<small>${!role ? 'Pilih dulu kamu yang mana di atas ☝️' : `${esc(friendRoom || !coupleRoom() ? 'Pasanganmu' : nameOf(other))} belum masuk? Tap game-nya, main lawan bot dulu 🤖`}</small>`}</p>
-  <div class="ol-modes" role="tablist">
-    ${[['adv', '🗺️', 'Petualangan', `${DUO_LEVELS.length} level`], ['per', '🎯', 'Per game', 'pilih 1 game'], ['free', '🎲', 'Bebas', 'tanpa level']].map(([id, ic, t, sub]) => `<button type="button" role="tab" data-ol-tab="${id}" aria-selected="${olTab === id}"><span>${ic}</span><b>${t}</b><small>${sub}</small></button>`).join('')}
-  </div>`;
-  let body = '';
-  if (olTab === 'adv') {
-    const advStars = DUO_LEVELS.reduce((a, L) => a + (stars[L.id] || 0), 0);
-    const lt = ui.letter?.();
-    const letterCard = lt ? `
-      <button type="button" class="letter-btn ${lt.open ? '' : 'locked'}" data-go="letter" ${lt.open ? '' : 'disabled'}>
-        <span>💌</span><div><b>Surat untuk ${esc(lt.to)}</b><small>${esc(lt.text)}</small></div>
-      </button>` : '';
-    body = `<p class="ol-section">Petualangan berdua <span>⭐ ${advStars}/${DUO_LEVELS.length * 3}</span></p>` + DUO_WORLDS.map((w, wi) => {
-      const levels = DUO_LEVELS.filter((L) => L.world === wi);
-      const open = duoUnlocked(levels[0], stars);
-      const got = levels.reduce((a, L) => a + (stars[L.id] || 0), 0);
-      return `${wi === 5 ? `${letterCard}<p class="ol-section ol-more">✨ Petualangan lanjutan <span>level ${LETTER_AFTER + 1}–${DUO_LEVELS.length}</span></p>` : ''}
-      <section class="world ${w.theme} ${open ? '' : 'locked'}">
-        <div class="world-head">
-          <span class="world-icon">${w.icon}</span>
-          <div><small>Dunia ${wi + 1} · level ${wi * PER_WORLD + 1}–${(wi + 1) * PER_WORLD}</small><h2>${esc(w.name)}</h2></div>
-          <span class="world-stars">⭐ ${got}/${levels.length * 3}</span>
-        </div>
-        <div class="levels">${levels.map((L) => lvlBtn(L, stars)).join('')}</div>
-      </section>`;
-    }).join('');
-  } else if (olTab === 'per' && olTrack) {
-    const levels = [...Array(TRACK_LEN)].map((_, k) => trackLevel(olTrack, k));
-    const got = levels.reduce((a, L) => a + (stars[L.id] || 0), 0);
-    body = `
-      <button type="button" class="link-btn ol-back" data-ol-track="">← semua game</button>
-      <section class="world w-flower track-card">
-        <div class="world-head">
-          <span class="world-icon">${DUO_ICONS[olTrack]}</span>
-          <div><small>${esc(DUO_DESC[olTrack])}</small><h2>${esc(DUO_NAMES[olTrack])}</h2></div>
-          <span class="world-stars">⭐ ${got}/${TRACK_LEN * 3}</span>
-        </div>
-        <div class="levels">${levels.map((L) => lvlBtn(L, stars)).join('')}</div>
-      </section>`;
-  } else if (olTab === 'per') {
-    body = gameHead('🎯 Per game', 'Pilih satu game, levelnya makin susah') + '<div class="gt-grid">' + DUO_TYPES.map((t) => {
-      const done = [...Array(TRACK_LEN)].filter((_, k) => stars[`t-${t}-${k}`]).length;
-      return gameTile({ id: t, attr: `data-ol-track="${t}"`, icon: DUO_ICONS[t], name: esc(DUO_NAMES[t]), tag: `⭐ ${done}/${TRACK_LEN}` });
-    }).join('') + '</div>';
-  }
-  $('#ol-map').innerHTML = tabs + body;
-  $('#ol-map').classList.toggle('waiting', !ready() && !role);
-
-  const MODE = { balloon: '🤝 Bareng', sumo: '⚔️ Duel', math: '⚡ Adu cepet', bomb: '⚔️ Duel', coop: '🤝 Bareng', race: '⚔️ Duel', fight: '⚔️ Duel', penalty: '⚔️ Duel', pillow: '⚔️ Duel', fly: '⚔️ Duel', cook: '🤝 Bareng', puzzle: '🤝 Bareng', memory: '🎲 Gantian', tebak: '💞 Kenalan', pictio: '🎨 Tebak', talk: '💬 Ngobrol' };
-  $('#ol-games').innerHTML = olTab !== 'free' ? '' : gameHead('🎲 Main bebas', 'Tanpa level, langsung main') + '<div class="gt-grid">' + Object.entries(ONLINE_GAMES).map(([id, g]) => gameTile({ id, attr: `data-game="${id}"`, icon: g.icon, name: esc(g.name), tag: MODE[id] || '' })).join('') + '</div>';
+  $('#ol-room').innerHTML = roomHtml(role);
+  const mode = (id, t, sub) => `<button type="button" role="tab" data-ol-tab="${id}" aria-selected="${olTab === id}"><b>${t}</b><small>${sub}</small></button>`;
+  $('#ol-map').innerHTML = `<div class="lb-modes" role="tablist" aria-label="Pilih cara main">
+      ${mode('adv', 'Petualangan', `${DUO_LEVELS.length} level, ada pesannya`)}${mode('free', 'Main Terus', '1 game, adu skor')}
+    </div>${olTab === 'adv' ? adventureHtml() : freeHtml()}`;
+  $('#ol-map').classList.toggle('waiting', !role);
 }
 
-let olTab = 'adv', olTrack = '';
-let myPush = 'unsupported'; // status notifikasi HP ini (buat ajakan "nyalain notifikasi")
+let myPush = 'unsupported'; // status notifikasi HP ini (buat ajakan "nyalain notif")
 if (window.__lqTest) window.__olTest = { net: () => net, render: () => render(), setPush: (v) => { myPush = v; } };
 export function refreshPushState() { pushState().then((v) => { myPush = v; render(); }).catch(() => {}); }
-function lvlBtn(L, stars) {
-  const s = stars[L.id] || 0;
-  const unlocked = duoUnlocked(L, stars);
-  const current = unlocked && !s;
-  return `<button class="lvl ${unlocked ? '' : 'locked'} ${s ? 'done' : ''} ${current ? 'current' : ''}" data-duo="${L.id}" ${unlocked ? '' : 'disabled'}>
-    <span class="lvl-type">${unlocked ? DUO_ICONS[L.type] : '🔒'}</span>
-    <span class="lvl-num">${L.num}</span>
-    <span class="lvl-stars">${[0, 1, 2].map((k) => (k < s ? '★' : '<i>★</i>')).join('')}</span>
-  </button>`;
-}
-
 // Belum bisa main bareng → coba gratis: langsung lawan bot; versi pasangan: tawarin lawan bot / panggil pasangan
 function needPartner(game, level) {
+  if (ready() && oldPeer()) { ui.toast(`Game di HP ${net.peer.name} masih versi lama. Minta dia tutup terus buka lagi ya`); return true; }
   if (ready()) return false;
   if (net.peer && myRole() && net.peer.role === myRole()) { ui.toast('Kalian pakai profil yang sama 🤔'); return true; }
   const L = getDuoLevel(level), kind = L ? L.type : game;
@@ -234,10 +234,10 @@ function needPartner(game, level) {
   ui.modal(`
     <div class="modal-emoji">${L ? DUO_ICONS[L.type] : ONLINE_GAMES[game].icon}</div>
     <h2>${esc(other)} belum online</h2>
-    <p class="detail">Panggil dia biar main bareng, atau latihan dulu lawan bot 🤖</p>
+    <p class="detail">${L ? 'Bintang & pesannya kebuka kalau main berdua. Sambil nunggu, latihan dulu lawan bot.' : 'Panggil dia, atau main lawan bot dulu sambil nunggu.'}</p>
     <div class="modal-actions">
-      <button class="btn ghost" data-ol-act="bot" data-lv="${esc(level || '')}" data-g="${esc(L ? '' : game)}">🤖 Lawan bot</button>
-      <button class="btn" data-ol-act="call">📣 Panggil ${esc(other)}</button>
+      <button class="btn ghost" data-ol-act="bot" data-lv="${esc(level || '')}" data-g="${esc(L ? '' : game)}">Lawan bot</button>
+      <button class="btn" data-ol-act="call">Panggil ${esc(other)}</button>
     </div>`);
   return true;
 }
@@ -248,27 +248,27 @@ export function inviteGame(game, level = null) {
   const seed = Math.floor(Math.random() * 1e9);
   const L = getDuoLevel(level);
   const kind = L ? L.type : game;
-  const extra = kind === 'tebak' || kind === 'samaan' ? { qs: pickQuestions(kind, L?.params.rounds || 8) } : {};
-  if (!L) extra.tier = duoTier(game); // Main bebas: tiap main lagi makin susah
+  const extra = matchExtra(kind, 0, L);
   pendingInvite = { game, seed, level, extra };
-  send('invite', { game, seed, level, extra, name: me().name });
+  send('invite', { game, seed, level, extra, name: me().name, v: VER });
   ui.sfx('click');
   const title = L ? `${duoLabel(L)}${L.track ? '' : ' · ' + DUO_NAMES[L.type]}` : ONLINE_GAMES[game].name;
   const icon = L ? DUO_ICONS[L.type] : ONLINE_GAMES[game].icon;
   ui.modal(`
     <div class="modal-emoji">${icon}</div>
     <h2>Ngajak ${esc(net.peer?.name || '')}…</h2>
-    <p class="detail">Nunggu dia pencet "Ayo" buat main <b>${esc(title)}</b></p>
+    <p class="detail"><b>${esc(title)}</b><br>Nunggu dia pencet "Gas"</p>
     <div class="modal-actions"><button class="btn ghost" data-ol-act="cancel">Batal</button></div>`);
 }
 
-// Tingkat main bebas per game (disimpen di HP): 0 = pertama kali, naik tiap selesai mulai main
-const TIER_KEY = (g) => `lq-duo-tier-${g}`;
-function duoTier(g) { try { return Math.min(9, Number(localStorage.getItem(TIER_KEY(g))) || 0); } catch { return 0; } }
-function bumpTier(g, t) { try { localStorage.setItem(TIER_KEY(g), String(Math.min(9, Math.max(duoTier(g), t || 0) + 1))); } catch {} }
+// Bekal tiap match: soal (Tebak Pasangan / Samaan) & tingkat (puzzle & kartu nambah tiap match). n = match ke berapa (dari 0)
+export function matchExtra(kind, n = 0, L = null) {
+  const extra = kind === 'tebak' || kind === 'samaan' ? { qs: pickQuestions(kind, L?.params.rounds || 8) } : {};
+  if (!L) extra.tier = Math.min(9, n);
+  return extra;
+}
 function start(inv) {
   pendingInvite = null;
-  if (inv.level == null && inv.game) bumpTier(inv.game, inv.extra?.tier);
   ui.closeModal();
   if (inv.level != null) ui.startLevel(inv.level, inv.seed, inv.extra || {});
   else if (inv.game === 'talk') ui.openTalk();
@@ -313,19 +313,22 @@ export function mountOnline(opts) {
     }
     if (act === 'invite') {
       ui.sfx('click');
-      const text = `Yuk main Berdua sekarang 💞 Buka menu Berdua di game kita ya: ${location.origin}${location.pathname}`;
+      const text = `Yuk main sekarang 💞 Buka menu Main di game kita ya: ${location.origin}${location.pathname}`;
       if (navigator.share) { navigator.share({ text }).catch(() => {}); }
       else { try { await navigator.clipboard.writeText(text); ui.toast('Link-nya udah dicopy, kirim ke dia yaa 💌'); } catch { window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank'); } }
       return;
     }
+    if (act === 'retry') { ui.sfx('click'); joinRoom(net.code || coupleRoom()); return; }
     if (act === 'new') { ui.sfx('click'); joinRoom(String(Math.floor(1000 + Math.random() * 9000))); }
     if (act === 'couple') { ui.sfx('click'); joinRoom(coupleRoom()); }
     const tab = e.target.closest('[data-ol-tab]');
-    if (tab) { ui.sfx('click'); olTab = tab.dataset.olTab; olTrack = ''; render(); return; }
-    const tr = e.target.closest('[data-ol-track]');
-    if (tr) { ui.sfx('click'); olTrack = tr.dataset.olTrack; render(); document.querySelector('#ol-map').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (tab) { ui.sfx('click'); setTab(tab.dataset.olTab); render(); return; }
+    const wd = e.target.closest('[data-ol-world]');
+    if (wd) { ui.sfx('click'); openWorld = wd.getAttribute('aria-expanded') === 'true' ? -2 : +wd.dataset.olWorld; render(); return; }
+    const go = e.target.closest('[data-duo-go]');
+    if (go) { inviteGame('level', go.dataset.duoGo); return; }
     const lvl = e.target.closest('[data-duo]');
-    if (lvl && !lvl.disabled) inviteGame('level', lvl.dataset.duo);
+    if (lvl && !lvl.disabled) { ui.sfx('click'); levelSheet(getDuoLevel(lvl.dataset.duo)); return; }
     const g = e.target.closest('[data-game]');
     if (g) inviteGame(g.dataset.game);
   });
@@ -343,12 +346,14 @@ export function mountOnline(opts) {
     if (!btn) return;
     ui.sfx('click');
     const act = btn.dataset.olAct;
+    if (act === 'close') ui.closeModal();
+    if (act === 'play') { ui.closeModal(); inviteGame('level', btn.dataset.lv); }
     if (act === 'cancel') { send('cancel'); pendingInvite = null; ui.closeModal(); }
     if (act === 'bot') { ui.closeModal(); ui.bot(btn.dataset.lv || null, btn.dataset.g || null); }
     if (act === 'call') {
       ui.closeModal();
       const c = document.querySelector('#screen-online [data-ol="call"]');
-      if (c) c.click(); else ui.toast('Kirim link game-nya ke dia, terus minta buka menu Berdua 💌');
+      if (c) c.click(); else ui.toast('Kirim link game-nya ke dia, terus minta buka menu Main');
     }
     if (act === 'no') { send('decline'); ui.closeModal(); }
     if (act === 'yes') {
@@ -362,15 +367,21 @@ export function mountOnline(opts) {
     const isLevel = !!L;
     const g = isLevel ? null : ONLINE_GAMES[d.game];
     if (!isLevel && !g) return;
+    if (d.v !== VER) { send('decline'); ui.toast(`Game di HP ${d.name} masih versi lama. Minta dia tutup terus buka lagi ya`); return; }
+    // Dua-duanya ngajak hal yang sama barengan (misal sama-sama pencet Lanjut): langsung mulai, HP "pasangan" yang jadi patokan
+    if (pendingInvite && pendingInvite.game === d.game && (pendingInvite.level ?? null) === (d.level ?? null)) {
+      if (myRole() !== 'pasangan') { const inv = { game: d.game, seed: d.seed, level: d.level ?? null, extra: d.extra || {} }; send('accept', inv); start(inv); }
+      return;
+    }
     ui.sfx('pop');
     navigator.vibrate?.(40);
     ui.modal(`
       <div class="modal-emoji bounce">${isLevel ? DUO_ICONS[L.type] : g.icon}</div>
       <h2>${esc(d.name)} ngajak main!</h2>
-      <p class="detail"><b>${esc(isLevel ? `${duoLabel(L)}${L.track ? '' : ' · ' + DUO_NAMES[L.type]}` : g.name)}</b> · ${esc(isLevel ? DUO_DESC[L.type] : g.desc)}</p>
+      <p class="detail"><b>${esc(isLevel ? `${duoLabel(L)}${L.track ? '' : ' · ' + DUO_NAMES[L.type]}` : g.name)}</b><br>${esc(isLevel ? DUO_DESC[L.type] : g.desc)}</p>
       <div class="modal-actions">
         <button class="btn ghost" data-ol-act="no">Nanti</button>
-        <button class="btn" data-ol-act="yes" data-inv='${esc(JSON.stringify({ game: d.game, seed: d.seed, level: d.level ?? null, extra: d.extra || {} }))}'>Ayo! 🎮</button>
+        <button class="btn" data-ol-act="yes" data-inv='${esc(JSON.stringify({ game: d.game, seed: d.seed, level: d.level ?? null, extra: d.extra || {} }))}'>Gas!</button>
       </div>`);
   });
   on('accept', (d) => { if (pendingInvite && d.game === pendingInvite.game && d.seed === pendingInvite.seed) start(d); });
@@ -381,8 +392,11 @@ export function mountOnline(opts) {
 }
 
 // Dipanggil tiap buka layar Main Berdua
-export function openTrack(type) { olTab = 'per'; olTrack = type; render(); }
-export function openFree() { olTab = 'free'; olTrack = ''; render(); }
+const TAB_KEY = 'lq-duo-tab';
+function setTab(t) { olTab = t === 'free' ? 'free' : 'adv'; try { localStorage.setItem(TAB_KEY, olTab); } catch {} }
+try { olTab = localStorage.getItem(TAB_KEY) === 'free' ? 'free' : 'adv'; } catch {}
+export function openAdventure() { setTab('adv'); openWorld = -1; render(); }
+export function openFree() { setTab('free'); render(); }
 export async function enterLobby() {
   render();
   refreshPushState();

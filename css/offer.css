@@ -2,14 +2,14 @@
    Dipakai di landing, coba gratis & /bayar (lihat js/offer.js). */
 
 .of-card { position: relative; max-width: 470px; margin: 0 auto; padding: 22px 18px 20px; text-align: left; background: #fff; border-radius: 28px;
-  box-shadow: 0 0 0 3px var(--pink), 0 8px 0 var(--pink-deep), 0 22px 40px rgba(232, 85, 143, .2); }
-.of-kicker { display: inline-block; padding: 4px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--pink-deep); background: #fff0f7; }
+  box-shadow: 0 0 0 3px var(--pink), 0 8px 0 var(--pink-deep), 0 22px 40px rgba(var(--sh), .2); }
+.of-kicker { display: inline-block; padding: 4px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--pink-deep); background: var(--t3); }
 .of-head h3 { margin: 8px 0 14px; font-size: 25px; line-height: 1.15; }
 .of-list { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 10px; }
 .of-list li { display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 10px; font-size: 14.5px; line-height: 1.3; color: var(--ink); }
-.of-ic { width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center; font-size: 17px; background: linear-gradient(145deg, #ffe3ef, #efe4ff); }
+.of-ic { width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center; font-size: 17px; background: linear-gradient(145deg, var(--t4), #efe4ff); }
 .of-val { font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--ink-soft); text-decoration-color: #ff4d6d; text-decoration-thickness: 2px; }
-.of-total { position: relative; margin: 4px 0 12px; padding: 14px 16px 12px; border-radius: 20px; background: linear-gradient(160deg, #fff7fb, #ffe9f3); border: 2px dashed #ffb3cf; }
+.of-total { position: relative; margin: 4px 0 12px; padding: 14px 16px 12px; border-radius: 20px; background: linear-gradient(160deg, var(--t2), var(--t3)); border: 2px dashed var(--accent-light); }
 .of-sum { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 600; color: var(--ink-soft); }
 .of-sum s { text-decoration-color: #ff4d6d; text-decoration-thickness: 2px; }
 .of-pay { display: flex; flex-direction: column; margin-top: 8px; }
@@ -28,7 +28,7 @@ a.btn { display: inline-block; text-align: center; text-decoration: none; }
 .buy-bar.show { transform: none; pointer-events: auto; }
 .buy-bar[hidden] { display: none; }
 .buy-bar-in { display: flex; align-items: center; gap: 12px; max-width: 560px; margin: 0 auto; padding: 9px 9px 9px 16px; border-radius: 22px; background: #fff;
-  box-shadow: 0 0 0 2px var(--pink-soft), 0 12px 30px rgba(120, 40, 100, .25); }
+  box-shadow: 0 0 0 2px var(--pink-soft), 0 12px 30px rgba(var(--sh), .25); }
 .bb-price { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.1; }
 .bb-price s { font-size: 12.5px; font-weight: 600; color: var(--ink-soft); text-decoration-color: #ff4d6d; text-decoration-thickness: 2px; }
 .bb-price b { font-size: 22px; color: var(--pink-deep); }

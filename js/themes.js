@@ -1,6 +1,10 @@
 // Tema warna & karakter hewan (fitur paket Premium). Dipakai game, demo, dan CMS.
 
 export const THEMES = {
+  ungu: { // ungu di logo Love Quest: tema bawaan (landing, coba gratis & game baru)
+    name: 'Ungu Love Quest', swatch: '#905ad8',
+    vars: { '--pink': '#9a68e6', '--pink-deep': '#7541c8', '--pink-soft': '#e8dcfb', '--accent-light': '#b592f2', '--accent-shadow': '#d9caf4', '--accent2': '#f0567f', '--ink': '#33205c', '--ink-soft': '#73639a', '--bg1': '#f2ebff', '--bg2': '#f8f5ff', '--bg3': '#ecefff' },
+  },
   pink: {
     name: 'Pink Manis', swatch: '#ff7eb0',
     vars: { '--pink': '#ff7eb0', '--pink-deep': '#e8558f', '--pink-soft': '#ffd6e7', '--accent-light': '#ff9cc4', '--accent-shadow': '#f3c3d8', '--accent2': '#9a6bff', '--ink': '#6a2c52', '--ink-soft': '#a0678a', '--bg1': '#ffe4ef', '--bg2': '#ffeef6', '--bg3': '#efe6ff' },
@@ -44,12 +48,19 @@ export const CHARACTERS = {
   tiger: { emoji: '🐯', name: 'Harimau', sound: 'Rawr' },
 };
 
-export const DEFAULT_THEME = 'pink';
+export const DEFAULT_THEME = 'ungu';
 export const DEFAULT_CHARACTERS = { pasangan: 'owl', pengirim: 'cat' };
 
 export function applyTheme(id) {
   const theme = THEMES[id] || THEMES[DEFAULT_THEME];
-  for (const [k, v] of Object.entries(theme.vars)) document.documentElement.style.setProperty(k, v);
+  const set = (k, v) => document.documentElement.style.setProperty(k, v);
+  for (const [k, v] of Object.entries(theme.vars)) set(k, v);
+  // turunan: warna tipis (t1 paling muda … t5) & warna bayangan, biar semua bagian ikut tema (nilai awalnya di :root style.css)
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const mix = (a, b, p) => rgb(a).map((v, i) => Math.round(v * p + rgb(b)[i] * (1 - p)));
+  [0.04, 0.08, 0.14, 0.24, 0.42].forEach((p, i) => set(`--t${i + 1}`, `rgb(${mix(theme.vars['--pink'], '#ffffff', p)})`));
+  set('--edge', `rgb(${mix(theme.vars['--pink-deep'], '#000000', 0.76)})`);
+  set('--sh', mix(theme.vars['--pink-deep'], theme.vars['--ink'], 0.35).join(', '));
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.vars['--pink-soft']);
 }
 

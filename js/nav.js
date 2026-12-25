@@ -1,4 +1,4 @@
-// Bar menu bawah (kayak aplikasi): Beranda · Deep Talk · [Main] · Peliharaan · Kotak Kita.
+// Bar menu bawah (kayak aplikasi): Home · Deep Talk · Main · Pet · Kenangan.
 // Barnya nggak ngatur layar sendiri: tiap tab cuma "mencet" tombol yang udah ada di beranda,
 // jadi semua aturan lama (keluar lobby, simpan peliharaan, dll) tetap jalan.
 // Ikon menu: SVG dua warna (garis + isian tipis), pas aktif isiannya penuh
@@ -8,15 +8,13 @@ const ICON = {
   talk: svg('<path class="f" d="M6 4.5h10.5a3.5 3.5 0 0 1 3.5 3.5v5a3.5 3.5 0 0 1-3.5 3.5H12l-4.5 3.8v-3.8H6A3.5 3.5 0 0 1 2.5 13V8A3.5 3.5 0 0 1 6 4.5z"/><path class="k" d="M7.8 10.5h.01M11.3 10.5h.01M14.8 10.5h.01" stroke-width="2.8"/>'),
   play: svg('<path class="f" d="M7.2 7.5h9.6a5 5 0 0 1 4.9 5.9l-.6 3.3a2.6 2.6 0 0 1-4.6 1.1L15 16h-6l-1.5 1.8a2.6 2.6 0 0 1-4.6-1.1l-.6-3.3a5 5 0 0 1 4.9-5.9z"/><path class="k" d="M8 10.3v3.4M6.3 12h3.4"/><path class="k" d="M15.6 11h.01M17.6 13h.01" stroke-width="2.8"/>'),
   pet: svg('<path class="f" d="M12 12.2c2.6 0 5.2 2.7 5.2 5a2.6 2.6 0 0 1-3.2 2.5c-.8-.2-1.3-.5-2-.5s-1.2.3-2 .5a2.6 2.6 0 0 1-3.2-2.5c0-2.3 2.6-5 5.2-5z"/><ellipse class="f" cx="5.4" cy="10.6" rx="1.8" ry="2.3"/><ellipse class="f" cx="9.2" cy="6.1" rx="1.9" ry="2.4"/><ellipse class="f" cx="14.8" cy="6.1" rx="1.9" ry="2.4"/><ellipse class="f" cx="18.6" cy="10.6" rx="1.8" ry="2.3"/>'),
-  kita: svg('<rect class="f" x="3" y="5.5" width="18" height="14" rx="3"/><path class="k" d="m4 7.5 8 6 8-6"/>'),
   memo: svg('<path class="f" d="M7 4h10v5.5a5 5 0 0 1-10 0z"/><path d="M7 6H4.5a2.5 3 0 0 0 2.8 4.3M17 6h2.5a2.5 3 0 0 1-2.8 4.3M12 14.5V18M8.5 20.5h7M9.5 18h5"/>'),
 };
 const TABS = [
-  { id: 'home', icon: ICON.home, label: 'Beranda', screens: ['home'] },
+  { id: 'home', icon: ICON.home, label: 'Home', screens: ['home'] },
   { id: 'talk', icon: ICON.talk, label: 'Deep Talk', btn: '#btn-talk', screens: ['talk'] },
   { id: 'play', icon: ICON.play, label: 'Main', btn: '#btn-play', screens: ['map', 'online'], main: true },
-  { id: 'pet', icon: ICON.pet, label: 'Peliharaan', btn: '#btn-pet', screens: ['pet'] },
-  { id: 'kita', icon: ICON.kita, label: 'Kotak Kita', btn: '#btn-kita', screens: [] },
+  { id: 'pet', icon: ICON.pet, label: 'Pet', btn: '#btn-pet', screens: ['pet'] },
   { id: 'memo', icon: ICON.memo, label: 'Kenangan', btn: '#btn-memo', screens: ['memo'] },
 ];
 const SHOW_ON = ['home', 'talk', 'map', 'online', 'pet', 'memo'];
@@ -39,20 +37,15 @@ export function setupNav() {
     if (t.btn) document.querySelector(t.btn)?.click();
   });
 
-  // titik merah Kotak Kita ikut badge yang di beranda
-  const badge = document.querySelector('#kita-badge');
   function sync() {
     const scr = active();
     const on = SHOW_ON.includes(scr) && !['is-demo', 'is-trial', 'booting'].some((c) => document.body.classList.contains(c)); // coba gratis: tanpa menu bawah
     bar.classList.toggle('show', on);
     document.body.classList.toggle('has-tabbar', on);
-    bar.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', tabs.find((t) => t.id === b.dataset.tab).screens.includes(scr)));
-    const kb = bar.querySelector('[data-tab="kita"]');
-    if (kb && badge) kb.classList.toggle('dot', !badge.hidden);
+    bar.querySelectorAll('.tab').forEach((b) => { const is = tabs.find((t) => t.id === b.dataset.tab).screens.includes(scr); b.classList.toggle('on', is); if (is) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   }
   const mo = new MutationObserver(sync);
   document.querySelectorAll('.screen').forEach((s) => mo.observe(s, { attributes: true, attributeFilter: ['class'] }));
   mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  if (badge) mo.observe(badge, { attributes: true, attributeFilter: ['hidden'] });
   sync();
 }

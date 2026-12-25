@@ -12,7 +12,7 @@ export const CONFIG = {
   // Diisi dari CMS untuk tiap pasangan (lihat js/boot.js). Di demo pakai nilai bawaan ini.
   names: null,              // { pasangan, pengirim }
   music: 'ceria',           // id lagu dari js/audio.js (TRACKS) atau 'off'
-  theme: 'pink',            // id tema dari js/themes.js (paket Premium)
+  theme: 'ungu',            // id tema dari js/themes.js (paket Premium)
   characters: { pasangan: 'owl', pengirim: 'cat' }, // id karakter dari js/themes.js (paket Premium)
   photos: { icon: null, letter: null, bonus: [null, null, null, null, null], faces: { pasangan: null, pengirim: null } },
 
@@ -46,7 +46,7 @@ export const CONFIG = {
       { icon: '💌', text: 'Pesan tiap level & surat rahasia, isi sendiri lewat CMS', value: 39000 },
       { icon: '💬', text: '100+ kartu Deep Talk buat ngobrol berdua', value: 29000 },
       { icon: '🐾', text: 'Pet 3D (16 hewan), streak & notif ngajak main', value: 29000 },
-      { icon: '🎨', text: 'Logo app pakai foto kalian, 6 tema & 4 lagu', value: 25000 },
+      { icon: '🎨', text: 'Logo app pakai foto kalian, 7 tema & 4 lagu', value: 25000 },
     ],
     perks: ['Sekali bayar, akses selamanya', 'Akun langsung jadi otomatis', 'Bisa diedit kapan aja'],
   },

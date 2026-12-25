@@ -21,14 +21,14 @@ export function todays(d = today()) {
   const types = opts.types.length ? opts.types : ['sumo'];
   const gt = pick(types);
   const A = [
-    { id: 'duo', ic: '💞', t: 'Main 1 game Berdua', ev: 'duo', need: 1, go: 'duo' },
-    { id: 'duo', ic: '💞', t: 'Main 1 game Berdua', ev: 'duo', need: 1, go: 'duo' },
+    { id: 'duo', ic: '💞', t: 'Main 1 game berdua', ev: 'duo', need: 1, go: 'duo' },
+    { id: 'duo', ic: '💞', t: 'Main 1 game berdua', ev: 'duo', need: 1, go: 'duo' },
     { id: 'duoWin', ic: '🏆', t: 'Menang 1x lawan pasanganmu', ev: 'duoWin', need: 1, go: 'duo' },
   ];
   const B = opts.duoOnly ? [
-    { id: 'duoLevel', ic: '🗺️', t: 'Beresin 1 level Petualangan berdua', ev: 'duoLevel', need: 1, go: 'duo' },
+    { id: 'duoLevel', ic: '🗺️', t: 'Beresin 1 level Petualangan', ev: 'duoLevel', need: 1, go: 'duo' },
     { id: 'stars3', ic: '⭐', t: 'Dapet ⭐⭐⭐ di 1 level berdua', ev: 'stars3', need: 1, go: 'duo' },
-    { id: 'duoFree', ic: '🎲', t: 'Main 2 game bebas berdua', ev: 'duoFree', need: 2, go: 'free' },
+    { id: 'duoFree', ic: '🎲', t: 'Main Terus 2 match berdua', ev: 'duoFree', need: 2, go: 'free' },
   ] : [
     { id: 'level', ic: '🗺️', t: 'Selesaiin 1 level Petualangan', ev: 'level', need: 1, go: 'map' },
     { id: 'stars3', ic: '⭐', t: 'Dapet ⭐⭐⭐ di 1 level', ev: 'stars3', need: 1, go: 'map' },
@@ -36,7 +36,7 @@ export function todays(d = today()) {
   ];
   const C = [
     { id: 'talk', ic: '💬', t: 'Tarik 2 kartu Deep Talk', ev: 'talk', need: 2, go: 'talk' },
-    { id: 'pet', ic: '🐾', t: 'Rawat peliharaan 3x', ev: 'pet', need: 3, go: 'pet' },
+    { id: 'pet', ic: '🐾', t: 'Rawat pet kalian 3x', ev: 'pet', need: 3, go: 'pet' },
     { id: `g-${gt}`, ic: opts.icon(gt), t: `Main ${opts.name(gt)}`, ev: `type:${gt}`, need: 1, go: `game:${gt}` },
     { id: `g-${gt}`, ic: opts.icon(gt), t: `Main ${opts.name(gt)}`, ev: `type:${gt}`, need: 1, go: `game:${gt}` },
   ];
@@ -69,27 +69,18 @@ export function track(ev, n = 1) {
   return fresh;
 }
 
-// Kartu di beranda
+// Kartu di beranda: satu misi yang belum beres aja, tinggal dipencet. Titik = progres 3 misi.
 export function renderDaily(el) {
   if (!el) return;
-  const s = dailyState();
-  const left = (() => { const now = new Date(); const j = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Jakarta' })); return 24 - j.getHours() - (j.getMinutes() ? 1 : 0); })();
-  const all = s.count === s.tasks.length;
+  const s = dailyState(), all = s.count === s.tasks.length, t = s.tasks.find((x) => !s.done[x.id]);
+  const prog = t ? s.prog[t.id] || 0 : 0;
   el.hidden = false;
-  el.className = `daily-card ${all ? 'all' : ''}`;
-  el.innerHTML = `
-    <div class="dc-head">
-      <span class="dc-ic">${all ? '🎉' : '🎯'}</span>
-      <div><b>${all ? 'Tantangan hari ini beres!' : 'Tantangan hari ini'}</b><small>${all ? `+${s.tasks.length * TASK_COIN + BONUS_COIN} 🪙 masuk ke dompet peliharaan` : `Tiap misi +${TASK_COIN} 🪙 · beres semua bonus +${BONUS_COIN} 🪙`}</small></div>
-      <span class="dc-count">${s.count}/${s.tasks.length}</span>
-    </div>
-    <div class="dc-list">${s.tasks.map((t) => {
-      const ok = s.done[t.id], prog = s.prog[t.id] || 0;
-      return `<button type="button" class="dc-task ${ok ? 'ok' : ''}" data-daily-go="${esc(t.go)}" ${ok ? 'disabled' : ''}>
-        <span class="dc-tic">${t.ic}</span><span class="dc-t">${esc(t.t)}${t.need > 1 && !ok ? ` <em>${prog}/${t.need}</em>` : ''}</span>
-        <span class="dc-chk">${ok ? '✓' : '›'}</span></button>`;
-    }).join('')}</div>
-    <p class="dc-foot"><span class="dc-partner" data-daily-partner></span><span>Ganti misi baru ±${Math.max(1, left)} jam lagi</span></p>`;
-  // progres pasangan (dari data peliharaan bareng) — diisi belakangan biar beranda nggak nunggu internet
-  opts.partner?.().then((txt) => { const p = el.querySelector('[data-daily-partner]'); if (p && txt) p.textContent = txt; }).catch(() => {});
+  el.classList.toggle('all', all);
+  el.innerHTML = `<button type="button" class="dl-row" ${t ? `data-daily-go="${esc(t.go)}"` : 'disabled'}>
+      <span class="dl-ic" aria-hidden="true">${all ? '🎉' : t.ic}</span>
+      <span class="dl-txt"><small>Misi hari ini</small><b>${all ? 'Beres semua!' : esc(t.t)}${t?.need > 1 ? ` <em>${prog}/${t.need}</em>` : ''}</b></span>
+      <span class="dl-side"><span class="dl-dots" role="img" aria-label="${s.count} dari ${s.tasks.length} misi beres">${s.tasks.map((x) => `<i class="${s.done[x.id] ? 'ok' : ''}"></i>`).join('')}</span><small>${all ? `+${s.tasks.length * TASK_COIN + BONUS_COIN}` : `+${TASK_COIN}`} koin</small></span>
+    </button><p class="dl-partner" data-daily-partner hidden></p>`;
+  // progres pasangan (dari data peliharaan bareng), diisi belakangan biar beranda nggak nunggu internet
+  opts.partner?.().then((txt) => { const p = el.querySelector('[data-daily-partner]'); if (p && txt) { p.textContent = txt; p.hidden = false; } }).catch(() => {});
 }

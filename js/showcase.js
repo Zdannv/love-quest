@@ -8,7 +8,7 @@ export const SHOWCASES = {
   coba: {
     tagline: 'Coba gratis · lawan bot dulu',
     names: { pasangan: 'Kamu', pengirim: 'Pasanganmu' },
-    theme: 'sky',
+    theme: 'ungu',
     characters: { pasangan: 'hamster', pengirim: 'fox' },
     music: 'lucu',
     photo: 'kirana-arga.jpg',

@@ -1,7 +1,8 @@
 // Level Main Berdua (inti Love Quest sekarang: game couple yang dimainin berdua).
-// - Petualangan: 10 dunia × 12 level = 120 level. Campuran game kerja sama ringan & game seru (duel / bareng).
+// - Petualangan: 10 dunia × 12 level = 120 level. Tiap dunia isinya 12 game beda: semua 10 game seru (duel / bareng)
+//   muncul sekali, plus 2 game santai yang gantian tiap dunia. Tiap level ada pesannya.
 //   Dunia 1–5 bawa pesan dari CMS + surat rahasia kebuka setelah level 60; dunia 6–10 = petualangan lanjutan.
-// - Per game: tiap jenis game kerja sama punya 10 level sendiri yang makin susah.
+// - Level `t-<jenis>-<nomor>` (dulu tab "Per game") udah nggak ada di menu, tapi id-nya tetep kebaca (progres lama & coba gratis).
 // Progres (bintang) disimpan di HP masing-masing, lalu disamain tiap kalian nyambung.
 import { CONFIG, DEFAULT_MSG } from './config.js';
 import { LEVEL_MAP, levelList } from './level-map.js';
@@ -20,10 +21,12 @@ export const DUO_WORLDS = [
 export const PER_WORLD = 12;
 export const LETTER_AFTER = 60; // surat rahasia kebuka setelah level ke-60 (akhir dunia 5)
 
-// Game kerja sama ringan (L) & game seru (A). Tiap dunia: 7 ringan + 5 seru, game seru jadi "bos" di level terakhir.
-const LIGHT = ['flyco', 'tebak', 'odd', 'memoryco', 'popco', 'samaan', 'catchco', 'puzzle', 'simonco', 'stackco', 'throwco'];
-const ACTION = ['balloon', 'sumo', 'cook', 'math', 'pillow', 'coop', 'bomb', 'penalty', 'race', 'fight'];
-const SLOTS = 'LLALALLALALA';
+// 10 game seru: semuanya muncul sekali di tiap dunia, urutannya digeser biar tiap dunia mulainya beda.
+const PARTY = ['pillow', 'balloon', 'sumo', 'race', 'cook', 'penalty', 'math', 'coop', 'bomb', 'fight'];
+// 2 game santai per dunia (level ke-4 & ke-9), gantian terus
+const CHILL = [['flyco', 'puzzle'], ['stackco', 'catchco'], ['throwco', 'tebak'], ['popco', 'simonco'], ['memoryco', 'samaan'],
+  ['flyco', 'odd'], ['stackco', 'throwco'], ['puzzle', 'popco'], ['catchco', 'tebak'], ['memoryco', 'simonco']];
+const CHILL_AT = [3, 8];
 // Game seru: duel (siapa pun yang menang, levelnya beres) atau bareng (target skor)
 export const DUEL_TYPES = ['sumo', 'math', 'bomb', 'pillow', 'penalty', 'race', 'fight'];
 export const SCORE_TYPES = ['balloon', 'cook', 'coop'];
@@ -74,14 +77,13 @@ Object.assign(DUO_DESC, {
   bomb: 'Duel bom! Yang menang dapet ⭐⭐⭐', penalty: 'Gantian nendang & jaga gawang',
   race: 'Balapan motor ke finish', fight: 'Duel langsung, muka kalian jadi petarungnya',
 });
-// Urutan jenis game di menu "Per game"
-export const DUO_TYPES = ['flyco', 'tebak', 'samaan', 'odd', 'memoryco', 'puzzle', 'simonco', 'popco', 'catchco', 'stackco', 'throwco'];
 export const TRACK_LEN = 10;
 
 export const DUO_LEVELS = DUO_WORLDS.flatMap((w, wi) => {
-  let l = (wi * 7) % LIGHT.length, a = (wi * 3) % ACTION.length;
-  return [...SLOTS].map((slot, k) => {
-    const type = slot === 'L' ? LIGHT[l++ % LIGHT.length] : ACTION[a++ % ACTION.length];
+  let p = wi * 3;
+  return [...Array(PER_WORLD)].map((_, k) => {
+    const c = CHILL_AT.indexOf(k);
+    const type = c >= 0 ? CHILL[wi][c] : PARTY[p++ % PARTY.length];
     const idx = wi * PER_WORLD + k;
     return { id: `a${wi}-${k}`, idx, world: wi, num: idx + 1, type, params: duoParams(type, wi * 0.5 + (k >= 6 ? 0.25 : 0)) };
   });
