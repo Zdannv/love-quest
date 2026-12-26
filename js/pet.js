@@ -4,10 +4,10 @@
 // Disimpen di Supabase per pasangan (supabase/migration-7.sql). Demo & contoh: disimpen di HP ini aja.
 import { CONFIG } from './config.js';
 import { whoAmI } from './profile.js';
-import { getNames } from './personal.js';
+import { getNames, getFace, getPhoto } from './personal.js';
 import { esc } from './util.js';
 import { createPet3D } from './pet3d.js';
-import { SHOP, RUGS, upgradeShop, rugHex, shopHTML } from './pet-shop.js';
+import { SHOP, RUGS, upgradeShop, rugHex, shopHTML, shopTabs } from './pet-shop.js';
 import { track as trackDaily } from './daily.js';
 import { setPet } from './stats.js';
 
@@ -18,7 +18,7 @@ const FOODS = [
   { em: '🍎', name: 'Apel', h: 12 }, { em: '🍙', name: 'Onigiri', h: 20 },
   { em: '🍗', name: 'Ayam', h: 28 }, { em: '🍭', name: 'Permen', h: 8, f: 10 },
 ];
-// Pilihan hewan: model 3D (img/pets/animal-<m>.glb, Kenney Cube Pets) + gambar kecil buat menu pilih (img/pets/thumb/<m>.webp)
+// Pilihan hewan: model 3D-nya di pet-model.js (dicari pakai k), gambar kecil buat menu pilih di img/pets/muka/<k>.webp
 const ANIMALS = [
   { k: 'ayam', m: 'chick', em: '🐥', label: 'Anak Ayam', name: 'Mochi' }, { k: 'kucing', m: 'cat', em: '🐱', label: 'Kucing', name: 'Oyen' },
   { k: 'anjing', m: 'dog', em: '🐶', label: 'Anjing', name: 'Choco' }, { k: 'kelinci', m: 'bunny', em: '🐰', label: 'Kelinci', name: 'Bunny' },
@@ -104,10 +104,24 @@ export async function recordH2H(game, result, nonce) {
 export async function getH2H() { const s = await load(); return s.h2h || {}; }
 export async function partnerDaily(role) { const s = await load(); return s.dq?.d === today() ? s.dq[role] || 0 : 0; }
 
+const THUMB = (a) => `/img/pets/muka/${a.k}.webp`;
+const PENCIL = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 20l1-4.2L16.2 4.6a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.2 19z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/></svg>';
+const CLOSE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
+// 4 tombol rawat: meterannya nempel di tombol. w = kata buat kondisi [penuh, lumayan, tipis]
+const CARE = [
+  { k: 'makan', em: '🍙', t: 'Makan', s: 'hunger', c: '#ff9a3d', w: ['kenyang', 'mulai laper', 'laper!'] },
+  { k: 'mandi', em: '🛁', t: 'Mandi', s: 'clean', c: '#3fa9ff', w: ['wangi', 'agak bau', 'bau!'] },
+  { k: 'main', em: '⚽', t: 'Main', s: 'fun', c: '#3dbb63', w: ['seneng', 'biasa aja', 'bosen!'] },
+  { k: 'tidur', em: '💤', t: 'Tidur', s: 'energy', c: '#8c6df0', w: ['seger', 'mulai capek', 'ngantuk!'] },
+];
+
 export function initPet({ sfx, toast }) {
   askFull = (t) => { toast(t); setTimeout(() => document.querySelector('.showcase-bar [data-paket]')?.click(), 1200); };
   const root = document.querySelector('#pet-root');
-  let st = null, busy = false, poll = 0, chatPoll = 0, mode = null, raf = 0;
+  let st = null, busy = false, poll = 0, chatPoll = 0, raf = 0;
+  // mode = isi panel bawah: null (rawat) · feed · bath · play · shop · name · pick
+  let mode = null, shopTab = 'acc', coba = null, pickKind = null, opened = false;
+  const $ = (s) => root.querySelector(s);
 
   // Ambil data terbaru → ubah → simpan (biar perawatan dari HP pasangan nggak ketimpa)
   async function act(kind, apply) {
@@ -115,7 +129,7 @@ export function initPet({ sfx, toast }) {
     busy = true;
     try {
       const s = await load();
-      const who = whoAmI() || 'pasangan';
+      const who = WHO();
       const msg = apply(s, who);
       if (msg === false) { st = s; render(); return; }
       const before = levelOf(s.xp);
@@ -128,7 +142,7 @@ export function initPet({ sfx, toast }) {
       }
       await save(s);
       st = s;
-      if (levelOf(s.xp) > before) { s.coins += 20; await save(s); sfx('win'); toast(`${s.name} naik ke level ${levelOf(s.xp)}! 🎉 +20 🪙`); }
+      if (levelOf(s.xp) > before) { s.coins += 20; await save(s); sfx('win'); burst('⭐', 10); toast(`${s.name} naik ke level ${levelOf(s.xp)}! 🎉 +20 🪙`); }
       else if (msg) toast(msg + bonus);
       render();
     } finally { busy = false; }
@@ -142,295 +156,346 @@ export function initPet({ sfx, toast }) {
     if (s.fun < 30) return { em: '⚽', t: 'Bosen, ajak main dong' };
     return { em: '💖', t: 'Seneng banget!' };
   }
+  const locked = (a) => { const cur = st?.kind; if (trial() && !TRIAL_PETS().includes(a.k) && a.k !== cur) return 'trial'; return isBasic() && a.k !== FREE_PET && a.k !== cur ? '1' : ''; };
 
-  // Pilih hewan (pertama kali, atau pas mau ganti)
-  let choosing = false;
-  function renderChooser() {
-    const cur = st?.kind;
+  // ---------- Kerangka layar: panggung 3D di atas, panel di bawah. Dibikin sekali, isinya aja yang ganti ----------
+  function shell() {
+    if ($('.petx')) return;
     root.innerHTML = `
-      <div class="pet-choose">
-        <h2>${cur ? 'Ganti hewan peliharaan' : 'Pilih hewan peliharaan kalian'} 🐾</h2>
-        <p>${cur ? 'Level & XP-nya tetap kebawa kok' : 'Nanti dirawat berdua, dikasih makan, dimandiin, diajak main 💞'}</p>
-        ${isBasic() ? '<p class="pet-lock-note">✨ Paket Love Quest dapet <b>Kucing</b>. Upgrade ke <b>Premium</b> buat buka semua 16 hewan.</p>' : ''}
-        <div class="pet-grid">${ANIMALS.map((a) => { const tl = trial() && !TRIAL_PETS().includes(a.k) && a.k !== cur; const lock = tl || (isBasic() && a.k !== FREE_PET && a.k !== cur); return `<button data-pick="${a.k}" class="${cur === a.k ? 'on' : ''} ${lock ? 'locked' : ''}" ${lock ? `data-locked="${tl ? 'trial' : '1'}"` : ''}><img class="pet-thumb" src="/img/pets/thumb/${a.m}.webp" alt="">${lock ? `<span class="pet-lock">${tl ? '🔒 Versi lengkap' : '🔒 Premium'}</span>` : ''}<b>${a.label}</b></button>`; }).join('')}</div>
-        ${cur ? '<button class="link-btn" data-pick="batal">batal</button>' : ''}
-      </div>`;
-  }
-  function render() {
-    if (!st) { root.innerHTML = '<p class="pet-load">Nyiapin peliharaan… 🐾</p>'; return; }
-    if (!st.kind || !animalOf(st) || choosing) { renderChooser(); return; }
-    const s = st, lvl = levelOf(s.xp), m = mood(s), A = animalOf(s) || ANIMALS[0];
-    const who = WHO(), giftOk = !s.sleep && !s.daily['gift_' + who];
-    // meteran bulat: makin penuh makin hijau, di bawah 30 jadi merah & kedip
-    const bar = (em, label, v) => `<div class="pet-ring ${v < 30 ? 'low' : ''}" style="--v:${Math.round(v)};--c:${v < 30 ? '#ff4d6d' : v < 60 ? '#ffb020' : '#2fbf71'}"><span class="pr-ic">${em}</span><small>${label}</small><b>${Math.round(v)}</b></div>`;
-    const last = s.log?.[0];
-    root.innerHTML = `
-      <div class="pet-head">
-        <button class="pet-name" data-pet="rename">${esc(s.name)} ✏️</button>
-        <span class="pet-lvl">Lv ${lvl}</span>
-        <span class="pet-coins" id="pet-coins">🪙 <b>${s.coins}</b></span>
-        <button class="pet-swap" data-pet="swap">${A.em} ganti hewan</button>
-        <div class="pet-xp"><b style="width:${Math.round(((s.xp - xpAt(lvl)) / (xpAt(lvl + 1) - xpAt(lvl))) * 100)}%"></b></div>
-      </div>
-      <div class="pet-room ${s.sleep ? 'night' : ''}" id="pet-room">
-        <div class="pet-decor" aria-hidden="true"><i class="pd-window"><u></u></i><i class="pd-frame">💞</i><i class="pd-shelf"><span>🪴</span><span>📚</span></i><i class="pd-bed">🧺</i><i class="pd-bowl">🥣</i><i class="pd-toy">🧸</i></div>
-        <div class="pet-bubble">${m.em} ${m.t}</div>
-        <div class="pet-3d-slot" id="pet-3d-slot">
-          <div class="pet-body pet-fallback ${s.sleep ? 'sleep' : ''}" style="--sz:${Math.min(1.35, 0.85 + lvl * 0.06)}"><span class="pet-em">${A.em}</span></div>
+      <div class="petx">
+        <div class="petx-stage" id="pet-room">
+          <div class="pet-3d-slot" id="pet-3d-slot"><div class="petx-wait"><span>🐾</span>Nyiapin kamarnya…</div></div>
+          <div class="pet-bubble" hidden></div>
+          <span class="pet-zzz" id="pet-zzz" hidden>💤</span>
+          <div class="petx-hud"></div>
+          <div class="pet-layer" id="pet-layer"></div>
         </div>
-        ${giftOk ? '<button class="pet-gift" data-pet="gift" aria-label="Buka kado harian">🎁</button>' : ''}
-        ${s.sleep ? '<span class="pet-zzz" id="pet-zzz">💤</span>' : ''}
-        <div class="pet-floor"></div>
-        <div class="pet-layer" id="pet-layer"></div>
-      </div>
-      <div class="pet-stats">${bar('🍙', 'Kenyang', s.hunger)}${bar('🫧', 'Bersih', s.clean)}${bar('⚽', 'Senang', s.fun)}${bar('⚡', 'Energi', s.energy)}</div>
-      <div class="pet-actions">
-        <button data-pet="makan" ${s.sleep ? 'disabled' : ''}><span>🍙</span>Makan</button>
-        <button data-pet="mandi" ${s.sleep ? 'disabled' : ''}><span>🛁</span>Mandi</button>
-        <button data-pet="main" ${s.sleep || s.energy < 10 ? 'disabled' : ''}><span>⚽</span>Main</button>
-        <button data-pet="tidur"><span>${s.sleep ? '☀️' : '💤'}</span>${s.sleep ? 'Bangun' : 'Tidur'}</button>
-      </div>
-      ${shopHTML(s, lvl, shopTab, trial())}
-      <div class="pet-couple">
-        <p>Hari ini: <b>${s.daily.pasangan ? '✅' : '⬜'} ${esc(getNames().pasangan)}</b> · <b>${s.daily.pengirim ? '✅' : '⬜'} ${esc(getNames().pengirim)}</b>${s.daily.bonus ? ' · <span>kompak +30 XP 💞</span>' : ' · rawat berdua buat bonus XP 💞'}</p>
-        ${last ? `<small>${esc(getNames()[last.w] || '')} ${ACT[last.a] || last.a} ${esc(s.name)} · ${ago(last.t)}</small>` : ''}
-        ${local && !SIM ? '<small class="pet-local">📱 Sementara disimpen di HP ini</small>' : ''}
+        <div class="petx-dock"></div>
       </div>`;
-    mount3d(A, lvl, s.sleep, s);
-    chatter(true);
+    const dock = $('.petx-dock'), ukur = () => { if (dock.offsetHeight) document.body.style.setProperty('--petx-dock', `${dock.offsetHeight}px`); };
+    if (window.ResizeObserver) new ResizeObserver(ukur).observe(dock);
+  }
+  // Ganti isi cuma kalau beda, biar animasi & gambar nggak kedip
+  const memo = new Map();
+  function put(sel, html) { const el = $(sel); if (!el || (memo.get(sel) === html && el.firstChild)) return el; memo.set(sel, html); el.innerHTML = html; return el; }
+
+  function hud(s, lvl) {
+    const giftOk = !s.sleep && !s.daily['gift_' + WHO()];
+    const xp = Math.round(((s.xp - xpAt(lvl)) / (xpAt(lvl + 1) - xpAt(lvl))) * 100);
+    return `
+      <button class="petx-name" data-pet="rename" aria-label="Ganti nama ${esc(s.name)}">
+        <span class="petx-lv" style="--v:${xp}"><b>${lvl}</b></span>
+        <span class="petx-nm"><b>${esc(s.name)}</b><small>Level ${lvl}</small></span>${PENCIL}
+      </button>
+      <span class="pet-coins" id="pet-coins"><i>🪙</i><b>${s.coins}</b></span>
+      <div class="petx-rail">
+        <button data-pet="toko"><span>🛍️</span>Toko</button>
+        <button data-pet="swap"><span>🐾</span>Ganti</button>
+        ${giftOk ? '<button data-pet="gift" class="petx-gift"><span>🎁</span>Kado</button>' : ''}
+      </div>`;
   }
 
-  // ---- Peliharaan 3D (kalau HP-nya nggak bisa 3D, tetap pakai ikon) ----
+  // ---------- Panel bawah ----------
+  const headRow = (title, sub = '') => `<div class="petx-head"><div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div><button class="petx-x" data-pet="tutup" aria-label="Tutup">${CLOSE}</button></div>`;
+  const face = (who) => { const f = getFace(who), n = NM()[who]; return f ? `<img src="${esc(f)}" alt="">` : `<u>${esc((n || '?')[0].toUpperCase())}</u>`; };
+
+  function dockCare(s) {
+    const n = NM(), me = WHO(), you = me === 'pasangan' ? 'pengirim' : 'pasangan', D = s.daily, last = s.log?.[0];
+    const line = D.pasangan && D.pengirim ? 'Kalian kompak hari ini 💞' : D[you] ? `${esc(n[you])} udah ngerawat. Giliran kamu!` : D[me] ? `Tinggal nunggu ${esc(n[you])}` : 'Rawat berdua hari ini';
+    const small = last ? `${esc(n[last.w] || '')} ${ACT[last.a] || last.a} · ${ago(last.t)}` : D.bonus ? 'Bonus +30 XP udah masuk' : 'Kalau dua-duanya ngerawat: +30 XP';
+    return `
+      <div class="petx-care">${CARE.map((c) => {
+    const v = Math.round(s[c.s]), low = v < 30, off = c.k !== 'tidur' && (s.sleep || (c.k === 'main' && s.energy < 10)), up = c.k === 'tidur' && s.sleep;
+    return `<button data-pet="${c.k}" class="${low ? 'low' : ''}" style="--v:${v};--c:${low ? '#ff4d6d' : c.c};--b:${c.c}" ${off ? 'disabled' : ''} aria-label="${up ? 'Bangunin' : c.t}, ${v} persen"><span class="pc-ring"><span>${up ? '☀️' : c.em}</span></span><b>${up ? 'Bangun' : c.t}</b><small>${v < 30 ? c.w[2] : v < 65 ? c.w[1] : c.w[0]}</small></button>`;
+  }).join('')}</div>
+      <div class="petx-duo">
+        <span class="petx-faces">${['pasangan', 'pengirim'].map((w) => `<i class="${D[w] ? 'ok' : ''}">${face(w)}</i>`).join('')}</span>
+        <span class="petx-duo-t"><b>${line}</b><small>${small}</small></span>
+        ${local && !SIM ? '<small class="pet-local">📱 disimpen di HP ini</small>' : ''}
+      </div>`;
+  }
+  const dockFeed = (s) => `${headRow(`${esc(s.name)} mau makan apa?`)}
+      <div class="petx-meter" style="--v:${Math.round(s.hunger)}"><b></b></div>
+      <div class="petx-foods">${FOODS.map((f, i) => `<button data-food="${i}"><span>${f.em}</span><b>${f.name}</b></button>`).join('')}</div>`;
+  const dockBath = (s) => `${headRow(`Gosok ${esc(s.name)} pakai jari`, 'Sampai badannya penuh busa')}<div class="petx-meter air" style="--v:0"><b></b></div>`;
+  const dockPlay = () => `${headRow('Jangan sampai bolanya jatuh!', 'Tap bolanya terus')}<div class="petx-score"><span><b id="pet-score">0</b> sundulan</span><span><b id="pet-time">12</b> detik</span></div>`;
+  const dockName = (s) => `${headRow('Ganti nama')}<form class="petx-form" id="pet-form"><input id="pet-nama" maxlength="16" value="${esc(s.name)}" autocomplete="off" aria-label="Nama peliharaan"><button class="btn">Simpan</button></form>`;
+  function dockShop(s, lvl) {
+    const it = coba && (coba.t === 'acc' ? SHOP : RUGS).find((x) => x.id === coba.id);
+    const kurang = it ? it.price - s.coins : 0;
+    return `<div class="petx-head">${shopTabs(shopTab)}<button class="petx-x" data-pet="tutup" aria-label="Tutup toko">${CLOSE}</button></div>
+      ${shopHTML(s, lvl, shopTab, trial(), coba)}
+      ${it ? `<div class="petx-buy"><span><b>${esc(it.name)}</b><small>${kurang > 0 ? `Koinnya kurang ${kurang} 🪙` : 'Cocok nggak?'}</small></span><button class="btn" data-pet="beli" ${kurang > 0 ? 'disabled' : ''}>Beli 🪙 ${it.price}</button></div>` : ''}`;
+  }
+  function dockPick() {
+    const cur = st?.kind, a = ANIMALS.find((x) => x.k === pickKind) || ANIMALS[1], first = !cur;
+    return `
+      <div class="petx-head"><div><h2>${first ? 'Pilih peliharaan kalian' : 'Ganti hewan'}</h2><p>${first ? 'Dirawat berdua dari HP masing-masing' : 'Level & koinnya tetap kebawa'}</p></div>${first ? '' : `<button class="petx-x" data-pet="tutup" aria-label="Tutup">${CLOSE}</button>`}</div>
+      ${isBasic() ? '<p class="pet-lock-note">Paket kalian dapet <b>Kucing</b>. Upgrade ke <b>Premium</b> buat buka semua 16 hewan.</p>' : ''}
+      <div class="petx-pets pet-choose">${ANIMALS.map((x) => { const l = locked(x); return `<button data-pick="${x.k}" class="${pickKind === x.k ? 'on' : ''} ${l ? 'locked' : ''}" ${l ? `data-locked="${l}"` : ''}><img src="${THUMB(x)}" alt="" width="72" height="72" loading="lazy">${l ? '<i>🔒</i>' : ''}<b>${x.label}</b></button>`; }).join('')}</div>
+      <form class="petx-form" id="pet-pick">${first || !st.named ? `<input id="pet-nama" maxlength="16" placeholder="Namanya ${a.name}?" autocomplete="off" aria-label="Nama peliharaan">` : ''}<button class="btn">${first ? 'Rawat' : 'Ganti jadi'} ${a.label}</button></form>`;
+  }
+
+  function render() {
+    shell();
+    if (!st) return;
+    const s = st;
+    if (!s.kind || !animalOf(s)) mode = 'pick';
+    if (mode === 'pick' && !pickKind) pickKind = animalOf(s)?.k || FREE_PET;
+    const lvl = levelOf(s.xp || 0), pt = $('.petx'), form = $('#pet-nama')?.value;
+    pt.dataset.mode = mode || 'care';
+    put('.petx-hud', s.kind && mode !== 'pick' ? hud(s, lvl) : '');
+    if (mode !== 'bath' && mode !== 'play') put('.petx-dock', mode === 'feed' ? dockFeed(s) : mode === 'shop' ? dockShop(s, lvl) : mode === 'name' ? dockName(s) : mode === 'pick' ? dockPick() : dockCare(s));
+    if (mode === 'pick' && form && $('#pet-nama')) $('#pet-nama').value = form;
+    $('.pet-bubble').hidden = mode === 'pick' || mode === 'bath' || mode === 'play';
+    $('#pet-zzz').hidden = !s.sleep || mode === 'pick';
+    stage(s, lvl);
+    if (!mode) chatter(true);
+  }
+
+  // ---------- Panggung 3D (kalau HP-nya nggak bisa 3D, pakai gambar) ----------
   let p3 = null, p3fail = false, p3wait = null, follow = 0, sadT = 0;
   async function ensure3d() {
     if (p3 || p3fail) return p3;
-    p3wait ||= createPet3D().then((x) => { p3 = x; if (window.__lqTest) window.__pet3d = x; }).catch(() => { p3fail = true; });
+    p3wait ||= createPet3D().then((x) => {
+      p3 = x; if (window.__lqTest) window.__pet3d = x;
+      const f = [getFace('pasangan'), getFace('pengirim')].filter(Boolean), one = getPhoto() || CONFIG.photos?.letter;
+      if (f.length === 2) p3.setPhoto(f); else if (one) p3.setPhoto([one]);
+    }).catch(() => { p3fail = true; });
     await p3wait;
     return p3;
   }
-  async function mount3d(A, lvl, sleep, s) {
-    const slot = root.querySelector('#pet-3d-slot');
-    const P = await ensure3d();
-    if (!P || !slot || !root.contains(slot)) return;
-    slot.appendChild(P.el);
-    P.setSize(Math.min(1.35, 0.85 + lvl * 0.06));
-    P.setSleep(!!sleep);
-    P.setRug(rugHex(s));
-    P.load(A.m).then(() => { slot.classList.add('on'); P.setOutfit(s.outfit); }).catch(() => slot.classList.remove('on'));
-    P.setOutfit(s.outfit);
-    P.start();
+  async function stage(s, lvl) {
+    const slot = $('#pet-3d-slot'), P = await ensure3d();
+    const kind = mode === 'pick' ? pickKind : s.kind;
+    if (!P) { if (kind) slot.innerHTML = `<img class="petx-flat ${s.sleep ? 'sleep' : ''}" src="/img/pets/muka/${kind}.webp" alt="">`; flatPos(); return; }
+    if (!root.contains(slot) || s !== st || !kind) return;
+    const fresh3d = P.el.parentNode !== slot;
+    if (fresh3d) slot.append(P.el);
+    P.setSize(mode === 'pick' ? 1 : Math.min(1.12, 0.9 + lvl * 0.02));
+    P.setStats(mode === 'pick' ? { hunger: 90, clean: 90, fun: 90, energy: 90 } : s);
+    P.setRug(coba?.t === 'rug' ? RUGS.find((r) => r.id === coba.id).hex : rugHex(s));
+    P.setSleep(Boolean(s.sleep) && mode !== 'pick', fresh3d || !opened);
+    P.setView({ bath: 'mandi', play: 'main', shop: 'toko', pick: 'pilih' }[mode] || 'home');
+    P.setOutfit(mode === 'pick' ? null : coba?.t === 'acc' ? coba.id : s.outfit);
+    try { await P.load(kind); } catch { return; }
+    opened = true; slot.classList.add('on'); P.start();
   }
-  // aksesoris & 💤 ngikutin kepala; sesekali sedih kalau lagi laper/kotor/bosen
+  function flatPos() { const r = $('#pet-room'), w = r.clientWidth, y = r.clientHeight * 0.86 - Math.min(w * 0.62, 260); $('.pet-bubble').style.transform = `translate(${w / 2}px, ${y - 4}px) translate(-50%, -100%)`; $('#pet-zzz').style.transform = `translate(${w / 2 + 80}px, ${y + 10}px)`; }
+  // gelembung & 💤 ngikutin kepala; sesekali sedih kalau lagi laper/kotor/bosen
   function followLoop() {
     follow = requestAnimationFrame(followLoop);
     if (!p3) return;
     const h = p3.headPos(); if (!h) return;
-    const z = root.querySelector('#pet-zzz');
-    if (z) z.style.transform = `translate(${h.x + 30}px, ${h.y - 30}px)`;
+    const b = $('.pet-bubble'), z = $('#pet-zzz'), w = $('#pet-room')?.clientWidth || 390;
+    if (b && !b.hidden) { const half = b.offsetWidth / 2 + 10, x = Math.max(half, Math.min(w - half, h.x)); b.style.transform = `translate(${x.toFixed(1)}px, ${Math.max(118, h.y - 34).toFixed(1)}px) translate(-50%, -100%)`; b.style.setProperty('--tip', `${(h.x - x).toFixed(1)}px`); }
+    if (z && !z.hidden) { z.style.visibility = p3.info.inBed > 0.8 ? '' : 'hidden'; z.style.transform = `translate(${Math.min(w - 46, h.x + 98)}px, ${h.y - 6}px)`; }
     spawnCoin();
     if (st && !st.sleep && !mode && (st.hunger < 30 || st.clean < 30 || st.fun < 30) && performance.now() - sadT > 9000) { sadT = performance.now(); p3.act('sad'); }
   }
 
-  // ---- Mini: kasih makan (pilih makanan) ----
-  function feed() {
-    const layer = root.querySelector('#pet-layer');
-    layer.innerHTML = `<div class="pet-picker">${FOODS.map((f, i) => `<button data-food="${i}">${f.em}<small>${f.name}</small></button>`).join('')}<button data-food="x" class="x">✖</button></div>`;
-    mode = 'feed';
-  }
-  // ---- Mini: mandi (gosok pakai sabun sampai bersih) ----
+  // ---------- Mandi: gosok sampai penuh busa ----------
+  let cleanup = () => {};
   function bath() {
-    const room = root.querySelector('#pet-room'), layer = root.querySelector('#pet-layer');
-    layer.innerHTML = '<div class="pet-hint">Gosok-gosok pakai sabun 🧼 sampai bersih!</div><span class="pet-soap">🧼</span><div class="pet-prog"><b></b></div>';
-    mode = 'bath';
-    let rubbed = 0, lastPt = null;
-    const soap = layer.querySelector('.pet-soap'), prog = layer.querySelector('.pet-prog b');
+    const room = $('#pet-room'), layer = $('#pet-layer');
+    mode = 'bath'; memo.delete('.petx-dock'); $('.petx-dock').innerHTML = dockBath(st); render();
+    layer.innerHTML = '<span class="pet-soap">🧼</span>';
+    const soap = layer.firstChild, bar = $('.petx-meter'); let rubbed = 0, last = null, tick = 0;
     const mv = (e) => {
       const r = room.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-      soap.style.transform = `translate(${x - 20}px, ${y - 20}px)`;
-      if (lastPt && e.buttons !== 0 || e.pointerType === 'touch') {
-        if (lastPt) rubbed += Math.hypot(x - lastPt[0], y - lastPt[1]);
-        if (Math.random() < 0.35) { const b = document.createElement('span'); b.className = 'pet-bub'; b.textContent = '🫧'; b.style.left = `${x + (Math.random() - 0.5) * 50}px`; b.style.top = `${y + (Math.random() - 0.5) * 40}px`; layer.append(b); setTimeout(() => b.remove(), 1200); }
+      soap.style.transform = `translate(${x - 26}px, ${y - 26}px)`;
+      if (last && (e.buttons !== 0 || e.pointerType === 'touch')) {
+        const d = Math.min(60, Math.hypot(x - last[0], y - last[1])), on = p3 ? p3.rub(e.clientX, e.clientY) : true;
+        rubbed += on ? d : d * 0.4;
+        if (++tick % 4 === 0) { bub('🫧', x + (Math.random() - 0.5) * 50, y + (Math.random() - 0.5) * 40); if (tick % 24 === 0) sfx('pop'); }
+        const k = Math.min(1, rubbed / 1700); bar.style.setProperty('--v', Math.round(k * 100)); p3?.fadeDirt(k);
+        if (k >= 1 && mode === 'bath') {
+          mode = null; cleanup(); sfx('win'); burst('✨', 12);
+          act('mandi', (s) => { s.clean = 100; s.fun = clamp(s.fun + 5); s.xp += 10; s.coins += 6; return `${s.name} wangi & bersih! ✨ +10 XP · +6 🪙`; }).then(() => { p3?.act('shake'); setTimeout(() => p3?.act('dance'), 950); });
+          return;
+        }
       }
-      lastPt = [x, y];
-      prog.style.width = `${Math.min(100, rubbed / 14)}%`;
-      if (rubbed > 1400 && mode === 'bath') { mode = null; cleanup(); sfx('win'); p3?.act('dance'); act('mandi', (s) => { s.clean = 100; s.fun = clamp(s.fun + 5); s.xp += 10; s.coins += 6; return `${s.name} wangi & bersih! ✨ +10 XP · +6 🪙`; }); }
+      last = [x, y];
     };
-    const down = (e) => { lastPt = null; room.setPointerCapture?.(e.pointerId); mv(e); };
-    const up = () => { lastPt = null; };
-    room.addEventListener('pointerdown', down); room.addEventListener('pointermove', mv); room.addEventListener('pointerup', up);
-    cleanup = () => { room.removeEventListener('pointerdown', down); room.removeEventListener('pointermove', mv); room.removeEventListener('pointerup', up); };
+    const dn = (e) => { last = null; mv(e); };
+    room.addEventListener('pointerdown', dn); room.addEventListener('pointermove', mv);
+    cleanup = () => { room.removeEventListener('pointerdown', dn); room.removeEventListener('pointermove', mv); layer.innerHTML = ''; cleanup = () => {}; };
   }
-  // ---- Mini: main bola (tap bolanya, 12 detik) ----
+  // ---------- Main bola: tap terus biar nggak jatuh ----------
   function play() {
-    const room = root.querySelector('#pet-room'), layer = root.querySelector('#pet-layer');
-    layer.innerHTML = '<div class="pet-hint">Tap bolanya sebanyak-banyaknya! <b id="pet-score">0</b> · <span id="pet-time">12</span></div><button class="pet-ball" id="pet-ball">⚽</button>';
-    mode = 'play';
-    p3?.act('run');
-    const ball = layer.querySelector('#pet-ball'), r = room.getBoundingClientRect();
-    let x = r.width / 2, y = r.height / 3, vx = 160, vy = -120, score = 0, t0 = performance.now(), last = t0;
-    ball.addEventListener('pointerdown', (e) => { e.preventDefault(); score++; sfx('pop'); vy = -260 - Math.random() * 120; vx = (Math.random() - 0.5) * 420; layer.querySelector('#pet-score').textContent = score; });
+    const room = $('#pet-room'), layer = $('#pet-layer');
+    mode = 'play'; memo.delete('.petx-dock'); $('.petx-dock').innerHTML = dockPlay(); render();
+    layer.innerHTML = '<button class="pet-ball" id="pet-ball" aria-label="Bola">⚽</button>';
+    cleanup = () => { cancelAnimationFrame(raf); layer.innerHTML = ''; cleanup = () => {}; };
+    const ball = $('#pet-ball'); let r = room.getBoundingClientRect(), R = 34, x = r.width / 2, y = r.height * 0.3, vx = 150, vy = -140, rot = 0, score = 0, last = performance.now(), jumpT = 0; const t0 = last;
+    ball.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); score++; sfx('pop'); vy = -330 - Math.random() * 120; vx = (Math.random() - 0.5) * 420; $('#pet-score').textContent = score; bub('✨', x, y); if (performance.now() - jumpT > 620) { jumpT = performance.now(); p3?.act('jump'); } });
     const tick = (now) => {
       if (mode !== 'play') return;
-      const dt = Math.min(0.04, (now - last) / 1000); last = now;
-      vy += 420 * dt; x += vx * dt; y += vy * dt;
-      if (x < 24 || x > r.width - 24) { vx = -vx; x = Math.max(24, Math.min(r.width - 24, x)); }
-      if (y > r.height - 40) { y = r.height - 40; vy = -Math.abs(vy) * 0.85 - 60; }
-      if (y < 20) { y = 20; vy = Math.abs(vy); }
-      ball.style.transform = `translate(${x - 26}px, ${y - 26}px)`;
-      const left = 12 - (now - t0) / 1000;
-      layer.querySelector('#pet-time').textContent = Math.max(0, Math.ceil(left));
-      if (left <= 0) { mode = null; p3?.act('dance'); act('main', (s) => { s.fun = clamp(s.fun + 10 + score * 3); s.energy = clamp(s.energy - 8); s.xp += 4 + score; const c = 2 + Math.min(8, Math.floor(score / 2)); s.coins += c; return `${s.name} seneng banget! Tap ${score}× ⚽ +${4 + score} XP · +${c} 🪙`; }); return; }
+      const dt = Math.min(0.04, (now - last) / 1000); last = now; r = room.getBoundingClientRect();
+      vy += 520 * dt; x += vx * dt; y += vy * dt; rot += vx * dt * 1.4;
+      if (x < R || x > r.width - R) { vx = -vx; x = Math.max(R, Math.min(r.width - R, x)); }
+      if (y > r.height - R - 6) { y = r.height - R - 6; vy = -Math.abs(vy) * 0.8 - 60; }
+      if (y < R + 60) { y = R + 60; vy = Math.abs(vy) * 0.5; }
+      ball.style.transform = `translate(${x - R}px, ${y - R}px) rotate(${rot}deg)`;
+      p3?.lookAt(r.left + x, r.top + y, 0.4);
+      const left = 12 - (now - t0) / 1000; $('#pet-time').textContent = Math.max(0, Math.ceil(left));
+      if (left <= 0) {
+        mode = null; cleanup();
+        act('main', (s) => { s.fun = clamp(s.fun + 10 + score * 3); s.energy = clamp(s.energy - 8); s.xp += 4 + score; const c = 2 + Math.min(8, Math.floor(score / 2)); s.coins += c; return `${s.name} seneng banget! ${score} sundulan ⚽ +${4 + score} XP · +${c} 🪙`; }).then(() => p3?.act('dance'));
+        return;
+      }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
   }
-  let cleanup = () => {};
 
-  // ---- Toko ----
-  let shopTab = 'acc';
+  // ---------- Toko: tap = dicoba dulu di hewannya, baru dibeli ----------
   function shopClick(el) {
-    const lvl = levelOf(st.xp);
-    if (el.dataset.rug) {
-      const r = RUGS.find((x) => x.id === el.dataset.rug);
-      if (st.rugs.includes(r.id) || !r.price) { sfx('click'); act('karpet', (s) => { s.rug = r.id; return ''; }); return; }
-      if (st.coins < r.price) { poor(r.price); return; }
-      act('beli', (s) => { if (s.coins < r.price) return false; s.coins -= r.price; s.rugs.push(r.id); s.rug = r.id; return `Karpet ${r.name} kebeli! 🧶 −${r.price} 🪙`; }).then(cheer);
-      return;
-    }
-    const it = SHOP.find((x) => x.id === el.dataset.shop);
-    if (st.owned.includes(it.id)) { sfx('click'); act('outfit', (s) => { s.outfit = s.outfit === it.id ? null : it.id; return ''; }).then(() => st.outfit && p3?.act('happy')); return; }
+    const t = el.dataset.rug ? 'rug' : 'acc', id = el.dataset.rug || el.dataset.shop, it = (t === 'rug' ? RUGS : SHOP).find((x) => x.id === id), lvl = levelOf(st.xp);
+    if (t === 'rug' && (st.rugs.includes(id) || !it.price)) { sfx('click'); coba = null; act('karpet', (s) => { s.rug = id; return ''; }); return; }
+    if (t === 'acc' && st.owned.includes(id)) { sfx('click'); coba = null; act('outfit', (s) => { s.outfit = s.outfit === id ? null : id; return ''; }).then(() => st.outfit && p3?.act('happy')); return; }
     if (it.lvl && lvl < it.lvl) { sfx('bad'); toast(`${it.name} kebuka di level ${it.lvl} 🔒 Rawat terus ${st.name} ya!`); return; }
-    if (st.coins < it.price) { poor(it.price); return; }
-    act('beli', (s) => { if (s.coins < it.price || s.owned.includes(it.id)) return false; s.coins -= it.price; s.owned.push(it.id); s.outfit = it.id; return `Yay, ${it.name} ${it.em} kebeli & langsung dipakai! −${it.price} 🪙`; }).then(cheer);
+    sfx('click'); coba = coba?.id === id && coba.t === t ? null : { t, id }; render(); if (coba?.t === 'acc') p3?.act('tilt');
   }
-  function poor(price) { sfx('bad'); const c = root.querySelector('#pet-coins'); c?.classList.remove('shake'); void c?.offsetWidth; c?.classList.add('shake'); toast(`Koinnya kurang ${price - st.coins} 🪙 Rawat ${st.name} dulu biar dapet koin!`); }
+  function beli() {
+    const { t, id } = coba, it = (t === 'rug' ? RUGS : SHOP).find((x) => x.id === id);
+    if (st.coins < it.price) { poor(it.price); return; }
+    coba = null;
+    if (t === 'rug') act('beli', (s) => { if (s.coins < it.price || s.rugs.includes(id)) return false; s.coins -= it.price; s.rugs.push(id); s.rug = id; return `Karpet ${it.name} kebeli! 🧶 −${it.price} 🪙`; }).then(cheer);
+    else act('beli', (s) => { if (s.coins < it.price || s.owned.includes(id)) return false; s.coins -= it.price; s.owned.push(id); s.outfit = id; return `Yay, ${it.name} ${it.em} kebeli & langsung dipakai! −${it.price} 🪙`; }).then(cheer);
+  }
+  function poor(price) { sfx('bad'); const c = $('#pet-coins'); c?.classList.remove('shake'); void c?.offsetWidth; c?.classList.add('shake'); toast(`Koinnya kurang ${price - st.coins} 🪙 Rawat ${st.name} dulu biar dapet koin!`); }
   function cheer() { sfx('win'); p3?.act('dance'); burst('✨', 10); }
+  // Hiasan terbang (hati, kilau, gelembung)
+  function bub(em, x, y) { const room = $('#pet-room'); if (!room) return; const b = document.createElement('span'); b.className = 'pet-bub'; b.textContent = em; b.style.left = `${x}px`; b.style.top = `${y}px`; b.style.setProperty('--dx', `${((Math.random() - 0.5) * 50).toFixed(0)}px`); room.append(b); setTimeout(() => b.remove(), 1200); }
   function burst(em, n, x0, y0) {
-    const room = root.querySelector('#pet-room'); if (!room) return;
-    const r = room.getBoundingClientRect(), h = p3?.headPos();
-    for (let i = 0; i < n; i++) { const b = document.createElement('span'); b.className = 'pet-bub'; b.textContent = em; b.style.left = `${(x0 ?? h?.x ?? r.width / 2) + (Math.random() - 0.5) * 120}px`; b.style.top = `${(y0 ?? h?.y ?? r.height / 2) + (Math.random() - 0.5) * 70}px`; room.append(b); setTimeout(() => b.remove(), 1200); }
+    const room = $('#pet-room'); if (!room) return;
+    const h = p3?.headPos(), x = x0 ?? h?.x ?? room.clientWidth / 2, y = y0 ?? h?.y ?? room.clientHeight / 2;
+    for (let i = 0; i < n; i++) bub(em, x + (Math.random() - 0.5) * (n > 3 ? 190 : 60), y + (Math.random() - 0.3) * (n > 3 ? 130 : 40));
   }
   // ---- Kado harian (masing-masing sekali sehari) ----
   function openGift(btn) {
+    if (btn.classList.contains('open')) return;
     btn.classList.add('open'); sfx('gold');
     setTimeout(() => {
       const coins = 10 + Math.floor(Math.random() * 16);
-      act('kado', (s) => { const k = 'gift_' + WHO(); if (s.daily[k]) return false; s.daily[k] = true; s.coins += coins; return `Kado harian: +${coins} 🪙 🎁`; }).then(() => { p3?.act('happy'); burst('🪙', 6); });
+      act('kado', (s) => { const k = 'gift_' + WHO(); if (s.daily[k]) return false; s.daily[k] = true; s.coins += coins; return `Kado harian: +${coins} 🪙 🎁`; }).then(() => { p3?.act('happy'); burst('🪙', 8); });
     }, 450);
   }
   // ---- Koin nyasar di kamar (tap buat ambil, maks 15 sehari) ----
   let coinAt = performance.now() + 8000;
   function spawnCoin() {
-    if (!st || st.sleep || mode || choosing || busy || performance.now() < coinAt) return;
+    if (!st || !st.kind || st.sleep || mode || busy || performance.now() < coinAt) return;
     coinAt = performance.now() + 15000 + Math.random() * 15000;
-    const room = root.querySelector('#pet-room'); if (!room || room.querySelector('.pet-coin') || (st.daily.tap || 0) >= 15) return;
+    const room = $('#pet-room'); if (!room || room.querySelector('.pet-coin') || (st.daily.tap || 0) >= 15) return;
     const c = document.createElement('button'); c.className = 'pet-coin'; c.textContent = '🪙'; c.setAttribute('aria-label', 'Ambil koin');
-    c.style.left = `${12 + Math.random() * 70}%`; c.style.top = `${58 + Math.random() * 26}%`;
+    c.style.left = `${14 + Math.random() * 66}%`; c.style.top = `${74 + Math.random() * 16}%`;
     c.addEventListener('click', (e) => { e.stopPropagation(); c.remove(); sfx('coin'); act('koin', (s) => { if ((s.daily.tap || 0) >= 15) return false; s.daily.tap = (s.daily.tap || 0) + 1; s.coins += 1; return ''; }); });
     room.append(c); setTimeout(() => c.remove(), 9000);
   }
   // ---- Makanan terbang dari tombol ke mulut ----
   function flyFood(btn, em, done) {
-    const layer = root.querySelector('#pet-layer'), slot = root.querySelector('#pet-3d-slot');
-    const h = p3?.headPos(true); if (!layer || !slot || !h) { done(); return; }
-    const L = slot.getBoundingClientRect(), b = btn.getBoundingClientRect();
-    const x0 = b.left + b.width / 2 - L.left, y0 = b.top + b.height / 2 - L.top;
-    layer.querySelectorAll('.pet-picker').forEach((p) => p.remove());
-    const f = document.createElement('span'); f.className = 'pet-fly'; f.textContent = em; layer.append(f);
-    const a = f.animate([{ transform: `translate(${x0}px, ${y0}px) translate(-50%,-50%) scale(1)` }, { transform: `translate(${(x0 + h.x) / 2}px, ${Math.min(y0, h.y) - 70}px) translate(-50%,-50%) scale(1.2)`, offset: 0.5 }, { transform: `translate(${h.x}px, ${h.y}px) translate(-50%,-50%) scale(.3)` }], { duration: 620, easing: 'ease-in-out' });
-    a.onfinish = () => { f.remove(); burst('✨', 3, h.x, h.y); done(); };
+    const room = $('#pet-room'), h = p3?.headPos(true); if (!room || !h) { done(); return; }
+    const L = room.getBoundingClientRect(), b = btn.getBoundingClientRect(), x0 = b.left + b.width / 2 - L.left, y0 = b.top + b.height / 2 - L.top;
+    const f = document.createElement('span'); f.className = 'pet-fly'; f.textContent = em; room.append(f);
+    f.animate([{ transform: `translate(${x0}px, ${y0}px) translate(-50%,-50%) scale(1)` }, { transform: `translate(${(x0 + h.x) / 2}px, ${Math.min(y0, h.y) - 60}px) translate(-50%,-50%) scale(1.25)`, offset: 0.5 }, { transform: `translate(${h.x}px, ${h.y}px) translate(-50%,-50%) scale(.35)` }], { duration: 640, easing: 'ease-in-out' }).onfinish = () => { f.remove(); burst('✨', 3, h.x, h.y); done(); };
   }
   // ---- Ngobrol: gelembung ganti-ganti tiap beberapa detik ----
   let chatT = 0, chatI = 0;
   function chatter(now) {
-    const el = root.querySelector('.pet-bubble'); if (!el || !st || st.sleep) return;
+    const el = $('.pet-bubble'); if (!el || !st?.kind || mode) return;
+    if (st.sleep) { const t = `💤 ${mood(st).t}`; if (el.dataset.t !== t) { el.dataset.t = t; el.textContent = t; } return; }
     if (!now && performance.now() - chatT < 7000) return;
     chatT = performance.now();
-    const m = mood(st); if (m.em !== '💖') { el.textContent = `${m.em} ${m.t}`; return; }
-    const n = NM(), it = SHOP.find((x) => x.id === st.outfit);
-    const lines = [`💖 ${m.t}`, `🥺 Kangen ${n.pasangan}…`, `👀 ${n.pengirim} mana ya?`, '🎾 Main yuk!', '💞 Aku sayang kalian berdua', '🍓 Laper dikit nih hehe', ...(it ? [`${it.em} Liat ${it.name.toLowerCase()} baruku!`] : ['🛍️ Beliin aku aksesoris dong']), '👆 Elus-elus aku dong'];
+    const m = mood(st), n = NM(), it = SHOP.find((x) => x.id === st.outfit);
+    const lines = m.em !== '💖' ? [`${m.em} ${m.t}`] : [`💖 ${m.t}`, `🥺 Kangen ${n.pasangan}…`, `👀 ${n.pengirim} mana ya?`, '🎾 Main yuk!', '💞 Aku sayang kalian berdua', '🍓 Laper dikit nih hehe', ...(it ? [`${it.em} Liat ${it.name.toLowerCase()} baruku!`] : ['🛍️ Beliin aku aksesoris dong']), '👆 Elus-elus aku dong'];
     chatI = now ? 0 : (chatI + 1 + Math.floor(Math.random() * 2)) % lines.length;
-    el.textContent = lines[chatI];
+    if (el.dataset.t === lines[chatI]) return;
+    el.dataset.t = lines[chatI]; el.textContent = lines[chatI]; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
   }
+
   // ---- Elus (geser jari di badannya) & tap lantai buat nyuruh jalan ----
   let stroke = null, elusT = -1e9;
   root.addEventListener('pointermove', (e) => {
-    if (!stroke || mode || !p3) return;
-    if (!p3.hit(e.clientX, e.clientY)) return;
+    if (!mode && p3 && st && !st.sleep && e.target.closest?.('#pet-room')) p3.lookAt(e.clientX, e.clientY);
+    if (!stroke || mode || !p3 || !p3.hit(e.clientX, e.clientY)) return;
     stroke.d += Math.hypot(e.clientX - stroke.x, e.clientY - stroke.y); stroke.x = e.clientX; stroke.y = e.clientY;
-    if (Math.random() < 0.12) { const r = root.querySelector('#pet-room').getBoundingClientRect(); burst('💗', 1, e.clientX - r.left, e.clientY - r.top - 20); }
+    if (Math.random() < 0.12) { const r = $('#pet-room').getBoundingClientRect(); bub('💗', e.clientX - r.left, e.clientY - r.top - 20); }
     if (stroke.d > 260 && !stroke.done) {
       stroke.done = true; p3.act('happy'); sfx('good');
       if (performance.now() - elusT > 45000) { elusT = performance.now(); act('elus', (s) => { s.fun = clamp(s.fun + 6); s.xp += 2; s.coins += 1; return `${s.name} suka dielus 🥰 +2 XP · +1 🪙`; }); }
     }
   });
   addEventListener('pointerup', () => { stroke = null; });
-
   root.addEventListener('pointerdown', (e) => {
     if (mode || !p3 || !st || st.sleep || !e.target.closest('#pet-room') || e.target.closest('button')) return;
-    if (!p3.hit(e.clientX, e.clientY)) { if (p3.walkTo(e.clientX, e.clientY)) { const r = root.querySelector('#pet-room').getBoundingClientRect(); burst('👣', 1, e.clientX - r.left, e.clientY - r.top); } return; }
+    const r = $('#pet-room').getBoundingClientRect();
+    if (!p3.hit(e.clientX, e.clientY)) { if (p3.walkTo(e.clientX, e.clientY)) bub('👣', e.clientX - r.left, e.clientY - r.top); return; }
     stroke = { x: e.clientX, y: e.clientY, d: 0 };
-    p3.act('happy'); sfx('pop');
-    const room = root.querySelector('#pet-room'), r = room.getBoundingClientRect();
-    for (let i = 0; i < 3; i++) { const b = document.createElement('span'); b.className = 'pet-bub'; b.textContent = '💖'; b.style.left = `${e.clientX - r.left + (Math.random() - 0.5) * 50}px`; b.style.top = `${e.clientY - r.top - 20 - Math.random() * 30}px`; room.append(b); setTimeout(() => b.remove(), 1200); }
+    p3.act('happy'); sfx('pop'); burst('💖', 3, e.clientX - r.left, e.clientY - r.top - 30);
+  });
+
+  function tutup() { cleanup(); mode = null; coba = null; pickKind = null; render(); }
+  root.addEventListener('submit', (e) => {
+    e.preventDefault(); if (busy) return;
+    const v = $('#pet-nama')?.value.trim().slice(0, 16) || ''; document.activeElement?.blur?.();
+    if (e.target.id === 'pet-form') { mode = null; if (v && v !== st.name) act('nama', (s) => { s.name = v; s.named = true; return `Namanya sekarang ${s.name} 💕`; }).then(() => p3?.act('happy')); else render(); return; }
+    if (e.target.id !== 'pet-pick') return;
+    const a = ANIMALS.find((x) => x.k === pickKind); if (!a || locked(a)) return;
+    mode = null; pickKind = null; sfx('win');
+    act('pilih', (s) => { const first = !s.kind; s.kind = a.k; if (v) { s.name = v; s.named = true; } else if (first || !s.named) s.name = a.name; return first ? `Halo, ${s.name}! ${a.em} Rawat bareng yaa 💞` : `Sekarang peliharaan kalian ${a.label} ${a.em}`; }).then(() => { p3?.act('dance'); burst('💖', 10); });
   });
   root.addEventListener('click', (e) => {
     const pick = e.target.closest('[data-pick]');
     if (pick) {
-      sfx('click');
-      if (pick.dataset.pick === 'batal') { choosing = false; render(); return; }
       if (pick.dataset.locked === 'trial') { sfx('bad'); askFull('Di coba gratis cuma 4 hewan. Semua 16 hewan kebuka di versi kalian 💌'); return; }
       if (pick.dataset.locked) { sfx('bad'); toast('Hewan ini buat paket Premium ✨ Minta yang ngasih game ini buat upgrade ya!'); return; }
-      const a = ANIMALS.find((x) => x.k === pick.dataset.pick);
-      choosing = false;
-      act('pilih', (s) => { const first = !s.kind; s.kind = a.k; if (first || !s.named) s.name = a.name; return first ? `Halo, ${s.name}! ${a.em} Rawat bareng yaa 💞` : `Sekarang peliharaan kalian ${a.label} ${a.em}`; });
+      sfx('click'); if (pickKind !== pick.dataset.pick) { pickKind = pick.dataset.pick; const y = $('.petx-pets').scrollTop; render(); $('.petx-pets').scrollTop = y; }
       return;
     }
     const f = e.target.closest('[data-food]');
     if (f) {
-      mode = null;
-      if (f.dataset.food === 'x') { render(); return; }
+      if (busy || f.disabled) return;
       const food = FOODS[+f.dataset.food];
-      if (st && st.hunger >= 96) { toast(`${st.name} udah kenyang 😋`); p3?.act('sad'); render(); return; }
-      sfx('good');
+      if (st && st.hunger >= 96) { toast(`${st.name} udah kenyang 😋`); p3?.act('sad'); return; }
+      sfx('good'); root.querySelectorAll('[data-food]').forEach((b) => { b.disabled = true; });
       flyFood(f, food.em, () => {
-        p3?.act('eat'); sfx('pop');
+        p3?.act('eat'); sfx('pop'); memo.delete('.petx-dock');
         act('makan', (s) => { if (s.hunger >= 96) { toast(`${s.name} udah kenyang 😋`); return false; } s.hunger = clamp(s.hunger + food.h); if (food.f) s.fun = clamp(s.fun + food.f); s.xp += 6; s.coins += 2; return `${s.name} makan ${food.em} nyam nyam! +6 XP · +2 🪙`; });
       });
       return;
     }
     const tb = e.target.closest('[data-shoptab]');
-    if (tb) { sfx('click'); shopTab = tb.dataset.shoptab; render(); return; }
+    if (tb) { sfx('click'); shopTab = tb.dataset.shoptab; coba = null; render(); return; }
     const sh = e.target.closest('[data-shop],[data-rug]');
     if (sh && sh.dataset.trial) { sfx('bad'); askFull('Barang ini kebuka di versi kalian 💌 Di coba gratis cuma beberapa yang bisa dibeli'); return; }
     if (sh && !busy) { shopClick(sh); return; }
     const b = e.target.closest('[data-pet]');
-    if (!b || busy) return;
-    sfx('click');
-    const k = b.dataset.pet;
-    if (mode) { mode = null; cleanup(); cancelAnimationFrame(raf); render(); if (k !== 'tidur') return; }
-    if (k === 'makan') feed();
+    if (!b || busy || !st) return;
+    const k = b.dataset.pet; sfx('click');
+    if (k === 'tutup') { tutup(); return; }
+    if (k === 'beli') { if (coba) beli(); return; }
+    if (mode) { tutup(); if (!['toko', 'swap', 'rename'].includes(k)) return; }
+    if (k === 'makan') { mode = 'feed'; render(); }
     if (k === 'mandi') bath();
     if (k === 'main') play();
     if (k === 'tidur') act(st.sleep ? 'bangun' : 'tidur', (s) => { s.sleep = !s.sleep; s.xp += 3; return s.sleep ? `${s.name} bobo dulu 💤` : `${s.name} bangun! ☀️`; });
     if (k === 'gift') openGift(b);
-    if (k === 'rename') {
-      const n = prompt('Kasih nama peliharaan kalian:', st.name);
-      if (n && n.trim()) act('nama', (s) => { s.name = n.trim().slice(0, 16); s.named = true; return `Namanya sekarang ${s.name} 💕`; });
-    }
-    if (k === 'swap') { choosing = true; render(); }
+    if (k === 'toko') { mode = 'shop'; render(); }
+    if (k === 'rename') { mode = 'name'; render(); const i = $('#pet-nama'); i?.focus(); i?.select(); }
+    if (k === 'swap') { mode = 'pick'; pickKind = st.kind; render(); const g = $('.petx-pets'), on = g?.querySelector('.on'); if (on) g.scrollTop = on.offsetTop - g.offsetTop - 8; }
   });
 
   return {
     async open() {
-      ensure3d();
+      const d = new Date(); mode = null; coba = null; pickKind = null; opened = false;
+      shell(); ensure3d().then((P) => P?.setHour(d.getHours() + d.getMinutes() / 60));
       cancelAnimationFrame(follow); followLoop();
-      st = null; render();
       st = await load(); render();
-      clearInterval(poll);
-      clearInterval(chatPoll); chatPoll = setInterval(() => chatter(false), 1000);
-    poll = setInterval(async () => { if (mode || busy || choosing || document.hidden) return; st = await load(); render(); }, 20000);
+      clearInterval(poll); clearInterval(chatPoll);
+      chatPoll = setInterval(() => chatter(false), 1000);
+      poll = setInterval(async () => { if (mode || busy || document.hidden) return; const s = await load(); if (mode || busy) return; st = s; render(); }, 20000);
     },
-    close() { clearInterval(poll); clearInterval(chatPoll); mode = null; cleanup(); cancelAnimationFrame(raf); cancelAnimationFrame(follow); p3?.stop(); },
+    close() { clearInterval(poll); clearInterval(chatPoll); mode = null; coba = null; cleanup(); cancelAnimationFrame(raf); cancelAnimationFrame(follow); p3?.stop(); },
   };
 }

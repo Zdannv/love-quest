@@ -1,6 +1,7 @@
 // Emoji 3D (Microsoft Fluent Emoji, lisensi MIT: img/fx/LICENSE.txt) biar tampilannya sama & rapi di semua HP.
 // FX[emoji tanpa FE0F] = nama file di img/fx/. Emoji yang nggak ada di sini tetap pakai emoji bawaan HP.
 export const FX = {
+  "🪙": "koin", // dibikin sendiri: koin emas berhati (punya Fluent abu-abu)
   "➕": "2795",
   "🐯": "1f42f",
   "🐸": "1f438",

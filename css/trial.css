@@ -6,7 +6,7 @@ body.is-trial #screen-home { justify-content: flex-start; padding: 0; }
 #trial-root { width: min(100% - 28px, 760px); margin: 0 auto; padding: 14px 0 124px; }
 body.is-trial .trial-buy { transform: none; pointer-events: auto; }
 body.is-trial.playing .trial-buy { transform: translateY(120%); pointer-events: none; }
-body.is-trial :is(#screen-talk, #screen-pet, #screen-memo, #screen-letter) { padding-bottom: 110px; }
+body.is-trial :is(#screen-talk, #screen-memo, #screen-letter) { padding-bottom: 110px; }
 
 .tr-hero { text-align: center; padding: 18px 16px 16px; border-radius: 28px; background: #fff; box-shadow: var(--shadow); }
 .tr-duo { display: flex; align-items: flex-start; justify-content: center; gap: 12px; margin-bottom: 4px; }
