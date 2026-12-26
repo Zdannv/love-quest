@@ -1,8 +1,8 @@
 // CMS Love Quest: pembeli login, lalu mengedit isi game miliknya (tabel `couples`).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { CONFIG } from './config.js';
-import { LEVEL_MAP, levelList } from './level-map.js';
-import { DUO_LEVELS, DUO_NAMES, PER_WORLD, LETTER_AFTER } from './duo-levels.js';
+import { CONFIG, DEFAULT_LETTERS } from './config.js';
+import { LEVEL_MAP } from './level-map.js';
+import { DUO_LEVELS, DUO_NAMES, DUO_WORLDS, PER_WORLD, letterLevel, letterPath, msgPath, defaultDuoMessages } from './duo-levels.js';
 import { TRACKS, createPlayer } from './music.js';
 import { THEMES, CHARACTERS, DEFAULT_THEME, DEFAULT_CHARACTERS } from './themes.js';
 import { esc } from './util.js';
@@ -58,6 +58,8 @@ function defaultContent() {
     bonusMessages: copy(CONFIG.bonusMessages),
     quiz: copy(CONFIG.quiz),
     finalLetter: CONFIG.finalLetter,
+    letters: copy(CONFIG.letters),
+    duoMessages: defaultDuoMessages(),
     music: 'ceria',
     theme: DEFAULT_THEME,
     characters: { ...DEFAULT_CHARACTERS },
@@ -75,7 +77,7 @@ function withDefaults(c) {
   out.characters = { ...d.characters, ...(c.characters || {}) };
   // Daftar pesan/kuis/foto yang lebih pendek (game lama sebelum ada dunia baru) diisi pakai bawaan
   const fill = (def, got) => def.map((x, i) => got?.[i] ?? x);
-  for (const key of ['messages', 'stageMessages', 'bonusMessages', 'quiz']) out[key] = fill(d[key], c[key]);
+  for (const key of ['messages', 'stageMessages', 'bonusMessages', 'quiz', 'letters', 'duoMessages']) out[key] = fill(d[key], c[key]);
   out.photos = {
     ...d.photos, ...(c.photos || {}),
     bonus: fill(d.photos.bonus, c.photos?.bonus),
@@ -118,14 +120,15 @@ const changed = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
 function updateProgress() {
   if (!content || !$('#dash-todo')) return;
   const nm = content.names || {};
-  const msgs = [...content.messages, ...content.stageMessages], defMsgs = [...CONFIG.messages, ...CONFIG.stageMessages];
+  const msgs = [...content.messages, ...content.stageMessages, ...content.duoMessages], defMsgs = [...CONFIG.messages, ...CONFIG.stageMessages, ...defaultDuoMessages()];
+  const letterOwn = DEFAULT_LETTERS.filter((d, wi) => changed(getPath(content, letterPath(wi)), d)).length;
   const own = msgs.filter((m, i) => changed(m, defMsgs[i])).length;
   const quizOwn = content.quiz.filter((q, i) => changed(q, CONFIG.quiz[i])).length;
   const STEPS = [
     { sec: 'names', t: 'Nama kalian', ok: !!(nm.pasangan?.trim() && nm.pengirim?.trim()) },
     { sec: 'profile', t: 'Tanggal lahir', ok: !!(content.profiles?.pasangan && content.profiles?.pengirim) },
     { sec: 'photos', t: 'Foto utama', ok: !!content.photos?.letter },
-    { sec: 'letter', t: 'Surat rahasia', ok: changed(content.finalLetter, CONFIG.finalLetter) },
+    { sec: 'letter', t: `Surat rahasia (${letterOwn}/${DEFAULT_LETTERS.length})`, ok: letterOwn > 0 },
     { sec: 'messages', t: `Pesan level (${own}/${msgs.length})`, ok: own >= 5 },
     { sec: 'quiz', t: 'Kuis', ok: quizOwn > 0 },
   ];
@@ -222,6 +225,7 @@ function renderEditor() {
   renderMusic();
   renderLook();
   renderPhotos();
+  renderLetters();
   renderMessages();
   renderQuiz();
   updateProgress();
@@ -230,8 +234,8 @@ function renderEditor() {
 
 // ---------- Panduan singkat pas pertama kali masuk CMS ----------
 const TOUR = [
-  ['✍️', 'Isi yang paling penting dulu', 'Nama kalian, tanggal lahir, dan foto. Tap langkah di kartu pink atas buat langsung ke bagiannya.'],
-  ['💌', 'Tulis pesan & surat', 'Pesan muncul tiap kalian beresin level berdua, surat rahasia kebuka setelah level 60. Nggak harus semua, yang penting dari hati.'],
+  ['✍️', 'Isi yang paling penting dulu', 'Nama kalian, tanggal lahir, dan foto. Tap langkah di kartu ungu atas buat langsung ke bagiannya.'],
+  ['💌', 'Tulis pesan & surat', 'Pesan muncul tiap kalian beresin level, surat rahasia kebuka tiap satu dunia tamat. Nggak harus semua, yang penting dari hati.'],
   ['👀', 'Cek, lalu kirim', 'Tap "Lihat sebagai pasangan" buat ngecek hasilnya. Kalau udah pas, tap "Kirim via WA". Semua tersimpan otomatis.'],
 ];
 function maybeTour(force = false) {
@@ -257,9 +261,9 @@ function maybeTour(force = false) {
 document.addEventListener('click', (e) => { if (e.target.closest('#btn-tour')) maybeTour(true); });
 
 // Pesan & kuis ditampilin per dunia (tab), biar halamannya nggak kepanjangan
-const worldOpen = { msg: 0, quiz: 0 };
+const worldOpen = { msg: 0, letter: 0, quiz: 0 };
 const worldTabs = (kind) => `<div class="world-tabs" role="tablist" data-tabs="${kind}">
-  ${LEVEL_MAP.map((w, wi) => `<button type="button" role="tab" data-world-tab="${wi}" aria-selected="${wi === worldOpen[kind]}">Dunia ${wi + 1}</button>`).join('')}</div>`;
+  ${(kind === 'quiz' ? LEVEL_MAP : DUO_WORLDS).map((w, wi) => `<button type="button" role="tab" data-world-tab="${wi}" aria-selected="${wi === worldOpen[kind]}">Dunia ${wi + 1}</button>`).join('')}</div>`;
 document.addEventListener('click', (e) => {
   const tab = e.target.closest('[data-world-tab]');
   if (!tab) return;
@@ -268,17 +272,16 @@ document.addEventListener('click', (e) => {
   worldOpen[box.dataset.tabs] = wi;
   box.querySelectorAll('[data-world-tab]').forEach((b) => b.setAttribute('aria-selected', String(b === tab)));
   box.parentElement.querySelectorAll('.world-block').forEach((b) => { b.hidden = +b.dataset.world !== wi; });
+  box.scrollTo({ left: tab.offsetLeft - (box.clientWidth - tab.offsetWidth) / 2, behavior: 'smooth' });
 });
 
-// Pesan muncul tiap level Main Berdua selesai: dunia 1–5 = level berdua 1–60 (urutan isinya sama kayak dulu)
+// Pesan muncul tiap level Main Berdua selesai (120 level)
 function renderMessages() {
-  const items = levelList().filter((it) => !it.bonus);
-  $('#message-list').innerHTML = `<p class="hint">Muncul tiap kalian beresin level berdua (level 1–${LETTER_AFTER}). Surat rahasia kebuka setelah level ${LETTER_AFTER}. Yang dikosongin / nggak diubah pakai pesan bawaan.</p>` + worldTabs('msg') + LEVEL_MAP.map((w, wi) => `
+  $('#message-list').innerHTML = `<p class="hint">Muncul tiap kalian beresin level berdua (level 1–${DUO_LEVELS.length}). Yang dikosongin / nggak diubah pakai pesan bawaan.</p>` + worldTabs('msg') + DUO_WORLDS.map((w, wi) => `
     <div class="world-block" data-world="${wi}" ${wi === worldOpen.msg ? '' : 'hidden'}>
       <h3>Dunia ${wi + 1} · ${esc(w.name)}</h3>
-      ${items.filter((it) => it.world === wi).map((it, k) => {
-        const D = DUO_LEVELS[wi * PER_WORLD + k];
-        const path = `${it.field}.${it.index}`, txt = content[it.field][it.index] ?? '';
+      ${DUO_LEVELS.filter((D) => D.world === wi).map((D) => {
+        const path = msgPath(D.idx), txt = getPath(content, path) ?? '';
         return `
         <div class="msg-item">
           <div class="msg-top"><label for="msg-${path}"><em>Level ${D.num}</em> · ${esc(DUO_NAMES[D.type])}</label><button type="button" class="idea-btn" data-idea-msg="${path}">💡 Kasih ide</button></div>
@@ -286,6 +289,14 @@ function renderMessages() {
           <small class="msg-prev" aria-live="polite">${esc(previewText(txt))}</small>
         </div>`;
       }).join('')}
+    </div>`).join('');
+}
+// Surat rahasia: satu di akhir tiap dunia
+function renderLetters() {
+  $('#letter-list').innerHTML = worldTabs('letter') + DUO_WORLDS.map((w, wi) => `
+    <div class="world-block" data-world="${wi}" ${wi === worldOpen.letter ? '' : 'hidden'}>
+      <label class="letter-item"><span><b>Surat ${wi + 1} · ${esc(w.name)}</b> Kebuka setelah level ${letterLevel(wi)}</span>
+        <textarea data-path="${letterPath(wi)}" rows="12">${esc(getPath(content, letterPath(wi)) ?? '')}</textarea></label>
     </div>`).join('');
 }
 

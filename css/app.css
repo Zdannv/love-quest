@@ -136,6 +136,8 @@ body.has-tabbar #screen-talk .topbar { padding-left: 2px; padding-right: 2px; }
 .wd.locked .wd-ic { font-size: 19px; background: none; } .wd.locked .wd-head { cursor: default; opacity: .7; }
 .wd-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; } .wd-txt b { font-size: 17px; line-height: 1.2; } .wd-txt small { font-size: 13px; color: var(--ink-soft); }
 .wd-n { font-size: 14px; font-weight: 700; color: var(--ink-soft); } .wd.full .wd-n { color: #1b8a5f; }
+.wd-letter { display: flex; align-items: center; gap: 12px; width: calc(100% - 24px); margin: 0 12px 14px; border: 0; border-radius: 18px; padding: 10px 14px 10px 12px; font-family: inherit; text-align: left; color: var(--ink); background: var(--bg1); }
+.wd-letter.open { background: #fff3cf; cursor: pointer; } .wd-letter:not(.open) .al-ic { font-size: 21px; width: 28px; text-align: center; }
 .wd-levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px; padding: 4px 12px 16px; }
 .lv { position: relative; display: grid; justify-items: center; gap: 3px; border: 0; border-radius: 20px; padding: 9px 2px 7px; background: none; font-family: inherit; color: var(--ink); cursor: pointer; }
 .lv .g-ic { width: 52px; height: 52px; font-size: 30px; border-radius: 18px; }

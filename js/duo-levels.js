@@ -1,10 +1,10 @@
 // Level Main Berdua (inti Love Quest sekarang: game couple yang dimainin berdua).
 // - Petualangan: 10 dunia × 12 level = 120 level. Tiap dunia isinya 12 game beda: semua 10 game seru (duel / bareng)
 //   muncul sekali, plus 2 game santai yang gantian tiap dunia. Tiap level ada pesannya.
-//   Dunia 1–5 bawa pesan dari CMS + surat rahasia kebuka setelah level 60; dunia 6–10 = petualangan lanjutan.
+//   Semua pesannya bisa diisi pembeli lewat CMS, dan tiap satu dunia tamat kebuka satu surat rahasia (10 surat).
 // - Level `t-<jenis>-<nomor>` (dulu tab "Per game") udah nggak ada di menu, tapi id-nya tetep kebaca (progres lama & coba gratis).
 // Progres (bintang) disimpan di HP masing-masing, lalu disamain tiap kalian nyambung.
-import { CONFIG, DEFAULT_MSG } from './config.js';
+import { CONFIG, DEFAULT_MSG, DEFAULT_LETTERS } from './config.js';
 import { LEVEL_MAP, levelList } from './level-map.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -19,7 +19,6 @@ export const DUO_WORLDS = [
   { name: 'Hari Bahagia', icon: '💍', theme: 'w-wedding', game: 'w-home' },
 ];
 export const PER_WORLD = 12;
-export const LETTER_AFTER = 60; // surat rahasia kebuka setelah level ke-60 (akhir dunia 5)
 
 // 10 game seru: semuanya muncul sekali di tiap dunia, urutannya digeser biar tiap dunia mulainya beda.
 const PARTY = ['pillow', 'balloon', 'sumo', 'race', 'cook', 'penalty', 'math', 'coop', 'bomb', 'fight'];
@@ -89,10 +88,21 @@ export const DUO_LEVELS = DUO_WORLDS.flatMap((w, wi) => {
   });
 });
 
-// Pesan dari CMS: dunia 1–5 (level 1–60) pakai pesan yang ditulis pembeli (urut kayak di CMS).
+// ---------- Surat rahasia: satu di akhir tiap dunia ----------
+const OLD_LETTER = 4; // dunia 5 (level 60) = `finalLetter`, satu-satunya surat sebelum ada 10
+export const letterPath = (wi) => (wi === OLD_LETTER ? 'finalLetter' : `letters.${wi}`); // letaknya di isi CMS
+export const letterLevel = (wi) => (wi + 1) * PER_WORLD; // kebuka setelah level ini
+export const letterOf = (wi) => {
+  const own = wi === OLD_LETTER ? CONFIG.finalLetter : CONFIG.letters?.[wi];
+  return own?.trim() ? own : DEFAULT_LETTERS[wi];
+};
+
+// ---------- Pesan tiap level ----------
+// Level 1–60 di `messages` / `stageMessages` (urut kayak di CMS), level 61–120 di `duoMessages`.
 // Kalau masih teks bawaan / kosong, pakai pesan bawaan versi berdua.
 const CMS_SLOTS = levelList().filter((it) => !it.bonus);
-export const duoMsgSlot = (idx) => CMS_SLOTS[idx] || null;
+// Letak pesan level ke-idx di isi CMS, misal 'messages.3' atau 'duoMessages.0'
+export const msgPath = (idx) => (CMS_SLOTS[idx] ? `${CMS_SLOTS[idx].field}.${CMS_SLOTS[idx].index}` : `duoMessages.${idx - CMS_SLOTS.length}`);
 const DUO_MSG = [
   'Level pertama beres berdua! Ternyata kita kompak juga ya hehe 💞',
   'Main bareng kamu tuh selalu seru, menang kalah tetep ketawa 😆',
@@ -115,14 +125,18 @@ const DUO_MSG = [
   'Bintangnya buat kita berdua, sayangnya buat kamu semua ⭐',
   'Nggak sabar main level berikutnya bareng kamu 💫',
 ];
+export function defaultDuoMsg(idx) {
+  if (idx + 1 === DUO_LEVELS.length) return 'SEMUA 120 level tamat berdua!! Kalian pasangan paling kompak sedunia 👑💞';
+  if ((idx + 1) % PER_WORLD === 0 && !CONFIG.showcase) return `Dunia ${(idx + 1) / PER_WORLD} tamat berdua! Ada surat rahasia yang nunggu kamu buka sekarang 💌`;
+  return DUO_MSG[idx % DUO_MSG.length];
+}
+// Isi awal pesan level 61–120 di CMS
+export const defaultDuoMessages = () => DUO_LEVELS.slice(CMS_SLOTS.length).map((L) => defaultDuoMsg(L.idx));
 export function duoMsg(L) {
   if (!L || L.track) return '';
-  const slot = duoMsgSlot(L.idx);
-  const custom = slot ? CONFIG[slot.field]?.[slot.index] : '';
-  if (custom && !DEFAULT_MSG.has(custom)) return custom;
-  if ((L.idx + 1) === LETTER_AFTER) return 'Dunia 5 tamat berdua! Ada surat rahasia yang nunggu kamu buka sekarang 💌';
-  if ((L.idx + 1) === DUO_LEVELS.length) return 'SEMUA 120 level tamat berdua!! Kalian pasangan paling kompak sedunia 👑💞';
-  return DUO_MSG[L.idx % DUO_MSG.length];
+  const [field, i] = msgPath(L.idx).split('.');
+  const custom = CONFIG[field]?.[i];
+  return custom?.trim() && !DEFAULT_MSG.has(custom) ? custom : defaultDuoMsg(L.idx);
 }
 
 // Level per game: id `t-<jenis>-<nomor 0..9>`

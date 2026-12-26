@@ -2,7 +2,7 @@
 // ambil isinya dari CMS dulu. Kalau nggak ada kode, jalan sebagai demo.
 import { CONFIG } from './config.js';
 
-const CONTENT_KEYS = ['names', 'messages', 'stageMessages', 'bonusMessages', 'quiz', 'finalLetter', 'music', 'photos', 'theme', 'characters', 'talkCustom', 'profiles'];
+const CONTENT_KEYS = ['names', 'messages', 'stageMessages', 'bonusMessages', 'quiz', 'finalLetter', 'letters', 'duoMessages', 'music', 'photos', 'theme', 'characters', 'talkCustom', 'profiles'];
 
 function slugFromUrl() {
   const m = location.pathname.match(/^\/c\/([a-z0-9]{10,32})\/?$/);
@@ -87,7 +87,7 @@ if (slug) {
   try {
     const content = await loadCouple(slug);
     // Daftar pesan/kuis: yang belum diisi pembeli (misal level baru) pakai bawaan
-    const LIST_KEYS = ['messages', 'stageMessages', 'bonusMessages', 'quiz'];
+    const LIST_KEYS = ['messages', 'stageMessages', 'bonusMessages', 'quiz', 'letters'];
     const mergeList = (def, got) => def.map((d, i) => got?.[i] ?? d);
     for (const key of CONTENT_KEYS) {
       if (content[key] == null) continue;

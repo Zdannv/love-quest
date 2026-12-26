@@ -9,7 +9,7 @@ import { gameColor, GAME_SUB } from './game-look.js';
 import { lastScores } from './series.js';
 import { ONLINE_GAMES } from './online-games.js';
 import { whoAmI, askProfile, forget, setRole } from './profile.js';
-import { DUO_LEVELS, DUO_WORLDS, LETTER_AFTER, PER_WORLD, DUO_NAMES, DUO_ICONS, DUO_DESC, DUEL_TYPES, getDuoLevel, duoLabel, duoStars, duoUnlocked, mergeDuo } from './duo-levels.js';
+import { DUO_LEVELS, DUO_WORLDS, PER_WORLD, DUO_NAMES, DUO_ICONS, DUO_DESC, DUEL_TYPES, getDuoLevel, duoLabel, duoStars, duoUnlocked, mergeDuo } from './duo-levels.js';
 import { pickQuestions } from './couple-questions.js';
 import { sendInvite, pushState, enablePush } from './streak.js';
 
@@ -147,10 +147,20 @@ function roomHtml(role) {
 const kindOf = (type) => (DUEL_TYPES.includes(type) ? 'Duel' : 'Satu tim');
 const badge = (type, cls = '') => `<span class="g-ic ${cls}" style="--g:${gameColor(type)}">${DUO_ICONS[type] || ONLINE_GAMES[type]?.icon}</span>`;
 
+// Surat rahasia: kartu di atas peta (surat baru yang belum dibaca, atau yang berikutnya kebuka)
+function letterCard(list, stars) {
+  const from = esc(nameOf('pengirim')), baru = list.find((s) => s.open && !s.read), next = list.find((s) => !s.open);
+  if (baru) return `<button type="button" class="adv-letter open" data-go="letter" data-letter="${baru.wi}">
+      <span class="al-ic">💌</span><span class="al-txt"><b>Ada surat rahasia dari ${from}</b><small>Surat ${baru.wi + 1} dari ${list.length}, tap buat baca</small></span></button>`;
+  if (!next) return `<div class="adv-letter"><span class="al-ic">💌</span><span class="al-txt"><b>${list.length} surat udah kebuka semua</b><small>Bisa dibaca lagi di tiap dunia</small></span></div>`;
+  const n = DUO_LEVELS.filter((L) => L.world === next.wi && stars[L.id]).length;
+  return `<div class="adv-letter"><span class="al-ic">💌</span><span class="al-txt"><b>Surat rahasia ${next.wi + 1} dari ${list.length}</b><small>Kebuka di level ${next.level}</small></span>
+      <span class="al-prog"><i style="width:${(n / PER_WORLD) * 100}%"></i></span><span class="al-n">${n}/${PER_WORLD}</span></div>`;
+}
 // Petualangan: level berikutnya paling gede, dunianya dibuka satu-satu
 function adventureHtml() {
   const stars = duoStars(), next = DUO_LEVELS.find((L) => !stars[L.id] && duoUnlocked(L, stars));
-  const done = DUO_LEVELS.filter((L) => stars[L.id]).length, lt = ui.letter?.();
+  const done = DUO_LEVELS.filter((L) => stars[L.id]).length, letters = ui.letters?.() || [];
   const shown = openWorld >= 0 ? openWorld : openWorld === -2 ? -1 : next ? next.world : 0;
   const from = esc(nameOf('pengirim'));
   return `
@@ -159,10 +169,7 @@ function adventureHtml() {
       <span class="adv-txt"><small>Level ${next.num} · ${kindOf(next.type)}</small><b>${esc(DUO_NAMES[next.type])}</b><em>Ada pesan dari ${from} di level ini</em></span>
       <span class="adv-go">Main</span>
     </button>` : `<div class="adv-next done"><span class="adv-txt"><small>120 dari 120 level</small><b>Semua level tamat!</b><em>Ulang level mana aja buat baca pesannya lagi</em></span></div>`}
-    ${lt ? `<button type="button" class="adv-letter ${lt.open ? 'open' : ''}" ${lt.open ? 'data-go="letter"' : 'disabled'}>
-      <span class="al-ic">💌</span><span class="al-txt"><b>${lt.open ? 'Surat rahasia udah kebuka' : 'Surat rahasia'}</b><small>${lt.open ? 'Tap buat baca' : `Kebuka di level ${LETTER_AFTER}`}</small></span>
-      ${lt.open ? '' : `<span class="al-prog"><i style="width:${Math.min(100, (done / LETTER_AFTER) * 100)}%"></i></span><span class="al-n">${Math.min(done, LETTER_AFTER)}/${LETTER_AFTER}</span>`}
-    </button>` : ''}
+    ${letters.length ? letterCard(letters, stars) : ''}
     <div class="wds">${DUO_WORLDS.map((w, wi) => {
       const levels = DUO_LEVELS.filter((L) => L.world === wi), open = duoUnlocked(levels[0], stars), n = levels.filter((L) => stars[L.id]).length, show = shown === wi && open;
       return `<section class="wd ${open ? '' : 'locked'} ${show ? 'show' : ''} ${n === levels.length ? 'full' : ''}">
@@ -170,10 +177,13 @@ function adventureHtml() {
           <span class="wd-ic">${open ? w.icon : '🔒'}</span><span class="wd-txt"><b>${esc(w.name)}</b><small>Level ${wi * PER_WORLD + 1}–${(wi + 1) * PER_WORLD}</small></span>
           <span class="wd-n">${n}/${levels.length}</span>
         </button>
-        ${show ? `<div class="wd-levels">${levels.map((L) => lvlBtn(L, stars, next)).join('')}</div>` : ''}
+        ${show ? `<div class="wd-levels">${levels.map((L) => lvlBtn(L, stars, next)).join('')}</div>${letters[wi] ? letterRow(letters[wi]) : ''}` : ''}
       </section>`;
     }).join('')}</div>`;
 }
+// Surat di ujung tiap dunia
+const letterRow = (s) => `<button type="button" class="wd-letter ${s.open ? 'open' : ''}" ${s.open ? `data-go="letter" data-letter="${s.wi}"` : 'disabled'}>
+    <span class="al-ic">${s.open ? '💌' : '🔒'}</span><span class="al-txt"><b>Surat rahasia dari ${esc(nameOf('pengirim'))}</b><small>${s.open ? (s.read ? 'Baca lagi' : 'Udah kebuka, tap buat baca') : `Kebuka kalau level ${s.level} beres`}</small></span></button>`;
 function lvlBtn(L, stars, next) {
   const s = stars[L.id] || 0, un = duoUnlocked(L, stars);
   return `<button type="button" class="lv ${un ? '' : 'locked'} ${s ? 'done' : ''} ${next?.id === L.id ? 'now' : ''}" data-duo="${L.id}" ${un ? '' : 'disabled'} aria-label="Level ${L.num}, ${esc(DUO_NAMES[L.type])}${s ? `, ${s} bintang` : ''}">

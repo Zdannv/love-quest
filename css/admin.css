@@ -394,3 +394,5 @@ details.panel > summary:hover { background: var(--t1); }
 .admin textarea.flash { animation: ideaFlash .6s ease-out; }
 @keyframes ideaFlash { from { background: #f1e9ff; box-shadow: 0 0 0 4px rgba(138, 92, 255, .18); } }
 @media (prefers-reduced-motion: reduce) { .admin textarea.flash { animation: none; } }
+.letter-item { display: flex; flex-direction: column; gap: 8px; }
+.letter-item span { font-size: 13px; font-weight: 500; color: var(--text-soft); } .letter-item span b { display: block; font-size: 16px; font-weight: 600; color: var(--text); }

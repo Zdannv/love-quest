@@ -19,7 +19,7 @@ import { initDraw } from './draw.js';
 import { mountOnline, enterLobby, refreshLobby, inviteGame, openFree, openAdventure, matchExtra, on as onNet, send as sendNet, me as meNet, peer as peerNet, playerLook } from './online.js';
 import { ONLINE_GAMES, LEVEL_GAMES } from './online-games.js';
 import { newSeries, addMatch, saveLast, lastScores, hudScore, matchHtml, finalHtml, finalTitle, tally, isTeam, cleanLog } from './series.js';
-import { DUO_NAMES, DUO_ICONS, DUO_WORLDS, trackLevel, recordDuo, duoUnlocked, getDuoLevel, nextDuoLevel, duoLabel, duoMsg, duoCleared, openAllDuo, isAction, LETTER_AFTER } from './duo-levels.js';
+import { DUO_NAMES, DUO_ICONS, DUO_WORLDS, trackLevel, recordDuo, duoUnlocked, getDuoLevel, nextDuoLevel, duoLabel, duoMsg, duoCleared, openAllDuo, isAction, PER_WORLD, letterLevel, letterOf } from './duo-levels.js';
 import { askProfile, forget as forgetProfile, whoAmI } from './profile.js';
 import { LEVEL_MAP, PATTERN, EXTRA_SLOTS, TYPE_NAME, typeOf } from './level-map.js';
 import { sfx, toggleMute, isMuted, toggleMusic, isMusicOff, holdMusic } from './audio.js';
@@ -302,9 +302,12 @@ function unlocked(L) {
   if (L.bonus) return MAIN.filter((M) => M.world === L.world).every(cleared);
   return L.num === 1 || cleared(MAIN[L.num - 2]);
 }
-// Demo: surat selalu kebuka. Versi pasangan: kebuka setelah tamat sekali.
-// Surat kebuka setelah level berdua ke-60 (atau dulu udah namatin petualangan sendiri)
-const letterOpen = () => TEST_MODE || CONFIG.demo || CONFIG.showcase || duoCleared(LETTER_AFTER) || cleared(LEVELS.find((L) => L.id === LETTER_LEVEL));
+// Surat rahasia: satu di akhir tiap dunia. Demo: selalu kebuka.
+// Surat dunia 5 (dulu satu-satunya) juga kebuka buat yang dulu udah namatin petualangan sendiri.
+const letterOpen = (wi = 4) => TEST_MODE || CONFIG.demo || CONFIG.showcase || duoCleared(letterLevel(wi)) || (wi === 4 && cleared(LEVELS.find((L) => L.id === LETTER_LEVEL)));
+const LETTER_KEY = `lq-surat-${CONFIG.slug || 'demo'}`; // surat yang udah dibaca di HP ini
+const lettersRead = () => { try { return JSON.parse(localStorage.getItem(LETTER_KEY)) || []; } catch { return []; } };
+let letterNo = 4; // surat yang lagi dibuka (nomor dunia, mulai dari 0)
 if (TEST_MODE) openAllDuo();
 // Love Quest sekarang fokus ke game couple yang dimainin berdua: menu Main sendiri disembunyiin (kodenya tetep ada,
 // game sendirian dipakai buat "Latihan lawan bot" pas pasangan belum online). Ganti ke true buat munculin lagi.
@@ -387,7 +390,7 @@ async function openMemories() {
       streak: { longest: streakData?.longest || streakData?.count || 0, bothDays: streakData?.bothDays || 0, firstDay: streakData?.firstDay || null },
       duoDone: DUO_LEVELS.filter((L) => (ds[L.id] || 0) > 0).length, duoTotal: DUO_LEVELS.length,
       ...(SOLO_ON ? {} : { // fokus berdua: petualangan = petualangan berdua
-        duoOnly: true, letterAt: LETTER_AFTER,
+        duoOnly: true, letterAt: letterLevel(0),
         worlds: DUO_WORLDS.map((w, wi) => { const lv = DUO_LEVELS.filter((L) => L.world === wi); return { name: w.name, icon: w.icon, done: lv.filter((L) => ds[L.id]).length, total: lv.length }; }),
         stars: DUO_LEVELS.reduce((a, L) => a + (ds[L.id] || 0), 0), maxStars: DUO_LEVELS.length * 3,
         levelsDone: DUO_LEVELS.filter((L) => ds[L.id]).length, levelsTotal: DUO_LEVELS.length,
@@ -431,7 +434,7 @@ $('#btn-pet').addEventListener('click', () => { sfx('click'); show('pet'); });
 
 document.addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]');
-  if (go) { sfx('click'); closeModal(); stopGame(); show(go.dataset.go); }
+  if (go) { if (go.dataset.letter) letterNo = +go.dataset.letter; sfx('click'); closeModal(); stopGame(); show(go.dataset.go); }
 });
 
 // ---------- Home ----------
@@ -687,8 +690,8 @@ musicBtn.addEventListener('click', () => { toggleMusic(); syncMusicBtn(); sfx('c
 
 // ---------- Peta ----------
 function letterText() {
-  if (CONFIG.demo || CONFIG.showcase) return `Di versi kalian, surat kebuka setelah level ${LETTER_AFTER} berdua. Di sini boleh langsung dibaca 🥰`;
-  return letterOpen() ? 'Udah kebuka, baca lagi kapan aja 🥰' : `🔒 Kebuka setelah kalian namatin level ${LETTER_AFTER} berdua`;
+  if (CONFIG.demo || CONFIG.showcase) return 'Di versi kalian, tiap satu dunia tamat kebuka satu surat. Di sini boleh langsung dibaca 🥰';
+  return letterOpen() ? 'Udah kebuka, baca lagi kapan aja 🥰' : `🔒 Kebuka setelah kalian namatin level ${letterLevel(4)} berdua`;
 }
 
 const worldsEl = $('#worlds');
@@ -1070,7 +1073,7 @@ mountOnline({
   openDraw: (seed) => { show('draw'); drawOpen = true; draw.open(true, seed ?? null); },
   bot: (levelId, game) => startBot(levelId, game), canBot: (t) => canBot(t),
   openTalkSolo: () => show('talk'),
-  letter: () => ({ open: letterOpen(), to: getNames().pasangan, text: letterText() }),
+  letters: () => { const read = lettersRead(); return DUO_WORLDS.map((w, wi) => ({ wi, level: letterLevel(wi), world: w.name, open: letterOpen(wi), read: read.includes(wi) })); },
 });
 
 function onlineParams(game, L) {
@@ -1180,7 +1183,7 @@ function duoGoal(L) {
 // Hasil level berdua (dipakai main bareng & latihan lawan bot di coba gratis)
 function duoResultHtml(L, r, { again, next, home = 'online', extraNote = '' }) {
   const msg = L && !L.track && r.win ? fill(duoMsg(L)) : '';
-  const letterNow = L && !L.track && r.win && L.num === LETTER_AFTER;
+  const letterNow = L && !L.track && r.win && !CONFIG.showcase && L.num % PER_WORLD === 0; // akhir dunia = ada suratnya
   const stars = L && r.win ? `<div class="stars">${[0, 1, 2].map((k) => `<span class="star ${k < r.stars ? 'on' : ''}" style="animation-delay:${0.25 + k * 0.25}s">★</span>`).join('')}</div>` : '';
   return `
       <div class="modal-emoji bounce">${r.icon || (r.win ? '🎉' : '💧')}</div>
@@ -1195,7 +1198,7 @@ function duoResultHtml(L, r, { again, next, home = 'online', extraNote = '' }) {
       <div class="modal-actions">
         <button class="btn ghost" data-go="${home}">${L ? 'Peta' : 'Lobby'}</button>
         ${again}
-        ${letterNow ? '<button class="btn" data-go="letter">Buka surat 💌</button>' : next}
+        ${letterNow ? `<button class="btn" data-go="letter" data-letter="${L.world}">Buka surat 💌</button>` : next}
       </div>`;
 }
 function onlineFinish(token, game, r, L) {
@@ -1690,7 +1693,11 @@ function closeModal() { modal.classList.add('hidden'); }
 
 // ---------- Surat ----------
 function renderLetter() {
-  $('#letter-body').innerHTML = fill(CONFIG.finalLetter)
+  const wi = letterNo, no = $('#letter-no');
+  no.hidden = Boolean(CONFIG.demo || CONFIG.showcase);
+  no.textContent = `Surat ${wi + 1} dari ${DUO_WORLDS.length} · ${DUO_WORLDS[wi].name}`;
+  if (!no.hidden && !lettersRead().includes(wi)) { try { localStorage.setItem(LETTER_KEY, JSON.stringify([...lettersRead(), wi])); } catch {} }
+  $('#letter-body').innerHTML = fill(letterOf(wi))
     .split(/\n\s*\n/)
     .map((para, k) => `<p style="animation-delay:${0.3 + k * 0.45}s">${esc(para).replace(/\n/g, '<br>')}</p>`)
     .join('');

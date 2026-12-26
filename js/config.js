@@ -96,7 +96,7 @@ export const CONFIG = {
         'Yang bisa kamu ganti: nama kalian, pesan tiap level, kuis, surat, foto surat & foto puzzle',
         'Foto kalian juga muncul di Puzzle Bareng & Kartu Kembar',
         'Perubahan langsung muncul di game pasanganmu, nggak perlu kirim link baru',
-        'Petualangan berdua 120 level: 10 dunia, tiap level beres ada pesan dari kamu, surat rahasia kebuka di level 60',
+        'Petualangan berdua 120 level: 10 dunia, tiap level beres ada pesan dari kamu, surat rahasia kebuka tiap satu dunia tamat',
         'Game couple dimainin bareng dari HP masing-masing: sumo, adu hitung, balon berdua, masak bareng, perang bantal, bom, penalti, balapan, gelut, jalan pulang berdua, tebak pasangan, dll.',
         'Main bebas tanpa level: tiap main lagi makin susah, plus papan skor siapa yang paling sering menang',
         'Pasangan lagi offline? Tetep bisa latihan lawan bot',
@@ -243,6 +243,80 @@ export const CONFIG = {
       { q: 'Seberapa sayang {pengirim} sama {pasangan}?', options: ['Sayang', 'Sayang banget', 'Sayang banget banget', 'Nggak bisa dihitung ♾️'], answer: -1, yes: 'Semuanya bener, sayangnya nggak ada ujungnya 💖' },
     ],  ],
 
+  // Pesan level 61–120 (dunia 6–10), diisi pembeli lewat CMS. Yang kosong pakai pesan bawaan (lihat duo-levels.js)
+  duoMessages: [],
+
+  // Surat rahasia di akhir tiap dunia (urut dunia 1–10). Dunia 5 = `finalLetter` di bawah: dari dulu kebukanya di level 60,
+  // jadi surat yang udah ditulis pembeli lama tetap di tempatnya.
+  letters: [
+    `Hai {pasangan},
+
+Satu dunia beres! Jujur, aku kira kita bakal nyerah di tengah jalan gara-gara rebutan menang 😆
+
+Ini surat pertama dari sepuluh. Sengaja aku umpetin, biar kamu punya alasan buat main terus sama aku.
+
+Lanjut ya, masih banyak yang mau aku ceritain 💌`,
+    `Hai lagi, {pasangan} 🍬
+
+Dua puluh empat level bareng kamu, dan aku belum bosen sama sekali. Sama gamenya, apalagi sama kamu.
+
+Makasih ya udah nyempetin main, padahal harimu pasti udah panjang. Hal kecil kayak gini tuh berarti banget buat aku.
+
+Jangan lupa makan. Permen di game nggak dihitung 😤`,
+    `{pasangan},
+
+Bayangin kita lagi duduk di pinggir pantai, nggak ngapa-ngapain, cuma dengerin ombak. Buat aku, itu udah cukup banget.
+
+Aku nggak butuh tempat yang jauh atau mahal. Yang penting kamu di sebelah aku.
+
+Nanti kita ke pantai beneran ya? Aku yang bawa tiker, kamu yang bawa jajan 🌊`,
+    `{pasangan},
+
+Kalau malem ini kamu lagi capek, baca surat ini pelan-pelan aja ya.
+
+Kamu nggak harus selalu kuat. Kalau lagi berat, cerita ke aku. Aku mungkin nggak selalu punya solusinya, tapi aku selalu punya waktu buat dengerin.
+
+Sekarang istirahat dulu. Besok kita main lagi 🌙`,
+    null,
+    `{pasangan},
+
+Masuk hutan aja aku berani, asal bareng kamu. Sendirian mah ogah 🍄
+
+Kadang kita juga suka nyasar, kan? Salah paham, diem-dieman, terus baikan lagi. Tapi ujungnya kita selalu ketemu jalan pulang.
+
+Makasih ya udah sabar jalan bareng aku.`,
+    `{pasangan},
+
+Di luar mau sedingin apa pun, chat dari kamu tuh selalu bikin anget ❄️
+
+Aku nggak selalu pinter ngomongnya, jadi aku tulis di sini aja: aku sayang kamu. Nggak pakai tapi.
+
+Sini, peluk dulu 🧣`,
+    `{pasangan},
+
+Hubungan kita tuh mirip roller coaster. Ada naiknya, ada turunnya, ada teriaknya juga 🎢
+
+Tapi kalau disuruh antre lagi dari awal, aku tetep mau naik. Asal yang duduk di sebelahku tetep kamu.
+
+Habis ini kita ke taman hiburan beneran, yuk?`,
+    `{pasangan},
+
+Seratus delapan level. Kita udah sampai luar angkasa 🚀
+
+Dari miliaran orang di bumi, kok bisa ya aku ketemunya sama kamu? Aku juga nggak ngerti, tapi aku bersyukur banget.
+
+Tinggal satu dunia lagi. Di ujungnya ada surat terakhir. Siap-siap tisu ya.`,
+    `{pasangan} sayang,
+
+Seratus dua puluh level. Kita beneran nyelesain semuanya, berdua 👑
+
+Aku bikin semua ini cuma buat satu orang, yaitu kamu. Tiap pesan dan tiap surat, semuanya aku siapin sambil bayangin muka kamu pas bacanya.
+
+Makasih udah main sampai akhir. Makasih udah milih aku, tiap hari.
+
+Game-nya boleh tamat. Kitanya jangan ya 💍`,
+  ],
+
   finalLetter: `Hai {pasangan} sayang,
 
 Kalau kamu lagi baca ini, berarti kamu udah main game kecil yang {pengirim} bikin khusus buat kamu. Hebat banget! 🥳
@@ -256,3 +330,5 @@ Sayang kamu, hari ini, besok, dan seterusnya 💖`,
 
 // Teks pesan bawaan (sebelum diganti isi CMS): pesan yang masih bawaan diganti pesan versi Main Berdua (lihat duo-levels.js)
 export const DEFAULT_MSG = new Set([...CONFIG.messages, ...CONFIG.stageMessages]);
+// Surat bawaan per dunia: dipakai kalau suratnya dikosongin
+export const DEFAULT_LETTERS = CONFIG.letters.map((s) => s ?? CONFIG.finalLetter);

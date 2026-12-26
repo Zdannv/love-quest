@@ -327,6 +327,7 @@ button:disabled { cursor: default; }
   position: absolute; top: -30px; left: 50%; transform: translateX(-50%);
   font-size: 50px; animation: hop 1.5s infinite;
 }
+.letter-no { margin: 0 0 2px; font-size: 13px; font-weight: 700; text-align: center; color: var(--ink-soft); }
 .letter h2 { font-family: 'Caveat', cursive; font-size: 40px; margin: 0 0 8px; color: var(--pink-deep); text-align: center; }
 .polaroids {
   position: relative; display: flex; justify-content: center; align-items: flex-start;
