@@ -1,3 +1,4 @@
+:root { --v-style: 103; }
 :root { /* nilai awal = tema "ungu" (js/themes.js), biar nggak kedip sebelum JS jalan */
   --pink: #9a68e6; /* nama variabelnya dari zaman tema pink: isinya warna utama tema */
   --pink-deep: #7541c8;

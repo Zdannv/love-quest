@@ -1,3 +1,4 @@
+:root { --v-pet: 103; }
 /* Layar Pet: panggung 3D penuh di atas, panel rawat di bawah. Logika: js/pet.js, 3D: js/pet3d.js */
 #screen-pet.active { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
 body.has-showcase-bar #screen-pet.active { height: calc(100vh - 44px); height: calc(100dvh - 44px); }

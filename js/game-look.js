@@ -24,7 +24,7 @@ export const gameColor = (id) => GAME_COLOR[id] || PALETTE[[...String(id)].reduc
 const SAMPUL = new Set(['balloon', 'bomb', 'catchco', 'cook', 'coop', 'fight', 'fly', 'math', 'memory', 'odd', 'penalty', 'pictio', 'pillow', 'popco', 'puzzle', 'race', 'samaan', 'simonco', 'stackco', 'sumo', 'talk', 'tebak', 'throwco']);
 const SAMA = { flyco: 'fly', memoryco: 'memory', pop: 'popco', catch: 'catchco', stack: 'stackco', throw: 'throwco', simon: 'simonco', draw: 'pictio' };
 /** gambar sampul game; kalau belum ada sampulnya: pakai emoji cadangannya */
-export const sampul = (id, cadangan = '', segera = false) => { const k = SAMA[id] || id; return SAMPUL.has(k) ? `<img class="smp" src="/img/g/${k}.webp" alt="" width="480" height="360" ${segera ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" draggable="false">` : cadangan; };
+export const sampul = (id, cadangan = '', segera = false) => { const k = SAMA[id] || id; return SAMPUL.has(k) ? `<img class="smp" style="width:100%;height:100%;object-fit:cover;border-radius:inherit" src="/img/g/${k}.webp" alt="" width="480" height="360" ${segera ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" draggable="false">` : cadangan; };
 
 // attr = atribut data-* buat tombolnya (yang dipakai click handler)
 export function gameTile({ id, attr, icon, name, sub, tag, disabled }) {

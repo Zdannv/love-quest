@@ -1,3 +1,4 @@
+:root { --v-layar: 103; }
 /* Layar di luar game: beranda (kalian berdua 3D), Deep Talk (api unggun), Koleksi, dan lembar berbagi.
    Pola yang sama di semuanya: dunia 3D di atas, isinya di lembaran di bawah. Warna ikut tema (js/themes.js). */
 

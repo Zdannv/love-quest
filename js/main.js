@@ -1,3 +1,4 @@
+import './versi.js'; // paling atas: main.js baru jalan kalau berkasnya satu versi semua
 import { setPaused } from './pause.js';
 import { showHowto, hasHowto, seenHowto } from './howto.js';
 import { CONFIG } from './config.js';

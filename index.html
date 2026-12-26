@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-v="103">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
@@ -36,6 +36,24 @@
 </head>
 <body>
   <script>
+    // Abis update bisa kecampur berkas lama & baru (internet lambat): cek dulu sebelum apa pun kelihatan. Penjelasan: js/versi.js
+    (function () {
+      var V = document.documentElement.dataset.v, jalan = false;
+      window.__pulih = function () {
+        if (jalan) return true;
+        try { var k = 'lq-pulih-' + V, n = +sessionStorage.getItem(k) || 0; if (n >= 2 || !navigator.onLine) return false; sessionStorage.setItem(k, n + 1); } catch (e) { return false; }
+        jalan = true; document.documentElement.style.visibility = 'hidden';
+        var ulang = function () { location.reload(); };
+        if (!window.caches) { ulang(); return true; }
+        caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf('love-quest-v') === 0; }).map(function (k) { return caches.delete(k); })); }).then(ulang, ulang);
+        return true;
+      };
+      var g = getComputedStyle(document.documentElement);
+      if (!['style', 'app', 'layar', 'pet', 'game3d', 'landing', 'offer', 'trial'].every(function (n) { return g.getPropertyValue('--v-' + n).trim() === V; })) window.__pulih();
+      // Kode JS yang kecampur nggak bisa jalan (gagal impor): sama, bersihin terus muat ulang. Cuma pas pembukaan.
+      var gagal = function (e) { var m = String((e.reason && e.reason.message) || e.message || ''); if (!window.__V && /import|export|module/i.test(m)) window.__pulih(); };
+      addEventListener('error', gagal); addEventListener('unhandledrejection', gagal);
+    })();
     // Langsung pasang tampilan yang bener sebelum apa pun kelihatan (biar nggak kedip versi lama).
     // Demo = halaman depan biasa; game pasangan (/c/…, ?c=, ?lihat=, atau app terpasang) bukan demo.
     (function () {

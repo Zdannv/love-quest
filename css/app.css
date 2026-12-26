@@ -1,3 +1,4 @@
+:root { --v-app: 103; }
 /* Tampilan di dalam game pembeli: beranda, menu bawah, lobi (Petualangan / Main Terus), papan skor match.
    Prinsip: satu layar satu tujuan, tulisan dikit, tombol gede, warnanya ikut tema (var --pink dkk dari js/themes.js). */
 

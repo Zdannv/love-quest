@@ -1,8 +1,9 @@
 // Service worker Love Quest: bisa dipasang ke home screen, bisa dimainin offline,
 // dan menampilkan notifikasi streak.
-const CACHE = 'love-quest-v102';
+const CACHE = 'love-quest-v103';
 const FONT_CACHE = 'love-quest-fonts';
 const FX_CACHE = 'lq-fx-v1'; // ikon 3D (img/fx): nggak ikut kehapus tiap update
+let dariSimpanan = false; // halaman yang lagi kebuka diambil dari simpanan (internet lambat / offline)?
 const PHOTO_CACHE = 'love-quest-photos';
 const AUDIO_CACHE = 'lq-audio-v1'; // celetukan & lagu tiap game (audio/): disimpan pas pertama dimainin, alamatnya ada penanda versinya
 
@@ -11,7 +12,7 @@ const AUDIO_CACHE = 'lq-audio-v1'; // celetukan & lagu tiap game (audio/): disim
 const PRECACHE = [
   '/', '/index.html', '/manifest.webmanifest', '/css/style.css', '/css/app.css', '/css/layar.css', '/css/pet.css', '/css/game3d.css', '/css/landing.css', '/css/offer.css', '/css/trial.css',
   '/js/offer.js', '/js/trial.js', '/js/trial-bots.js', '/js/pixel.js',
-  '/js/boot.js', '/js/main.js', '/js/config.js', '/js/audio.js', '/js/suara.js', '/js/suara-data.js', '/js/lagu-data.js', '/js/music.js', '/js/confetti.js', '/js/util.js', '/js/pause.js', '/js/fx.js', '/js/game-look.js', '/js/toon.js', '/js/scene.js', '/js/nav.js', '/js/welcome.js', '/js/track.js', '/js/stats.js', '/js/site.js', '/js/memories.js', '/js/pet.js', '/js/pet3d.js', '/js/pet-model.js', '/js/pet-room.js', '/js/pet-acc.js', '/js/pet-shop.js', '/js/daily.js', '/js/share.js', '/js/settings.js', '/js/game-loader.js', '/js/howto.js', '/js/games/race.js', '/js/games/fight.js', '/js/games/penalty.js', '/js/games/pillow.js', '/js/games/sumo.js', '/js/games/math.js', '/js/games/balloon.js', '/js/games/cook.js', '/js/games/bomb.js', '/js/games/coop.js', 
+  '/js/boot.js', '/js/versi.js', '/js/main.js', '/js/config.js', '/js/audio.js', '/js/suara.js', '/js/suara-data.js', '/js/lagu-data.js', '/js/music.js', '/js/confetti.js', '/js/util.js', '/js/pause.js', '/js/fx.js', '/js/game-look.js', '/js/toon.js', '/js/scene.js', '/js/nav.js', '/js/welcome.js', '/js/track.js', '/js/stats.js', '/js/site.js', '/js/memories.js', '/js/pet.js', '/js/pet3d.js', '/js/pet-model.js', '/js/pet-room.js', '/js/pet-acc.js', '/js/pet-shop.js', '/js/daily.js', '/js/share.js', '/js/settings.js', '/js/game-loader.js', '/js/howto.js', '/js/games/race.js', '/js/games/fight.js', '/js/games/penalty.js', '/js/games/pillow.js', '/js/games/sumo.js', '/js/games/math.js', '/js/games/balloon.js', '/js/games/cook.js', '/js/games/bomb.js', '/js/games/coop.js', 
   '/js/streak.js', '/js/personal.js', '/js/themes.js', '/js/level-map.js', '/js/showcase.js', '/js/talk.js', '/js/talk-cards.js', '/js/online.js', '/js/series.js', '/js/online-games.js', '/js/profile.js', '/js/duo-levels.js', '/js/couple-questions.js', '/js/draw.js',
   '/js/games/memory.js', '/js/games/catch.js', '/js/games/pop.js', '/js/games/quiz.js', '/js/games/puzzle.js',
   '/js/games/odd.js', '/js/games/simon.js', '/js/games/fly.js', '/js/games/stack.js', '/js/games/runner.js',
@@ -87,24 +88,20 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Kode & halaman game (termasuk /c/<kode>): coba versi terbaru, maksimal nunggu internet 3 detik
+  // Kode & halaman game (termasuk /c/<kode>): versi terbaru dari internet. Yang nentuin cuma halamannya: kalau 4 detik nggak dateng,
+  // satu halaman itu SEMUANYA dari simpanan. Jangan per berkas, nanti yang baru & lama kecampur (kejadian di v102).
+  const halaman = req.mode === 'navigate';
+  if (halaman) dariSimpanan = false;
+  const simpanan = () => caches.open(CACHE).then((c) => c.match(req, { ignoreSearch: true }).then((hit) => hit || (halaman ? c.match('/index.html') : null)));
+  if (!halaman && dariSimpanan) { e.respondWith(simpanan().then((hit) => hit || fetch(req).then(saveCopy)).catch(() => Response.error())); return; }
   e.respondWith(new Promise((resolve) => {
-    let settled = false;
-    const useCache = () => fromCache().then((hit) => {
-      if (hit && !settled) { settled = true; resolve(hit); }
-      return hit;
-    });
-    const timer = setTimeout(useCache, 3000);
-    fetch(req)
-      .then((res) => {
-        clearTimeout(timer);
-        saveCopy(res);
-        if (!settled) { settled = true; resolve(res); }
-      })
-      .catch(() => {
-        clearTimeout(timer);
-        useCache().then((hit) => { if (!settled) { settled = true; resolve(hit || Response.error()); } });
-      });
+    let beres = false;
+    const pakaiSimpanan = () => simpanan().then((hit) => { if (hit && !beres) { beres = true; if (halaman) dariSimpanan = true; resolve(hit); } return hit; });
+    const timer = setTimeout(pakaiSimpanan, halaman ? 4000 : 20000);
+    fetch(req).then((res) => {
+      clearTimeout(timer);
+      if (!beres) { beres = true; saveCopy(res); resolve(res); } // telat dateng: jangan disimpan, biar simpanannya tetep satu versi
+    }).catch(() => { clearTimeout(timer); pakaiSimpanan().then((hit) => { if (!beres) { beres = true; resolve(hit || Response.error()); } }); });
   }));
 });
 

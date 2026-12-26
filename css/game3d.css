@@ -1,3 +1,4 @@
+:root { --v-game3d: 103; }
 /* Game 3D (js/game3d.js): kanvas sepenuh layar game, papan nyawa & tombol melayang di atasnya.
    Awalan kelasnya pwx- biar nggak nabrak kelas lain. Warnanya ikut tema (var --pink dkk). */
 .g3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }

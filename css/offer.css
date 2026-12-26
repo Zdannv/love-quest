@@ -1,3 +1,4 @@
+:root { --v-offer: 103; }
 /* Kartu harga 1 paket (nilai tiap fitur dicoret → total → harga bayar) + bar beli yang nempel di bawah.
    Dipakai di landing, coba gratis & /bayar (lihat js/offer.js). */
 
