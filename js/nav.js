@@ -1,4 +1,4 @@
-// Bar menu bawah (kayak aplikasi): Home · Deep Talk · Main · Pet · Kenangan.
+// Bar menu bawah (kayak aplikasi): Home · Deep Talk · Main · Pet · Koleksi.
 // Barnya nggak ngatur layar sendiri: tiap tab cuma "mencet" tombol yang udah ada di beranda,
 // jadi semua aturan lama (keluar lobby, simpan peliharaan, dll) tetap jalan.
 // Ikon menu: SVG dua warna (garis + isian tipis), pas aktif isiannya penuh
@@ -15,7 +15,7 @@ const TABS = [
   { id: 'talk', icon: ICON.talk, label: 'Deep Talk', btn: '#btn-talk', screens: ['talk'] },
   { id: 'play', icon: ICON.play, label: 'Main', btn: '#btn-play', screens: ['map', 'online'], main: true },
   { id: 'pet', icon: ICON.pet, label: 'Pet', btn: '#btn-pet', screens: ['pet'] },
-  { id: 'memo', icon: ICON.memo, label: 'Kenangan', btn: '#btn-memo', screens: ['memo'] },
+  { id: 'memo', icon: ICON.memo, label: 'Koleksi', btn: '#btn-memo', screens: ['memo'] },
 ];
 const SHOW_ON = ['home', 'talk', 'map', 'online', 'pet', 'memo'];
 

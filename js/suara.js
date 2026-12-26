@@ -15,7 +15,7 @@ const KHUSUS = {
   catch: { good: ['dapet', 'me', 0.15], bad: ['kena', 'me', 0.8] }, stack: { bad: ['jatuh', 'me', 1], gold: ['jago', 'me', 0.7] }, throw: { flip: ['lempar', 'me', 0.5], good: ['dapet', 'me', 0.6], pop: ['salah', 'me', 0.5] },
   timing: { good: ['dapet', 'me', 0.4] }, puzzle: { good: ['dapet', 'me', 0.45] }, simon: {}, maze: { pop: 0 },
 };
-const SAMA = { flyco: 'fly', memoryco: 'memory', simonco: 'simon', popco: 'pop', catchco: 'catch', stackco: 'stack', throwco: 'throw', tebak: 'quiz', samaan: 'quiz' };
+const SAMA = { pictio: 'quiz', flyco: 'fly', memoryco: 'memory', simonco: 'simon', popco: 'pop', catchco: 'catch', stackco: 'stack', throwco: 'throw', tebak: 'quiz', samaan: 'quiz' };
 // penting: makin gede makin didahuluin. jeda: detik sebelum momen yang sama boleh bunyi lagi (biar nggak berisik)
 const MOMEN = {
   kena: [5, 0.35], jatuh: [5, 0.8], panas: [5, 1.2], hindar: [4, 1.6], eits: [3, 1.8], menang: [6, 5], kalah: [6, 5], mulai: [2, 4], jago: [3, 2.4],

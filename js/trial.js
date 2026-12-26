@@ -10,7 +10,7 @@ const T = () => CONFIG.trial;
 export const TRIAL_GAMES = () => T().games;
 export const trialGame = (id) => T().games.find((g) => g.id === id) || null;
 export const lockedGame = (id) => T().locked.find((g) => g.id === id) || null;
-const IMG = (g) => `/img/lp/g/${g.img}.webp`;
+const IMG = (g) => `/img/lp/g/${g.img}.webp?v=3`;
 const TAG = { duel: '⚔️ duel', 'co-op': '🤝 co-op', gantian: '🃏 gantian', kenalan: '💞 kenalan', 'adu cepet': '⚡ adu cepet' };
 const FACE_ME = '/img/contoh/kirana.jpg', FACE_BOT = '/img/contoh/arga.jpg';
 const PLAYED_KEY = 'lq-trial-played';
@@ -56,7 +56,7 @@ export function renderHub(root) {
 
       <section class="tr-sec">
         <h2>👆 Coba juga fitur lainnya</h2>
-        <div class="tr-feats">${[['talk', '💬', 'Deep Talk', '100+ kartu obrolan'], ['pet', '🐾', 'Peliharaan', 'Pet 3D berdua'], ['letter', '✉️', 'Surat rahasia', 'Buat pasanganmu'], ['memo', '🏆', 'Kenangan', 'Skor & streak']].map(([id, ic, t, d]) => `
+        <div class="tr-feats">${[['talk', '💬', 'Deep Talk', '100+ kartu obrolan'], ['pet', '🐾', 'Peliharaan', 'Pet 3D berdua'], ['letter', '✉️', 'Surat rahasia', 'Buat pasanganmu'], ['memo', '🏆', 'Koleksi', 'Pesan & lencana']].map(([id, ic, t, d]) => `
           <button type="button" data-trial-feat="${id}"><span>${ic}</span><i class="tr-try">▶ Coba</i><b>${t}</b><small>${d}</small></button>`).join('')}
         </div>
       </section>

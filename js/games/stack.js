@@ -149,7 +149,7 @@ export function startStack(stage, p, api) {
   function draw(dt) {
     if (!V) return draw2D();
     V.frame(dt, { k: size.k, W: size.W, H: size.H, layers, moving, falling, camera, selesai: done, menang }); P3.tip.tulis(placed() === 0 && moving && !done ? 'Tap pas kuenya sejajar' : '');
-    const n3 = `${'❤️'.repeat(Math.max(0, lives))}${'🤍'.repeat(p.lives - Math.max(0, lives))}`, s = p.endless ? `Skor ${placed()} · 🏆 ${Math.max(p.best || 0, placed())} · ${n3}` : `${placed()}${p.target < 999 ? `/${p.target}` : ''} tingkat · ${n3}`; if (s !== lastStats) { api.setStats(s); lastStats = s; }
+    const n3 = `${'❤️'.repeat(Math.max(0, lives))}${'🤍'.repeat(p.lives - Math.max(0, lives))}`, s = p.endless ? `Skor ${placed()} · 🏆 ${Math.max(p.best || 0, placed())} · ${n3}` : `${placed()}${p.target < 999 ? `/${p.target}` : ''} tingkat · ${n3}`; if (s !== lastStats) { api.setStats(s); lastStats = s; api.skor?.(placed()); }
   }
   function draw2D() {
     const { W, H, k } = size;
@@ -179,7 +179,7 @@ export function startStack(stage, p, api) {
     ctx.globalAlpha = 1;
     if (placed() === 0 && moving) outlined(ctx, 'Tap pas kuenya sejajar! 👆', W / 2, H * 0.3 + Math.sin(clock * 4) * 4, 21 * k);
     const s = p.endless ? `🎂 Skor ${placed()} · 🏆 ${Math.max(p.best || 0, placed())} · ✨ ${perfects} · ${'❤️'.repeat(Math.max(0, lives))}${'🤍'.repeat(p.lives - Math.max(0, lives))}` : `🎂 ${placed()}/${p.target} · ✨ ${perfects} · ${'❤️'.repeat(Math.max(0, lives))}${'🤍'.repeat(p.lives - Math.max(0, lives))}`;
-    if (s !== lastStats) { api.setStats(s); lastStats = s; }
+    if (s !== lastStats) { api.setStats(s); lastStats = s; api.skor?.(placed()); }
   }
 
   function loop(now) {

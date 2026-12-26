@@ -5,7 +5,9 @@
 import { CONFIG } from './config.js';
 import { getNames, getFace, getChars } from './personal.js';
 import { esc } from './util.js';
-import { gameColor, GAME_SUB } from './game-look.js';
+import { gameColor, GAME_SUB, sampul } from './game-look.js';
+import { KATEGORI, kategori } from './gambar-kata.js';
+import { petaHtml, pasangPeta, lanjutKe, bintangRumah } from './peta-rumah.js';
 import { lastScores } from './series.js';
 import { ONLINE_GAMES } from './online-games.js';
 import { whoAmI, askProfile, forget, setRole } from './profile.js';
@@ -22,6 +24,16 @@ const myId = (() => {
     if (!v) { v = Math.random().toString(36).slice(2, 10); sessionStorage.setItem(ID_KEY, v); }
     return v;
   } catch { return Math.random().toString(36).slice(2, 10); }
+})();
+
+// Penanda HP ini (tetap sama walau aplikasinya ditutup & dibuka lagi). Dulu sisa koneksi HP sendiri
+// kebaca sebagai "pasangan" yang profilnya sama, padahal itu cuma aplikasi yang tadi ditutup.
+const DEV = (() => {
+  try {
+    let v = localStorage.getItem('lq-online-hp');
+    if (!v) { v = Math.random().toString(36).slice(2, 12); localStorage.setItem('lq-online-hp', v); }
+    return v;
+  } catch { return ''; }
 })();
 
 // Room pasangan cuma buat game asli (bukan demo / contoh), biar pengunjung demo nggak nyasar ke room yang sama
@@ -41,8 +53,8 @@ export function send(type, data = {}) {
 // ---------- Siapa aku ----------
 export const myRole = () => whoAmI();
 export const nameOf = (role) => getNames()[role] || (role === 'pasangan' ? 'Pemain 1' : 'Pemain 2');
-const VER = 2; // naik kalau susunan level / alur main berdua berubah: dua HP harus sama
-export const me = () => ({ id: myId, role: myRole(), name: nameOf(myRole()), v: VER });
+const VER = 3; // naik kalau susunan level / alur main berdua berubah: dua HP harus sama
+export const me = () => ({ id: myId, role: myRole(), name: nameOf(myRole()), v: VER, d: DEV, at: Date.now() });
 const oldPeer = () => Boolean(net.peer && net.peer.v !== VER);
 export const peer = () => net.peer;
 export function playerLook(role, fallbackName) {
@@ -54,6 +66,15 @@ let sbPromise = null;
 function client() {
   return (sbPromise ||= import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm').then(({ createClient }) =>
     createClient(CONFIG.cloud.url, CONFIG.cloud.anonKey, { auth: { persistSession: false, autoRefreshToken: false } })));
+}
+
+// Siapa pasangannya di antara semua yang nyambung: sisa koneksi HP ini dibuang, yang profilnya beda
+// didahuluin, dan kalau dia buka ulang aplikasinya yang dipakai koneksi paling baru.
+export function pilihPasangan(state, aku = { id: myId, d: DEV, role: myRole() }) {
+  const baru = (arr) => arr.reduce((a, b) => (!a || (b.at || 0) > (a.at || 0) ? b : a), null);
+  const lain = Object.entries(state || {}).filter(([k]) => k !== aku.id).map(([, v]) => baru(v || []))
+    .filter((p) => p && !(p.d && p.d === aku.d && (p.role === aku.role || !p.role)));
+  return baru(lain.filter((p) => p.role && p.role !== aku.role)) || baru(lain);
 }
 
 async function leaveRoom() {
@@ -72,9 +93,8 @@ async function joinRoom(code) {
     const ch = sb.channel(`lq-room-${code}`, { config: { broadcast: { self: false }, presence: { key: myId } } });
     net.channel = ch;
     ch.on('presence', { event: 'sync' }, () => {
-      const others = Object.entries(ch.presenceState()).filter(([k]) => k !== myId).map(([, v]) => v[0]);
       const before = net.peer?.id;
-      net.peer = others[0] || null;
+      net.peer = pilihPasangan(ch.presenceState());
       if (before && !net.peer) emitLocal('peer-left');
       // Coba gratis: dua HP sama-sama jadi profil yang sama → yang id-nya lebih besar otomatis pindah
       if (CONFIG.showcase && net.peer && net.peer.role === myRole() && myId > net.peer.id) {
@@ -119,7 +139,7 @@ function roomHtml(role) {
   if (net.status === 'connecting') { t = 'Lagi nyambung…'; sub = 'Bentar ya'; }
   else if (net.status === 'error') { t = 'Gagal nyambung'; sub = 'Cek internet, terus coba lagi'; }
   else if (!net.code) { t = 'Belum ada room'; sub = 'Bikin room atau masukin kode'; }
-  else if (p && p.role === role) { t = 'Profil kalian sama'; sub = 'Salah satu ganti profil dulu yaa'; }
+  else if (p && p.role === role) { t = `Dua HP ini sama-sama ${nameOf(role)}`; sub = 'Pilih dulu kamu yang mana'; }
   else if (on && oldPeer()) { t = `${nm} masih versi lama`; sub = 'Minta dia tutup terus buka lagi game-nya'; }
   else if (on) { t = `${nm} udah di sini`; sub = 'Pilih mainnya, langsung gas'; }
   const canCall = !p && !friendRoom && net.status === 'on';
@@ -127,7 +147,7 @@ function roomHtml(role) {
     <div class="lb-duo ${on ? (oldPeer() ? 'warn' : 'on') : ''}">
       <span class="lb-avas"><span class="lb-ava on">${face(role)}</span><span class="lb-ava ${p ? 'on' : ''}">${face(p?.role || other, p?.name)}</span></span>
       <span class="lb-txt" role="status"><b>${esc(t)}</b><small>${esc(sub)}</small></span>
-      ${canCall ? `<button type="button" class="btn small-btn" data-ol="call">Panggil</button>` : net.status === 'error' ? '<button type="button" class="btn small-btn" data-ol="retry">Coba lagi</button>' : ''}
+      ${samaProfil() ? '<button type="button" class="btn small-btn" data-ol="aku">Pilih</button>' : canCall ? `<button type="button" class="btn small-btn" data-ol="call">Panggil</button>` : net.status === 'error' ? '<button type="button" class="btn small-btn" data-ol="retry">Coba lagi</button>' : ''}
     </div>
     ${myPush === 'ok' ? `<button type="button" class="lb-push" data-ol="push"><span>Nyalain notif biar tau pas ${esc(nameOf(other))} ngajak main</span><b>Nyalain</b></button>` : ''}
     <details class="lb-more" ${friendRoom || !cr ? 'open' : ''}>
@@ -144,8 +164,26 @@ function roomHtml(role) {
     </details>`;
 }
 
+// ---------- Dua HP kepilih orang yang sama ----------
+// Cukup dijawab di salah satu HP: HP satunya otomatis jadi orang yang satunya lagi.
+const samaProfil = () => Boolean(net.peer && myRole() && net.peer.role === myRole());
+let klaimT = 0;
+function tanyaAku() {
+  const pick = (r) => `<button type="button" class="ol-pickme" data-ol-act="aku" data-r="${r}"><span class="ol-ava">${face(r)}</span><b>${esc(nameOf(r))}</b><small>Ini aku</small></button>`;
+  ui.modal(`<div class="ls"><p class="sr-kick">Dua HP ini sama-sama ${esc(nameOf(myRole()))}</p><h2>Kamu yang mana?</h2>
+      <div class="ol-pick">${pick('pasangan')}<span class="ol-vs">💞</span>${pick('pengirim')}</div>
+      <p class="sr-detail">Jawab di sini aja, HP satunya langsung ngikut</p></div>`);
+}
+function jadi(role, kabarin) {
+  setRole(role);
+  if (net.channel && net.status === 'on') net.channel.track(me());
+  if (kabarin) { klaimT = Date.now(); send('aku', { role }); }
+  if (net.peer) net.peer = { ...net.peer, role: role === 'pasangan' ? 'pengirim' : 'pasangan' };
+  render();
+}
+
 const kindOf = (type) => (DUEL_TYPES.includes(type) ? 'Duel' : 'Satu tim');
-const badge = (type, cls = '') => `<span class="g-ic ${cls}" style="--g:${gameColor(type)}">${DUO_ICONS[type] || ONLINE_GAMES[type]?.icon}</span>`;
+const badge = (type, cls = '') => `<span class="g-ic ${cls}" style="--g:${gameColor(type)}">${sampul(type, DUO_ICONS[type] || ONLINE_GAMES[type]?.icon)}</span>`;
 
 // Surat rahasia: kartu di atas peta (surat baru yang belum dibaca, atau yang berikutnya kebuka)
 function letterCard(list, stars) {
@@ -205,15 +243,16 @@ function levelSheet(L) {
 
 // Main Terus: pilih satu game, main sampai bosen
 const GROUPS = [
-  ['Duel', 'Siapa yang menang?', ['pillow', 'sumo', 'bomb', 'fight', 'race', 'penalty', 'math', 'fly', 'memory']],
-  ['Satu tim', 'Kejar rekor bareng', ['balloon', 'cook', 'coop', 'puzzle', 'tebak']],
+  ['Duel', 'Siapa yang menang?', ['pillow', 'sumo', 'bomb', 'fight', 'race', 'penalty', 'math', 'fly', 'memory', 'popco', 'catchco', 'stackco', 'throwco', 'odd']],
+  ['Satu tim', 'Kejar rekor bareng', ['balloon', 'cook', 'coop', 'puzzle', 'tebak', 'samaan', 'simonco']],
   ['Santai', 'Tanpa skor', ['pictio', 'talk']],
 ];
 function freeHtml() {
-  const last = lastScores(ui.scope?.() || 'lokal', myRole());
+  const last = lastScores(ui.scope?.() || 'lokal', myRole()), rumah = bintangRumah().filter(Boolean).length;
+  if (rumah) last.by.coop = `${rumah} dari 10 rumah`;
   return GROUPS.map(([t, sub, ids]) => `<div class="pt-head"><b>${t}</b><small>${sub}</small></div>
     <div class="pt-grid">${ids.map((id) => `<button type="button" class="pt" data-game="${id}" style="--g:${gameColor(id)}">
-      <span class="pt-ic">${ONLINE_GAMES[id].icon}</span><b>${esc(ONLINE_GAMES[id].name)}</b><small class="${last.by[id] ? 'sc' : ''}">${esc(last.by[id] || GAME_SUB[id] || '')}</small></button>`).join('')}</div>`).join('');
+      <span class="pt-ic">${sampul(id, ONLINE_GAMES[id].icon)}</span><b>${esc(ONLINE_GAMES[id].name)}</b><small class="${last.by[id] ? 'sc' : ''}">${esc(last.by[id] || GAME_SUB[id] || '')}</small></button>`).join('')}</div>`).join('');
 }
 
 function render() {
@@ -222,7 +261,7 @@ function render() {
   $('#ol-room').innerHTML = roomHtml(role);
   const mode = (id, t, sub) => `<button type="button" role="tab" data-ol-tab="${id}" aria-selected="${olTab === id}"><b>${t}</b><small>${sub}</small></button>`;
   $('#ol-map').innerHTML = `<div class="lb-modes" role="tablist" aria-label="Pilih cara main">
-      ${mode('adv', 'Petualangan', `${DUO_LEVELS.length} level, ada pesannya`)}${mode('free', 'Main Terus', '1 game, adu skor')}
+      ${mode('adv', 'Petualangan', `${DUO_LEVELS.length} level, ada pesannya`)}${mode('free', 'Main Terus', `${Object.keys(ONLINE_GAMES).length} game, adu skor`)}
     </div>${olTab === 'adv' ? adventureHtml() : freeHtml()}`;
   $('#ol-map').classList.toggle('waiting', !role);
 }
@@ -231,41 +270,58 @@ let myPush = 'unsupported'; // status notifikasi HP ini (buat ajakan "nyalain no
 if (window.__lqTest) window.__olTest = { net: () => net, render: () => render(), setPush: (v) => { myPush = v; } };
 export function refreshPushState() { pushState().then((v) => { myPush = v; render(); }).catch(() => {}); }
 // Belum bisa main bareng → coba gratis: langsung lawan bot; versi pasangan: tawarin lawan bot / panggil pasangan
-function needPartner(game, level) {
+function needPartner(game, level, bekal = null) {
   if (ready() && oldPeer()) { ui.toast(`Game di HP ${net.peer.name} masih versi lama. Minta dia tutup terus buka lagi ya`); return true; }
   if (ready()) return false;
-  if (net.peer && myRole() && net.peer.role === myRole()) { ui.toast('Kalian pakai profil yang sama 🤔'); return true; }
+  if (net.peer && myRole() && net.peer.role === myRole()) { tanyaAku(); return true; }
   const L = getDuoLevel(level), kind = L ? L.type : game;
   if (kind === 'talk') { ui.openTalkSolo(); return true; }
   if (!ui.canBot(kind)) { ui.toast(`${ONLINE_GAMES[kind]?.name || 'Game ini'} cuma bisa dimainin berdua 💞 ajak pasanganmu dulu`); return true; }
-  if (CONFIG.showcase || !myRole()) { ui.sfx('click'); ui.bot(level, L ? null : game); return true; }
+  if (bekal?.level != null) level = `t-coop-${bekal.level}`; // rumah yang dipilih di peta
+  if (CONFIG.showcase || !myRole()) { ui.sfx('click'); ui.bot(level, level ? null : game); return true; }
   const other = nameOf(myRole() === 'pasangan' ? 'pengirim' : 'pasangan');
   ui.sfx('click');
   ui.modal(`
-    <div class="modal-emoji">${L ? DUO_ICONS[L.type] : ONLINE_GAMES[game].icon}</div>
+    <div class="modal-sampul">${sampul(L ? L.type : game, L ? DUO_ICONS[L.type] : ONLINE_GAMES[game].icon)}</div>
     <h2>${esc(other)} belum online</h2>
     <p class="detail">${L ? 'Bintang & pesannya kebuka kalau main berdua. Sambil nunggu, latihan dulu lawan bot.' : 'Panggil dia, atau main lawan bot dulu sambil nunggu.'}</p>
     <div class="modal-actions">
-      <button class="btn ghost" data-ol-act="bot" data-lv="${esc(level || '')}" data-g="${esc(L ? '' : game)}">Lawan bot</button>
+      <button class="btn ghost" data-ol-act="bot" data-lv="${esc(level || '')}" data-g="${esc(level ? '' : game)}">Lawan bot</button>
       <button class="btn" data-ol-act="call">Panggil ${esc(other)}</button>
     </div>`);
   return true;
 }
 
 // Ajak main: game bebas (game) atau level (level = id level, Petualangan atau Per game)
-export function inviteGame(game, level = null) {
-  if (needPartner(game, level)) return;
+// Jalan Pulang Berdua: pilih rumahnya dulu di peta
+const orangPeta = () => ['pasangan', 'pengirim'].map((r) => playerLook(r));
+export function bukaPeta() {
+  ui.sfx('click'); ui.modal(petaHtml(orangPeta()));
+  const root = $('#modal'); pasangPeta(root);
+  root.querySelector('.peta').addEventListener('click', (e) => { const b = e.target.closest('[data-rumah]'); if (b && !b.disabled) { ui.closeModal(); inviteGame('coop', null, { level: +b.dataset.rumah }); } });
+}
+// Tebak Gambar: pilih kategorinya dulu, kata yang keluar cuma dari situ
+let katAkhir = 'campur';
+export function pilihKategori() {
+  if (!ready()) { needPartner('pictio', null); return; }
+  ui.sfx('click');
+  ui.modal(`<div class="kt"><h2>Mau gambar apa?</h2><div class="kt-grid">${Object.entries(KATEGORI).map(([id, k]) => `<button type="button" data-kat="${id}" style="--g:${k.w}" class="${id === katAkhir ? 'on' : ''}"><span>${k.ikon}</span><b>${esc(k.nama)}</b></button>`).join('')}</div><button class="btn ghost" data-ol-act="close">Batal</button></div>`);
+  $('#modal .kt').addEventListener('click', (e) => { const b = e.target.closest('[data-kat]'); if (!b) return; katAkhir = b.dataset.kat; ui.closeModal(); inviteGame('pictio', null, { kat: katAkhir }); });
+}
+const judulBebas = (game, extra) => game === 'pictio' ? `Tebak Gambar · ${kategori(extra?.kat).nama}` : `${ONLINE_GAMES[game].name}${game === 'coop' && extra?.level != null ? ` · Level ${extra.level + 1}` : ''}`;
+export function inviteGame(game, level = null, bekal = null) {
+  if (needPartner(game, level, bekal)) return;
   const seed = Math.floor(Math.random() * 1e9);
   const L = getDuoLevel(level);
   const kind = L ? L.type : game;
-  const extra = matchExtra(kind, 0, L);
+  const extra = { ...matchExtra(kind, 0, L), ...bekal };
   pendingInvite = { game, seed, level, extra };
   send('invite', { game, seed, level, extra, name: me().name, v: VER });
   ui.sfx('click');
-  const title = L ? `${duoLabel(L)}${L.track ? '' : ' · ' + DUO_NAMES[L.type]}` : ONLINE_GAMES[game].name;
-  const icon = L ? DUO_ICONS[L.type] : ONLINE_GAMES[game].icon;
+  const title = L ? `${duoLabel(L)}${L.track ? '' : ' · ' + DUO_NAMES[L.type]}` : judulBebas(game, extra);
+  const icon = sampul(kind, L ? DUO_ICONS[L.type] : ONLINE_GAMES[game].icon);
   ui.modal(`
-    <div class="modal-emoji">${icon}</div>
+    <div class="modal-sampul">${icon}</div>
     <h2>Ngajak ${esc(net.peer?.name || '')}…</h2>
     <p class="detail"><b>${esc(title)}</b><br>Nunggu dia pencet "Gas"</p>
     <div class="modal-actions"><button class="btn ghost" data-ol-act="cancel">Batal</button></div>`);
@@ -275,6 +331,7 @@ export function inviteGame(game, level = null) {
 export function matchExtra(kind, n = 0, L = null) {
   const extra = kind === 'tebak' || kind === 'samaan' ? { qs: pickQuestions(kind, L?.params.rounds || 8) } : {};
   if (!L) extra.tier = Math.min(9, n);
+  if (!L && kind === 'coop') extra.level = lanjutKe();
   return extra;
 }
 function start(inv) {
@@ -282,7 +339,7 @@ function start(inv) {
   ui.closeModal();
   if (inv.level != null) ui.startLevel(inv.level, inv.seed, inv.extra || {});
   else if (inv.game === 'talk') ui.openTalk();
-  else if (inv.game === 'pictio') ui.openDraw(inv.seed);
+  else if (inv.game === 'pictio') ui.openDraw(inv.seed, inv.extra || {});
   else ui.startGame(inv.game, inv.seed, inv.extra || {});
 }
 
@@ -301,6 +358,7 @@ export function mountOnline(opts) {
       render();
       return;
     }
+    if (act === 'aku') { ui.sfx('click'); tanyaAku(); return; }
     if (act === 'call') {
       ui.sfx('click');
       const b = e.target.closest('[data-ol]'); b.disabled = true;
@@ -340,7 +398,7 @@ export function mountOnline(opts) {
     const lvl = e.target.closest('[data-duo]');
     if (lvl && !lvl.disabled) { ui.sfx('click'); levelSheet(getDuoLevel(lvl.dataset.duo)); return; }
     const g = e.target.closest('[data-game]');
-    if (g) inviteGame(g.dataset.game);
+    if (g?.dataset.game === 'coop') bukaPeta(); else if (g?.dataset.game === 'pictio') pilihKategori(); else if (g) inviteGame(g.dataset.game);
   });
   $('#screen-online').addEventListener('submit', (e) => {
     if (!e.target.matches('[data-ol-join]')) return;
@@ -357,6 +415,7 @@ export function mountOnline(opts) {
     ui.sfx('click');
     const act = btn.dataset.olAct;
     if (act === 'close') ui.closeModal();
+    if (act === 'aku') { ui.closeModal(); jadi(btn.dataset.r, true); ui.toast(`Sip, HP ini punya ${nameOf(btn.dataset.r)}`); }
     if (act === 'play') { ui.closeModal(); inviteGame('level', btn.dataset.lv); }
     if (act === 'cancel') { send('cancel'); pendingInvite = null; ui.closeModal(); }
     if (act === 'bot') { ui.closeModal(); ui.bot(btn.dataset.lv || null, btn.dataset.g || null); }
@@ -386,13 +445,20 @@ export function mountOnline(opts) {
     ui.sfx('pop');
     navigator.vibrate?.(40);
     ui.modal(`
-      <div class="modal-emoji bounce">${isLevel ? DUO_ICONS[L.type] : g.icon}</div>
+      <div class="modal-sampul">${sampul(isLevel ? L.type : d.game, isLevel ? DUO_ICONS[L.type] : g.icon)}</div>
       <h2>${esc(d.name)} ngajak main!</h2>
-      <p class="detail"><b>${esc(isLevel ? `${duoLabel(L)}${L.track ? '' : ' · ' + DUO_NAMES[L.type]}` : g.name)}</b><br>${esc(isLevel ? DUO_DESC[L.type] : g.desc)}</p>
+      <p class="detail"><b>${esc(isLevel ? `${duoLabel(L)}${L.track ? '' : ' · ' + DUO_NAMES[L.type]}` : judulBebas(d.game, d.extra))}</b><br>${esc(isLevel ? DUO_DESC[L.type] : g.desc)}</p>
       <div class="modal-actions">
         <button class="btn ghost" data-ol-act="no">Nanti</button>
         <button class="btn" data-ol-act="yes" data-inv='${esc(JSON.stringify({ game: d.game, seed: d.seed, level: d.level ?? null, extra: d.extra || {} }))}'>Gas!</button>
       </div>`);
+  });
+  on('aku', (d) => {
+    if (!['pasangan', 'pengirim'].includes(d.role)) return;
+    const sama = d.role === myRole();
+    if (sama && Date.now() - klaimT < 4000 && myId < d.from) { send('aku', { role: myRole() }); return; } // dua-duanya jawab barengan: satu aja yang ngalah
+    if (sama) { jadi(d.role === 'pasangan' ? 'pengirim' : 'pasangan', false); ui.toast(`HP ini sekarang punya ${nameOf(myRole())}`); }
+    if (document.querySelector('#modal [data-ol-act="aku"]')) ui.closeModal();
   });
   on('accept', (d) => { if (pendingInvite && d.game === pendingInvite.game && d.seed === pendingInvite.seed) start(d); });
   on('decline', () => { if (pendingInvite) { pendingInvite = null; ui.closeModal(); ui.toast(`${net.peer?.name || 'Dia'} lagi nggak bisa, nanti yaa 🥺`); } });

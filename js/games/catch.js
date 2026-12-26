@@ -154,8 +154,8 @@ export function startCatch(stage, p, api) {
     shakeT = Math.max(0, shakeT - dt);
     hurtT = Math.max(0, hurtT - dt);
 
-    const s = p.endless ? `💖 Skor ${score} · 🏆 ${Math.max(p.best || 0, score)} · ${'❤️'.repeat(Math.max(0, lives))}${'🤍'.repeat(p.lives - Math.max(0, lives))}` : `⏱ ${Math.max(0, Math.ceil(left))}s · 💖 ${score}/${p.target} · ${'❤️'.repeat(Math.max(0, lives))}${'🤍'.repeat(p.lives - Math.max(0, lives))}`;
-    if (s !== lastStats) { api.setStats(s); lastStats = s; }
+    const s = p.endless ? `💖 Skor ${score} · 🏆 ${Math.max(p.best || 0, score)} · ${'❤️'.repeat(Math.max(0, lives))}${'🤍'.repeat(p.lives - Math.max(0, lives))}` : `⏱ ${Math.max(0, Math.ceil(left))}s · 💖 ${score}${p.duel ? '' : `/${p.target}`} · ${'❤️'.repeat(Math.max(0, lives))}${'🤍'.repeat(p.lives - Math.max(0, lives))}`;
+    if (s !== lastStats) { api.setStats(s); lastStats = s; api.skor?.(score); }
     if (left <= 0) end(score >= p.target, 'time');
   }
 

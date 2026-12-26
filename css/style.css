@@ -762,27 +762,7 @@ body.is-couple [data-demo-only] { display: none !important; }
 .front:has(.card-photo) { padding: 0; overflow: hidden; }
 
 /* ---------- Kartu Deep Talk ---------- */
-.talk-btn { font-size: 16px; padding: 11px 20px; }
-#screen-talk { padding: 0 16px 40px; max-width: 540px; margin: 0 auto; width: 100%; }
 .topbar-gap { width: 46px; }
-.talk-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
-.talk-title { margin: 4px 0 0; font-size: 30px; color: var(--pink-deep); }
-.talk-sub { margin: -6px 0 0; color: var(--ink-soft); font-size: 15px; }
-.talk-cats { display: flex; gap: 8px; overflow-x: auto; width: calc(100% + 32px); margin: 0 -16px; padding: 4px 16px 8px; scrollbar-width: none; }
-.talk-cats::-webkit-scrollbar { display: none; }
-.talk-cat { flex-shrink: 0; border: 0; background: #fff; color: var(--ink); font-size: 14px; font-weight: 600; padding: 8px 14px; border-radius: 999px; box-shadow: 0 3px 0 var(--accent-shadow, var(--accent-shadow)); white-space: nowrap; }
-.talk-cat.on { background: var(--pink); color: #fff; box-shadow: 0 3px 0 var(--pink-deep); }
-.talk-card { --talk: var(--pink); width: min(100%, 360px); aspect-ratio: 3 / 4; border: 0; padding: 0; background: none; perspective: 1200px; cursor: pointer; }
-.talk-inner { position: relative; display: block; width: 100%; height: 100%; transition: transform .5s cubic-bezier(.3, 1.2, .5, 1); transform-style: preserve-3d; }
-.talk-card.flipped .talk-inner { transform: rotateY(180deg); }
-.talk-back, .talk-front { position: absolute; inset: 0; border-radius: 28px; backface-visibility: hidden; -webkit-backface-visibility: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 24px; box-shadow: 0 14px 30px rgba(var(--sh), .18); }
-.talk-back { background: repeating-linear-gradient(45deg, rgba(255,255,255,.14) 0 14px, transparent 14px 28px), linear-gradient(150deg, var(--accent-light, var(--accent-light)), var(--pink-deep)); color: #fff; gap: 14px; border: 6px solid #fff; }
-.talk-logo { font-size: 64px; animation: hop 1.6s ease-in-out infinite; }
-.talk-back b { font-size: 20px; }
-.talk-front { background: #fff; transform: rotateY(180deg); border: 6px solid var(--talk); gap: 18px; }
-.talk-front small { font-size: 14px; font-weight: 700; color: #fff; background: var(--talk); padding: 6px 14px; border-radius: 999px; }
-.talk-front p { margin: 0; font-size: clamp(22px, 6.4vw, 28px); line-height: 1.3; font-weight: 600; color: var(--ink); }
-.talk-wrap > .btn { min-width: 220px; }
 
 /* ---------- Main Bareng (online) ---------- */
 .home-extra { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
@@ -1181,36 +1161,6 @@ body.is-demo .home-tile { padding: 10px 16px 10px 10px; }
 
 
 /* ================= Deep Talk: topik berwarna, tumpukan kartu, progres ================= */
-.talk-title { font-size: 28px; }
-.talk-cats { gap: 9px; padding-bottom: 10px; }
-.talk-cat { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 78px; padding: 9px 10px 7px; border-radius: 20px; background: #fff; box-shadow: 0 4px 0 color-mix(in srgb, var(--tc) 35%, #fff); border: 2.5px solid transparent; font-size: 12px; }
-.talk-cat .tc-ic { width: 38px; height: 38px; border-radius: 13px; display: grid; place-items: center; font-size: 20px; background: color-mix(in srgb, var(--tc) 22%, #fff); }
-.talk-cat .tc-ic img.fx { width: 24px; height: 24px; }
-.talk-cat b { font-size: 12.5px; white-space: nowrap; }
-.talk-cat small { font-size: 10.5px; color: var(--ink-soft); font-weight: 600; }
-.talk-cat.on { background: #fff; color: var(--ink); border-color: var(--tc); box-shadow: 0 4px 0 var(--tc), 0 8px 16px color-mix(in srgb, var(--tc) 35%, transparent); transform: translateY(-2px); }
-.talk-cat.on .tc-ic { background: var(--tc); }
-.talk-card { position: relative; width: min(100%, 340px); aspect-ratio: 3 / 3.75; margin: 6px 0 10px; }
-.talk-card::before, .talk-card::after { content: ''; position: absolute; inset: 0; border-radius: 28px; background: #fff; box-shadow: 0 4px 0 rgba(var(--sh), .12); z-index: 0; }
-.talk-card::before { transform: rotate(-5deg) translate(-8px, 8px); background: color-mix(in srgb, var(--talk) 30%, #fff); }
-.talk-card::after { transform: rotate(4deg) translate(8px, 6px); background: color-mix(in srgb, var(--talk) 15%, #fff); }
-.talk-inner { z-index: 1; }
-.talk-back, .talk-front { box-shadow: 0 8px 0 rgba(var(--sh), .14), 0 20px 34px rgba(var(--sh), .22); }
-.talk-back { border: 6px solid #fff; }
-.talk-back::before { content: ''; position: absolute; inset: 14px; border-radius: 18px; border: 2px dashed rgba(255,255,255,.65); }
-.talk-front { border: none; padding: 62px 22px 54px; gap: 6px; overflow: hidden; background: linear-gradient(#fff, color-mix(in srgb, var(--talk) 8%, #fff)); }
-.talk-front::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 46px; background: var(--talk); border-radius: 0 0 50% 50% / 0 0 22px 22px; }
-.talk-front small { position: absolute; top: 9px; left: 50%; transform: translateX(-50%); background: #fff; color: var(--ink); white-space: nowrap; box-shadow: 0 3px 0 rgba(0,0,0,.08); }
-.talk-quote { font-style: normal; font-family: Georgia, serif; font-size: 70px; line-height: .6; height: 30px; color: var(--talk); opacity: .45; align-self: flex-start; }
-.talk-front p { text-align: left; align-self: stretch; }
-.talk-turn { position: absolute; left: 14px; right: 14px; bottom: 14px; font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--ink-soft); background: color-mix(in srgb, var(--talk) 14%, #fff); border-radius: 14px; padding: 7px 10px; }
-.talk-card.deal .talk-inner { animation: talkDeal .45s cubic-bezier(.3, 1.3, .5, 1); }
-@keyframes talkDeal { from { translate: 0 -26px; scale: .94; } }
-.talk-bar { width: min(100%, 340px); display: flex; align-items: center; gap: 10px; font-size: 12.5px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; }
-.talk-prog { flex: 1; height: 8px; border-radius: 6px; background: rgba(255,255,255,.8); overflow: hidden; box-shadow: inset 0 1px 2px rgba(var(--sh), .15); }
-.talk-prog i { display: block; height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, var(--pink), var(--pink-deep)); transition: width .4s; }
-.talk-card { width: min(100%, 340px, calc((100dvh - 452px) * .8)); }
-body.has-tabbar #screen-talk .talk-title { font-size: 24px; margin-top: 0; } body.has-tabbar #screen-talk .talk-sub { font-size: 13px; }
 
 /* ================= Landing page lovequest.id (halaman depan, mode demo) ================= */
 body.is-demo #screen-home { padding: 0 0 40px !important; justify-content: flex-start; }
@@ -1355,47 +1305,7 @@ body.is-demo #screen-home, body.is-demo #app { background: transparent !importan
 
 /* ================= Kenangan ================= */
 .home-tile.t-memo { --bg: linear-gradient(145deg, #ffe08a, #f6b42a); --sh: #f1d38f; }
-.memo-root { width: 100%; max-width: 520px; margin: 0 auto; padding: 4px 16px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; }
-.mem-hero { position: relative; overflow: hidden; text-align: center; color: #fff; border-radius: 30px; padding: 22px 16px 16px;
-  background: radial-gradient(120% 80% at 50% 0%, rgba(255,255,255,.28), transparent 60%), linear-gradient(150deg, var(--pink) 0%, var(--pink-deep) 55%, #9a6bff 120%); box-shadow: 0 16px 34px rgba(var(--sh), .3); }
-.mem-hero::before, .mem-hero::after { content: '✦'; position: absolute; font-size: 22px; opacity: .5; }
-.mem-hero::before { left: 22px; top: 24px; } .mem-hero::after { right: 26px; top: 60px; font-size: 16px; }
-.mem-faces { display: flex; justify-content: center; align-items: center; gap: 8px; }
-.mem-faces img, .mem-faces span { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; border: 3px solid #fff; display: grid; place-items: center; font-size: 30px; background: rgba(255,255,255,.25); box-shadow: 0 6px 14px rgba(0,0,0,.15); }
-.mem-faces img.fx { width: 36px; height: 36px; border: 0; box-shadow: none; background: none; }
-.mem-faces b { font-size: 24px; animation: hop 1.4s ease-in-out infinite; }
-.mem-hero > small { display: block; margin-top: 8px; font-size: 14px; font-weight: 600; opacity: .9; }
-.mem-day { font-family: 'Fredoka', sans-serif; font-size: 22px; font-weight: 600; margin-top: 2px; }
-.mem-day b { font-size: 56px; line-height: 1; display: inline-block; margin-left: 4px; text-shadow: 0 4px 0 rgba(0,0,0,.12); }
-.mem-hero > p { margin: 0 0 14px; font-size: 14px; opacity: .92; }
-.mem-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.mem-strip div { background: rgba(255,255,255,.2); border-radius: 16px; padding: 8px 4px; }
-.mem-strip b { display: block; font-family: 'Fredoka', sans-serif; font-size: 24px; line-height: 1.1; }
-.mem-strip small { font-size: 11.5px; font-weight: 600; opacity: .9; }
-.mem-prog { height: 10px; border-radius: 6px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--pink-soft); overflow: hidden; }
-.mem-prog i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #ffd166, var(--pink), #9a6bff); }
-.mem-h { margin: 12px 2px 0; font-size: 18px; color: var(--ink); }
-.mem-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 @media (min-width: 480px) { .mem-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.badge { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; padding: 14px 10px 12px; border-radius: 22px; background: #fff; box-shadow: 0 5px 0 var(--t3); min-width: 0; }
-.badge .bd-ic { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; margin-bottom: 4px; background: var(--t3); filter: grayscale(1) opacity(.45); }
-.badge .bd-ic img.fx { width: 36px; height: 36px; }
-.badge b { font-size: 14px; line-height: 1.2; color: var(--ink); }
-.badge small { font-size: 11.5px; line-height: 1.3; color: var(--ink-soft); }
-.badge em { font-style: normal; font-size: 11.5px; font-weight: 700; margin-top: 4px; }
-.badge em.lk { color: var(--ink-soft); }
-.bd-bar { width: 80%; height: 6px; border-radius: 4px; background: var(--t3); overflow: hidden; margin-top: 6px; }
-.bd-bar i { display: block; height: 100%; background: var(--pink); border-radius: 4px; }
-.badge.ok { background: linear-gradient(170deg, #fffdf3, #fff3d1); box-shadow: 0 5px 0 #f3d98a, 0 10px 20px rgba(240,180,40,.18); }
-.badge.ok .bd-ic { filter: none; background: radial-gradient(circle, #fff 30%, #ffe8a3 31%, #ffd166); box-shadow: 0 0 0 4px #fff, 0 4px 12px rgba(240,180,40,.4); }
-.badge.ok em { color: #b8860b; }
-.mem-tl { list-style: none; margin: 0; padding: 0 0 0 4px; display: flex; flex-direction: column; gap: 10px; border-left: 3px dotted var(--pink-soft); margin-left: 22px; }
-.mem-tl li { display: flex; align-items: center; gap: 12px; margin-left: -24px; }
-.mem-tl li > span { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 21px; background: #fff; box-shadow: 0 3px 0 var(--t3), 0 0 0 3px var(--bg1, var(--t3)); }
-.mem-tl li > span img.fx { width: 26px; height: 26px; }
-.mem-tl li div { background: #fff; border-radius: 16px; padding: 9px 14px; flex: 1; min-width: 0; box-shadow: 0 3px 0 var(--t3); }
-.mem-tl b { display: block; font-size: 14.5px; color: var(--ink); } .mem-tl small { font-size: 12.5px; color: var(--ink-soft); }
-.mem-empty, .mem-tip { text-align: center; color: var(--ink-soft); font-size: 13.5px; margin: 4px 0 0; }
 
 /* alur Main: pil streak di peta, tab Berdua, pita contoh */
 .streak-pill { margin-left: 8px; border: 0; font: inherit; font-size: 14px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #fff3e2; color: #c8641a; box-shadow: 0 2px 0 rgba(200,100,26,.2); cursor: pointer; vertical-align: 1px; }
@@ -1494,24 +1404,9 @@ body.is-desktop .kb-hint { display: flex; flex-wrap: wrap; justify-content: cent
 /* Menu bawah: ikon SVG dua warna */
 
 /* Lencana kenangan: medali (pita di bawah, cincin emas), yang belum kebuka jadi siluet */
-.badge .bd-ic { position: relative; width: 62px; height: 62px; margin: 2px 0 10px; filter: none; background: radial-gradient(circle at 50% 35%, var(--t3), var(--t4)); box-shadow: inset 0 0 0 3px #fff, 0 0 0 3px var(--t4); }
-.badge .bd-ic img.fx { filter: brightness(0) opacity(.18); }
-.badge .bd-ic::before, .badge .bd-ic::after { content: ''; position: absolute; z-index: -1; bottom: -12px; width: 16px; height: 22px; background: #d9cdd5; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); }
-.badge .bd-ic::before { left: 14px; transform: rotate(14deg); } .badge .bd-ic::after { right: 14px; transform: rotate(-14deg); }
-.badge .bd-ic { isolation: auto; z-index: 0; }
-.badge:not(.ok)::after { content: '🔒'; position: absolute; top: 46px; left: calc(50% + 14px); font-size: 14px; background: #fff; border-radius: 50%; width: 24px; height: 24px; display: grid; place-items: center; box-shadow: 0 2px 4px rgba(var(--sh), .2); }
-.badge.ok .bd-ic { background: radial-gradient(circle at 50% 30%, #fff8dc, #ffd45e 60%, #f2a900); box-shadow: inset 0 0 0 3px rgba(255,255,255,.7), 0 0 0 3px #f6c440, 0 6px 16px rgba(240,170,20,.45); }
-.badge.ok .bd-ic img.fx { filter: drop-shadow(0 2px 2px rgba(120,70,0,.35)); }
-.badge.ok .bd-ic::before, .badge.ok .bd-ic::after { background: linear-gradient(var(--pink), var(--pink-deep)); }
-.badge.ok .bd-ic { animation: medalShine 3.5s ease-in-out infinite; }
 @keyframes medalShine { 0%, 80%, 100% { filter: none; } 88% { filter: brightness(1.18) saturate(1.1); } }
 
 /* Punggung kartu Deep Talk & Kartu Kembar: pola hati + garis emas */
-.talk-back { background:
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='%23fff' fill-opacity='.16'%3E%3Cpath d='M14 20s-6-3.6-6-7.4A3.3 3.3 0 0 1 14 11a3.3 3.3 0 0 1 6 1.6C20 16.4 14 20 14 20z'/%3E%3Cpath d='M42 48s-5-3-5-6.2a2.8 2.8 0 0 1 5-1.4 2.8 2.8 0 0 1 5 1.4C47 45 42 48 42 48z'/%3E%3Ccircle cx='43' cy='15' r='1.6'/%3E%3Ccircle cx='12' cy='42' r='1.2'/%3E%3C/g%3E%3C/svg%3E"),
-  radial-gradient(120% 70% at 50% 0%, rgba(255,255,255,.35), transparent 60%),
-  linear-gradient(155deg, var(--accent-light, var(--accent-light)), var(--pink-deep) 70%, color-mix(in srgb, var(--pink-deep) 80%, var(--ink)));
-  box-shadow: inset 0 0 0 10px rgba(255,255,255,.08), inset 0 0 0 12px rgba(255,214,120,.55), 0 14px 30px rgba(var(--sh), .22); }
 .memory-grid .face.back, .face.back { background:
   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M7 10s-3-1.8-3-3.7A1.6 1.6 0 0 1 7 5.5a1.6 1.6 0 0 1 3 .8C10 8.2 7 10 7 10zM21 24s-3-1.8-3-3.7a1.6 1.6 0 0 1 3-.8 1.6 1.6 0 0 1 3 .8C24 22.2 21 24 21 24z' fill='%23fff' fill-opacity='.22'/%3E%3C/svg%3E"),
   radial-gradient(110% 60% at 50% 0%, rgba(255,255,255,.4), transparent 60%),
@@ -1786,37 +1681,8 @@ body.has-tabbar #screen-game.active { padding-bottom: 0; }
 .h2h-line small { font-size: 11.5px; color: var(--ink-soft); font-weight: 600; }
 .h2h-line b { font-size: 17px; color: var(--ink); } .h2h-line em { font-style: normal; font-size: 22px; color: var(--pink-deep); font-variant-numeric: tabular-nums; }
 .h2h-line span { font-size: 12.5px; font-weight: 700; color: #8a5ad8; }
-.h2h-board { text-align: left; }
-.h2h-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; background: #fff; border-radius: 22px; padding: 14px 10px; box-shadow: 0 5px 0 var(--accent-shadow, var(--accent-shadow)); }
-.h2h-side { display: grid; justify-items: center; gap: 3px; min-width: 0; }
-.h2h-side b { font-size: 14px; color: var(--ink); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.h2h-side em { font-style: normal; font-size: 30px; font-weight: 800; color: var(--pink-deep); font-variant-numeric: tabular-nums; line-height: 1; }
-.h2h-ava { position: relative; width: 54px; height: 54px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: 26px; background: var(--pink-soft); border: 3px solid #fff; box-shadow: 0 3px 8px rgba(var(--sh), .2); }
-.h2h-ava img { width: 100%; height: 100%; object-fit: cover; }
-.h2h-ava.lead { box-shadow: 0 0 0 3px #ffc93c, 0 3px 10px rgba(240,170,20,.45); }
-.h2h-side:has(.lead)::before { content: '👑'; font-size: 20px; margin-bottom: -10px; z-index: 1; }
-.h2h-mid { display: grid; justify-items: center; gap: 2px; }
-.h2h-mid b { font-size: 15px; font-weight: 800; color: #fff; background: linear-gradient(135deg, var(--pink), #7f7cf0); border-radius: 10px; padding: 3px 8px; }
-.h2h-mid small { font-size: 10.5px; color: var(--ink-soft); font-weight: 700; }
-.h2h-list { display: grid; gap: 6px; margin-top: 10px; }
-.h2h-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) 70px auto; align-items: center; gap: 8px; background: #fff; border-radius: 14px; padding: 7px 10px; }
-.h2h-gi { font-size: 20px; } .h2h-gi img.fx { width: 22px; height: 22px; }
-.h2h-gn { font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.h2h-bar { height: 8px; border-radius: 6px; background: #c9c3ff; overflow: hidden; } .h2h-bar i { display: block; height: 100%; background: var(--pink); }
-.h2h-sc { font-size: 13px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
 
 /* ================= Kartu hasil (pamer ke story) ================= */
-.share-btn { display: inline-flex; align-items: center; gap: 6px; margin: 2px auto 10px; border: 0; border-radius: 999px; padding: 9px 18px; font: inherit; font-size: 14.5px; font-weight: 700; color: #fff; cursor: pointer;
-  background: linear-gradient(120deg, var(--pink), #c86dd7 55%, #7f7cf0); box-shadow: 0 4px 0 var(--ink-soft), 0 10px 18px -8px rgba(var(--sh), .6); }
-.share-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink-soft); }
-.share-ov { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 16px; background: rgba(var(--sh), .62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); opacity: 0; transition: opacity .25s; }
-.share-ov.show { opacity: 1; }
-.share-box { width: min(100%, 380px); display: grid; gap: 12px; justify-items: center; text-align: center; color: #fff; }
-.share-wait { font-weight: 700; animation: pulse 1.2s ease-in-out infinite; }
-.share-img { width: 100%; max-height: 64vh; object-fit: contain; border-radius: 22px; box-shadow: 0 20px 40px rgba(0,0,0,.35); animation: mtPop .35s; -webkit-touch-callout: default; }
-.share-act { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
-.share-act .link-btn { color: #fff; }
-.share-tip { font-size: 12.5px; opacity: .9; }
 
 /* ================= Pengaturan ================= */
 .settings-btn { margin: 14px auto 0; display: flex; }
@@ -1899,8 +1765,6 @@ body.is-couple.app-ready #splash { opacity: 0; visibility: hidden; pointer-event
 .ol-pushask { margin: 8px auto 0; border: 0; background: #fff6d6; color: #8a6200; border-radius: 14px; padding: 8px 12px; font: inherit; font-size: 12.5px; font-weight: 600; line-height: 1.35; cursor: pointer; max-width: 320px; }
 
 /* Deep Talk: kartu jangan terlalu sempit di HP pendek (tulisannya diatur fitQ() di talk.js) */
-.talk-card { width: min(100%, 340px, max(250px, calc((100dvh - 452px) * .8))); }
-.talk-front p { overflow-wrap: anywhere; }
 
 /* ---------- Fokus game couple berdua ---------- */
 /* Dunia petualangan berdua 6–10 (kartu peta) */

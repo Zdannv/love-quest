@@ -1,20 +1,16 @@
-// Tebak Gambar: gantian gambar pakai jari di layar, pasangan nebak katanya.
+// Tebak Gambar: gantian gambar pakai jari di layar, pasangan nebak katanya. Katanya ngikut kategori yang dipilih (js/gambar-kata.js).
 // Versi ini TANPA kamera / deteksi tangan — murni coret-coret di layar. Yang dikirim ke pasangan
 // cuma titik-titik coretan (bukan video), lewat room Main Berdua.
-import { on as onNet, send as sendNet, peer as peerNet, me as meNet, inviteGame } from './online.js';
+import { on as onNet, send as sendNet, peer as peerNet, me as meNet, playerLook, pilihKategori, inviteGame } from './online.js';
 import { seeded } from './online-games.js';
+import { kategori, cekTebakan } from './gambar-kata.js';
+import { esc } from './util.js';
+import { confetti } from './confetti.js';
+import { mulaiSuara, stopSuara, siapinSuara, celetuk } from './suara.js';
 
 const $ = (s) => document.querySelector(s);
 const COLORS = ['#ff4f8b', '#8a5cff', '#22b8a7', '#ffb020', '#2b1b33', '#ffffff'];
-const WORDS = ['kucing', 'rumah', 'matahari', 'bunga', 'hati', 'ikan', 'pohon', 'mobil', 'bintang', 'bulan', 'kue', 'payung',
-  'pelangi', 'balon', 'es krim', 'kupu-kupu', 'gunung', 'apel', 'topi', 'kacamata', 'burung', 'kado', 'cincin', 'kopi',
-  'pizza', 'awan', 'perahu', 'sepeda', 'kelinci', 'stetoskop', 'jam', 'gitar', 'bola', 'donat', 'semangka', 'pesawat',
-  'rumah sakit', 'jarum suntik', 'boneka', 'kamera', 'lilin', 'pantai', 'kereta', 'sepatu', 'surat', 'mahkota', 'robot',
-  'anjing', 'gajah', 'jerapah', 'singa', 'ular', 'pisang', 'wortel', 'roti', 'mie', 'piano', 'buku', 'pensil', 'televisi',
-  'kasur', 'bantal', 'gelas', 'sendok', 'tenda', 'api unggun', 'roket', 'hantu', 'monyet', 'pinguin', 'panda', 'stroberi'];
-const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
-
-export function initDraw({ sfx, toast, onClose }) {
+export function initDraw({ sfx, toast, onClose, onDone, bagi }) {
   const canvas = $('#draw-canvas');
   const ctx = canvas.getContext('2d');
   let color = COLORS[0], size = 6, sync = false, running = false;
@@ -142,39 +138,42 @@ export function initDraw({ sfx, toast, onClose }) {
 
   // ---------- Mode Tebak Gambar: gantian gambar, pasangan nebak ----------
   // Urutan kata sama di dua HP (seed dari ajakan). HP yang lagi gambar jadi patokan waktu & yang nentuin bener/salah.
-  const ROUNDS = 6, ROUND_TIME = 60;
-  const guessBox = $('#draw-guess');
-  const banner = $('#draw-secret');
+  const ROUNDS = 6, ROUND_TIME = 60, PICK = 3; // PICK: berapa pilihan kata tiap ronde
+  const guessBox = $('#draw-guess'), banner = $('#draw-secret'), pickBox = $('#draw-pick'), party = $('#draw-party'), bubbles = $('#draw-bubbles'), stage = $('#draw-stage'), tools = $('#draw-tools');
   const roleOf = (r) => (r % 2 === 0 ? 'pasangan' : 'pengirim');
-  const blanks = (w) => w.split('').map((ch) => (ch === ' ' ? '&nbsp;&nbsp;' : ch === '-' ? '-' : '_')).join(' ');
-  const PICK = 3; // berapa pilihan kata tiap ronde
   const optsFor = (r) => game.pool.slice(r * PICK, r * PICK + PICK);
-  function startGame(seed) {
-    const rng = seeded(seed);
-    const pool = [...WORDS];
+  const dia = () => peerNet()?.name || 'Pasangan';
+  const muka = (role, cls = '') => { const l = playerLook(role); return `<i class="dg-muka ${cls}">${l.face ? `<img src="${esc(l.face)}" alt="">` : l.emoji}</i>`; };
+  function startGame(seed, kat) {
+    const rng = seeded(seed), K = kategori(kat), pool = [...K.kata];
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-    game = { pool, r: 0, ok: 0 };
+    game = { id: seed, pool, r: 0, ok: 0, kat, K, hasil: [] };
+    mulaiSuara('pictio', meNet().role === 'pasangan' ? {} : { me: 'm', opp: 'f' });
     startRound();
   }
   function startRound() {
-    clearInterval(game.timer); game.timer = 0;
-    strokes.length = 0; redraw(); penUp();
+    clearInterval(game.timer); game.timer = 0; clearTimeout(game.lanjut);
+    strokes.length = 0; redraw(); penUp(); bubbles.innerHTML = '';
     game.drawer = roleOf(game.r);
     game.phase = 'pick'; // milih kata dulu, baru gambar
     game.answer = null; game.mask = null; game.left = ROUND_TIME;
-    guessBox.hidden = true;
-    banner.hidden = false;
-    renderBanner();
-    $('#draw-who').textContent = `🎨 Ronde ${game.r + 1}/${ROUNDS} · ✅ ${game.ok}`;
-    sfx('go');
-    if (!iDraw()) toast(`${peerNet()?.name || 'Pasangan'} lagi milih kata 🤔`);
+    party.hidden = true; party.innerHTML = '';
+    guessBox.hidden = true; tools.hidden = !iDraw(); banner.hidden = true;
+    $('#screen-draw').classList.toggle('nebak', !iDraw());
+    $('#draw-who').innerHTML = `${game.K.ikon} ${esc(game.K.nama)} <small>${game.r + 1}/${ROUNDS}</small>`;
+    pickBox.hidden = false;
+    pickBox.innerHTML = iDraw()
+      ? `<small>Giliran kamu gambar</small><b>Pilih satu</b><div class="dg-kata">${optsFor(game.r).map((w, i) => `<button type="button" data-pg-pick="${i}">${esc(w)}</button>`).join('')}</div>`
+      : `${muka(game.drawer, 'mikir')}<b>${esc(dia())} lagi milih kata</b><small>Siap-siap nebak ya</small>`;
+    sfx('go'); requestAnimationFrame(fit);
   }
   function startTimer() {
     clearInterval(game.timer);
     game.timer = setInterval(() => {
       if (!game || game.phase !== 'draw') return;
       game.left = Math.max(0, game.left - 1);
-      renderBanner();
+      if (game.left <= 10 && game.left > 0) sfx('tick');
+      kabarWaktu();
       if (game.left === 0 && iDraw()) finishRound(false);
     }, 1000);
   }
@@ -185,107 +184,138 @@ export function initDraw({ sfx, toast, onClose }) {
     sfx('click');
     game.answer = w;
     game.mask = w.replace(/[^\s-]/g, '*'); // cuma kerangka kata, hurufnya nggak ikut dikirim
-    game.phase = 'draw';
+    game.phase = 'draw'; pickBox.hidden = true;
     sendNet('pg-pick', { r: game.r, mask: game.mask });
     renderBanner(); startTimer();
   }
+  function kabarWaktu() { const j = banner.querySelector('.dg-jam'); if (j) { j.textContent = game.left; j.parentElement.style.setProperty('--p', game.left / ROUND_TIME); banner.classList.toggle('mepet', game.left <= 10); } }
   function renderBanner() {
-    const mine = iDraw();
-    if (game.phase === 'pick') {
-      banner.innerHTML = mine
-        ? `Pilih yang mau kamu gambar 🎨<div class="pg-opts">${optsFor(game.r).map((w, i) => `<button class="btn small-btn" type="button" data-pg-pick="${i}">${w}</button>`).join('')}</div>`
-        : `Tebak gambar ${peerNet()?.name || 'pasangan'}! <small>⏳ lagi milih kata buat digambar…</small>`;
-      return;
-    }
-    const letters = (mine ? game.answer : game.mask || '').replace(/[^a-z*]/gi, '').length;
-    banner.innerHTML = mine
-      ? `Giliran kamu gambar 🤫 <b>${game.answer}</b><small>⏱ ${game.left} detik · gambar pakai jari, jangan tulis hurufnya yaa</small><button class="link-btn" type="button" data-pg-skip>lewati kata ini</button>`
-      : `Tebak gambar ${peerNet()?.name || 'pasangan'}! <b>${blanks(game.mask || '')}</b><small>${letters} huruf · ⏱ ${game.left} detik</small>`;
+    const mine = iDraw(), kotak = (game.mask || '').split(' ').map((w) => `<span>${[...w].map((c) => (c === '*' ? '<u></u>' : `<em>${c}</em>`)).join('')}</span>`).join('');
+    banner.hidden = false; banner.classList.remove('mepet');
+    banner.innerHTML = `<span class="dg-waktu"><b class="dg-jam">${game.left}</b></span>${mine
+      ? `<div class="dg-isi"><small>Gambar ini, jangan ditulis ya</small><b>${esc(game.answer)}</b></div><button class="dg-lewat" type="button" data-pg-skip>Lewati</button>`
+      : `<div class="dg-isi"><small>${game.mask.replace(/[^*]/g, '').length} huruf</small><div class="dg-kotak">${kotak}</div></div>`}`;
+    kabarWaktu(); requestAnimationFrame(fit);
+  }
+  // foto kecil gambarnya (buat perayaan & galeri di akhir)
+  function potret(n = 420) {
+    const c = document.createElement('canvas'), k = canvas.width / canvas.getBoundingClientRect().width || 1, x = c.getContext('2d'), r = canvas.getBoundingClientRect(); c.width = n; c.height = Math.round((n * 4) / 3);
+    x.fillStyle = '#fffdf8'; x.fillRect(0, 0, c.width, c.height); x.lineCap = x.lineJoin = 'round'; if (!k) return c;
+    for (const s of strokes) { x.strokeStyle = s.c; x.lineWidth = (s.w * n) / (r.width || 300); x.beginPath(); s.pts.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0] * c.width, p[1] * c.height)); if (s.pts.length === 1) x.lineTo(s.pts[0][0] * c.width + 0.1, s.pts[0][1] * c.height); x.stroke(); }
+    return c;
+  }
+  // Tebakan yang meleset muncul jadi gelembung di atas gambar, di dua HP
+  function gelembung(t, dikit) {
+    const b = document.createElement('span'), role = game.drawer === 'pasangan' ? 'pengirim' : 'pasangan'; b.className = `dg-b ${dikit ? 'dikit' : ''}`;
+    b.style.left = `${18 + Math.random() * 40}%`; b.style.top = `${52 + Math.random() * 30}%`; b.innerHTML = `${muka(role)}<span>${esc(t)}?${dikit ? '<small>Dikit lagi!</small>' : ''}</span>`;
+    bubbles.appendChild(b); setTimeout(() => b.remove(), 2300);
+    stage.classList.remove('goyang', 'hampir'); void stage.offsetWidth; stage.classList.add(dikit ? 'hampir' : 'goyang');
+    if (dikit) { sfx('coin'); if (!iDraw()) guessBox.querySelector('input').select(); } else { sfx('bad'); celetuk('salah', iDraw() ? 'opp' : 'me'); navigator.vibrate?.(60); }
   }
   function finishRound(ok) { // cuma dipanggil di HP yang lagi gambar
-    if (!game) return;
+    if (!game || game.phase !== 'draw') return;
     const r = game.r;
     sendNet('pg-next', { r, ok, w: game.answer });
     applyNext(r, ok, game.answer);
   }
+  const SORAK = ['Bener!', 'Mantap!', 'Jago!', 'Gila, pas!', 'Sehati!', 'Yesss!'];
   function applyNext(r, ok, w) {
-    if (!game || r !== game.r) return;
-    clearInterval(game.timer); game.timer = 0;
+    if (!game || r !== game.r || game.phase === 'done') return;
+    clearInterval(game.timer); game.timer = 0; penUp();
     game.phase = 'done';
     w = w || game.answer || '';
-    if (ok) { game.ok++; sfx('win'); toast(`Bener! Jawabannya "${w}" 🎉`); }
-    else { sfx('lose'); toast(`Jawabannya "${w}" 😆`); }
-    game.r++;
-    $('#draw-who').textContent = `🎨 Ronde ${Math.min(game.r + 1, ROUNDS)}/${ROUNDS} · ✅ ${game.ok}`;
-    if (game.r >= ROUNDS) { setTimeout(endGame, 1200); return; }
-    setTimeout(() => { if (game) startRound(); }, 1800);
+    const foto = potret(), cepat = ROUND_TIME - game.left; if (ok) game.ok++;
+    game.hasil.push({ w, ok, c: foto, oleh: game.drawer, s: cepat }); game.r++;
+    guessBox.querySelector('input').blur(); guessBox.hidden = true; pickBox.hidden = true;
+    pesta(ok, w, foto, cepat);
+    game.lanjut = setTimeout(() => { if (!game) return; if (game.r >= ROUNDS) endGame(); else startRound(); }, ok ? 3400 : 2900);
+  }
+  // Layar perayaan tiap ronde: sinar muter, gambarnya jadi foto polaroid, kalian berdua sorak
+  function pesta(ok, w, foto, cepat) {
+    const penebak = game.drawer === 'pasangan' ? 'pengirim' : 'pasangan', nebakAku = !iDraw();
+    party.className = `dg-pesta ${ok ? 'bener' : 'salah'}`; party.hidden = false;
+    party.innerHTML = `<div class="dg-sinar" aria-hidden="true"></div><div class="dg-hujan" aria-hidden="true">${(ok ? ['🎉', '💖', '⭐', '🎈', '✨', '💕', '🌟', '🎊'] : ['💧', '💧', '💦', '💧']).map((e, i, a) => `<span style="left:${6 + (i / a.length) * 88}%;animation-delay:${(i * 0.37) % 1.1}s">${e}</span>`).join('')}</div>
+      <h2 class="dg-kata-besar">${ok ? SORAK[(game.r - 1) % SORAK.length] : 'Yahh!'}</h2>
+      <div class="dg-panggung">${muka(game.drawer, 'ki')}<figure class="dg-polaroid"><figcaption>${esc(w)}</figcaption></figure>${muka(penebak, 'ka')}</div>
+      <p class="dg-ket">${ok ? `${nebakAku ? 'Kamu' : esc(dia())} nebak dalam ${Math.max(1, cepat)} detik` : 'Jawabannya itu, belum kejawab'}</p>
+      <div class="dg-titik" aria-label="${game.ok} bener dari ${game.r} ronde">${Array.from({ length: ROUNDS }, (_, i) => `<i class="${game.hasil[i] ? (game.hasil[i].ok ? 'ya' : 'no') : ''} ${i === game.r - 1 ? 'baru' : ''}">${game.hasil[i] ? (game.hasil[i].ok ? '✓' : '✕') : ''}</i>`).join('')}</div>`;
+    party.querySelector('.dg-polaroid').prepend(foto);
+    if (ok) { sfx('win'); setTimeout(() => sfx('cheer'), 320); celetuk('menang', nebakAku ? 'me' : 'opp', 1, 260); confetti(110); setTimeout(() => game && confetti(70), 900); navigator.vibrate?.([40, 50, 40, 50, 90]); }
+    else { sfx('lose'); celetuk('kalah', 'me', 1, 200); }
   }
   function endGame() {
     if (!game) return;
-    const ok = game.ok;
-    clearInterval(game.timer);
-    game = null;
-    guessBox.hidden = true;
-    const label = ok >= 5 ? 'Sehati parah! 💍' : ok >= 3 ? 'Kompak! 💞' : 'Seru juga ya 😆';
-    if (ok >= 3) sfx('win');
-    banner.hidden = false;
-    banner.innerHTML = `Selesai! Kalian bener <b>${ok}/${ROUNDS}</b><small>${label}</small><button class="btn small-btn" type="button" data-pg-again>Main lagi 🔁</button>`;
-    $('#draw-who').textContent = `💞 Bareng ${peerNet()?.name || ''}`;
+    const { id, ok, hasil, kat, K } = game, me = meNet().role;
+    clearInterval(game.timer); game = null; stopSuara();
+    guessBox.hidden = true; banner.hidden = true; pickBox.hidden = true; tools.hidden = true;
+    const judul = ok >= 5 ? 'Sehati banget!' : ok >= 3 ? 'Kompak juga!' : 'Seru juga ya!', bintang = ok >= 5 ? 3 : ok >= 3 ? 2 : ok ? 1 : 0;
+    party.className = `dg-pesta akhir ${ok >= 3 ? 'bener' : 'biasa'}`; party.hidden = false;
+    party.innerHTML = `<div class="dg-sinar" aria-hidden="true"></div><h2 class="dg-kata-besar">${judul}</h2><p class="dg-ket"><b>${ok} dari ${ROUNDS}</b> ketebak · ${K.ikon} ${esc(K.nama)}</p>
+      <div class="dg-galeri">${hasil.map((h) => `<figure class="dg-polaroid ${h.ok ? 'ya' : 'no'}"><i class="dg-cap">${h.ok ? '✓' : '✕'}</i><figcaption>${esc(h.w)}</figcaption></figure>`).join('')}</div>
+      <div class="dg-aksi"><button class="btn" type="button" data-pg-again>Main lagi</button><button class="btn ghost" type="button" data-pg-kat>Ganti kategori</button><button class="share-btn" type="button" data-pg-share>Bagikan galeri kalian</button></div>`;
+    party.querySelectorAll('.dg-polaroid').forEach((f, i) => f.prepend(hasil[i].c));
+    akhirKat = kat; akhirBagi = { jenis: 'galeri', label: 'Tebak Gambar', judul: `${ok} dari ${ROUNDS} ketebak!`, gambar: hasil.map((h) => ({ c: h.c, w: h.w, ok: h.ok })) };
+    if (ok >= 3) { sfx('gold'); confetti(140); }
+    onDone?.({ id, ok, n: ROUNDS, stars: bintang, kat, nama: K.nama, me });
   }
-  banner.addEventListener('click', (e) => {
+  let akhirKat = 'campur', akhirBagi = null;
+  $('#screen-draw').addEventListener('click', (e) => {
     const pick = e.target.closest('[data-pg-pick]');
     if (pick) { pickWord(+pick.dataset.pgPick); return; }
     if (e.target.closest('[data-pg-skip]') && game && iDraw() && game.phase === 'draw') { sfx('click'); finishRound(false); }
-    if (e.target.closest('[data-pg-again]')) { sfx('click'); inviteGame('pictio'); }
+    if (e.target.closest('[data-pg-again]')) inviteGame('pictio', null, { kat: akhirKat });
+    if (e.target.closest('[data-pg-kat]')) pilihKategori();
+    if (e.target.closest('[data-pg-share]') && akhirBagi) { sfx('click'); bagi?.(akhirBagi); }
   });
   guessBox.addEventListener('submit', (e) => {
     e.preventDefault();
     const g = guessBox.querySelector('input').value.trim();
-    if (!g || !game) return;
+    if (!g || !game || game.phase !== 'draw') return;
     sendNet('draw-guess', { g, r: game.r });
     guessBox.querySelector('input').value = '';
   });
   onNet('draw-guess', (d) => {
     if (!sync || !game || !iDraw() || game.phase !== 'draw' || d.r !== game.r) return;
-    if (norm(d.g) === norm(game.answer)) finishRound(true);
-    else { sendNet('pg-wrong', { g: d.g }); toast(`${peerNet()?.name || 'Pasangan'} nebak "${d.g}"… salah 😆`); }
+    const c = cekTebakan(d.g, game.answer), g = String(d.g).slice(0, 30);
+    if (c === 'pas') finishRound(true);
+    else { sendNet('pg-wrong', { g, k: c === 'dikit' ? 1 : 0 }); gelembung(g, c === 'dikit'); }
   });
-  onNet('pg-wrong', (d) => { if (sync) { sfx('bad'); toast(`"${d.g}" salah, coba lagi 🤭`); } });
+  onNet('pg-wrong', (d) => { if (sync && game && !iDraw()) gelembung(String(d.g || '').slice(0, 30), d.k); });
   onNet('pg-pick', (d) => {
-    if (!sync || !game || iDraw() || d.r !== game.r) return;
-    game.mask = d.mask; game.phase = 'draw'; game.left = ROUND_TIME;
-    guessBox.hidden = false;
+    if (!sync || !game || iDraw() || d.r !== game.r || game.phase !== 'pick') return;
+    game.mask = String(d.mask || ''); game.phase = 'draw'; game.left = ROUND_TIME;
+    pickBox.hidden = true; guessBox.hidden = false; guessBox.querySelector('input').value = '';
     renderBanner(); startTimer();
   });
   onNet('pg-next', (d) => { if (sync) applyNext(d.r, d.ok, d.w); });
 
   // ---------- Buka / tutup ----------
   window.addEventListener('resize', () => { if (running) fit(); });
+  if (window.__lqTest) window.__gambar = { get game() { return game; }, addPoint, sel: finishRound };
   return {
-    open(withPartner, seed = null) {
+    open(withPartner, seed = null, extra = {}) {
       sync = !!withPartner && !!peerNet();
       running = true;
-      if (game) clearInterval(game.timer);
+      if (game) { clearInterval(game.timer); clearTimeout(game.lanjut); }
       game = null;
-      banner.hidden = true;
-      guessBox.hidden = true;
+      for (const el of [banner, guessBox, pickBox, party]) el.hidden = true;
+      party.innerHTML = ''; tools.hidden = false;
       eraserMode = false;
       $('#draw-mode').textContent = '🩹 Hapus';
       $('#draw-mode').classList.remove('on');
-      $('#draw-who').textContent = sync ? `💞 Bareng ${peerNet().name}` : '🎨 Tebak Gambar';
-      setStatus('Gambar pakai jari di layar ✍️');
+      $('#draw-who').textContent = 'Tebak Gambar';
+      siapinSuara('pictio');
       requestAnimationFrame(fit);
-      if (seed != null && sync) requestAnimationFrame(() => startGame(seed));
+      if (seed != null && sync) requestAnimationFrame(() => startGame(seed, extra?.kat || 'campur'));
     },
     close() {
       running = false;
       sync = false;
-      if (game) clearInterval(game.timer);
-      game = null;
+      if (game) { clearInterval(game.timer); clearTimeout(game.lanjut); }
+      if (game) stopSuara();
+      game = null; party.hidden = true;
       penUp();
       onClose?.();
     },
   };
-
-  function setStatus(t) { const el = $('#draw-status'); if (el) el.textContent = t; }
 }

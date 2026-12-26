@@ -51,8 +51,46 @@ export function startFly(stage, p, api) {
     fx.puff(owl.x - owl.size * 0.4, owl.y + owl.size * 0.3, 'rgba(255,255,255,.9)', 7 * k);
     api.sfx('flip');
   }
-  const onPointer = (e) => { e.preventDefault(); flap(); };
-  const onKey = (e) => { if (e.key === ' ' || e.key === 'ArrowUp') { e.preventDefault(); flap(); } };
+  // ---------- Nonton pasangan setelah jatuh ----------
+  // Yang masih terbang ngirim posisi & tiangnya (dihitung dari jarak terbang, jadi gerakannya tetap mulus walau sinyalnya naik turun).
+  const nt = { on: false, s: [], h: 0, g: null, at: 0, p: new Map(), l: new Map(), y: 0, vy: 0, sem: 0 };
+  const q3 = (v) => Math.round(v * 1000) / 1000;
+  let nomor = 0, laju = 0;
+  function lapor() {
+    const g = race.ghost(), s = { y: q3(owl.y / H), passed, alive: !done };
+    if (g && !g.alive && !done) { const F = floorY(); Object.assign(s, { f: q3(owl.y / F), v: q3(owl.vy / F), sc: q3(scroll / k), sp: q3(laju / k), lv: lives, hu: hurtT > 0 ? 1 : 0, kp: q3(Math.min(9, flapT)), pl: pillars.map((o) => [o.id, q3((o.x - owl.x) / k), q3(o.gy / F), q3(o.gap / F)]), ht: hearts.filter((o) => !o.got).map((o) => [o.id, q3((o.x - owl.x) / k), q3(o.y / F)]) }); }
+    return s;
+  }
+  function nonton(dt) {
+    const g = race?.ghost(), now = performance.now();
+    if (g?.pl && g !== nt.g) {
+      nt.g = g; const akhir = nt.s.at(-1);
+      if (!akhir || g.sc > akhir.sc) { nt.s.push(g); nt.at = now; if (nt.s.length > 14) nt.s.shift(); }
+      for (const [id, x, gy, gap] of g.pl) nt.p.set(id, { id, w: x + g.sc, gy, gap, x: 0 });
+      const ada = new Set(g.ht.map((h) => h[0]));
+      for (const [id, x, y] of g.ht) if (!nt.l.has(id)) nt.l.set(id, { id, w: x + g.sc, fy: y, x: 0, y: 0 });
+      for (const [id, h] of nt.l) if (!ada.has(id) && !h.habis) h.habis = g.sc; // udah diambil / kelewat
+    }
+    const Z = nt.s.at(-1); if (!Z || deadT < 0.9) return false;
+    if (!nt.on) { nt.on = true; nt.h = Z.sc - Z.sp * 0.22; kilat(); api.say(`Kamu nonton ${race.name} sekarang 👀`, 'happy'); }
+    const umur = Math.min(0.5, (now - nt.at) / 1000), mau = Z.sc + Z.sp * (umur - 0.22);
+    nt.h = Math.min(Z.sc, nt.h + Z.sp * dt * Math.max(0.5, Math.min(1.6, 1 + (mau - nt.h) / (Z.sp * 0.5 || 1))));
+    let A = nt.s[0], B = Z; for (let i = 1; i < nt.s.length; i++) if (nt.s[i].sc >= nt.h) { A = nt.s[i - 1]; B = nt.s[i]; break; }
+    const d = B.sc - A.sc, u = d > 0 ? Math.max(0, Math.min(1, (nt.h - A.sc) / d)) : 1, m = d / (B.sp || 1), F = floorY(), u2 = u * u, u3 = u2 * u;
+    nt.y = Math.max(owl.size / 2, Math.min(F - owl.size / 2, F * ((2 * u3 - 3 * u2 + 1) * A.f + (u3 - 2 * u2 + u) * m * A.v + (3 * u2 - 2 * u3) * B.f + (u3 - u2) * m * B.v)));
+    nt.vy = F * (A.v + (B.v - A.v) * u); nt.kp = (B.kp ?? 9) - (B.sc - nt.h) / (B.sp || 1); if (nt.kp < 0) nt.kp = 9;
+    scroll = nt.h * k; hurtT = B.hu ? 0.6 : 0;
+    for (const o of nt.p.values()) { o.x = owl.x + (o.w - nt.h) * k; if (o.x < -pillarW - 40) nt.p.delete(o.id); }
+    for (const [id, h] of nt.l) { h.x = owl.x + (h.w - nt.h) * k; h.y = h.fy * F; if (h.habis && nt.h >= h.habis - Z.sp * 0.12) { nt.l.delete(id); if (Math.abs(h.x - owl.x) < 60 * k) { V?.ambil((h.x - owl.x) / U(), (F - h.y) / U()); fx.burst(h.x, h.y, { n: 8, colors: ['#ff5c93', '#fff'], speed: 120 }); } } else if (h.x < -40) nt.l.delete(id); }
+    pillars = [...nt.p.values()].map((o) => ({ x: o.x, gy: o.gy * F, gap: o.gap * F })).sort((a, b) => a.x - b.x); hearts = [...nt.l.values()];
+    return true;
+  }
+  // kilat putih pas kameranya pindah ke pasangan
+  function kilat() { const e = document.createElement('i'); e.className = 'fl-kilat'; stage.appendChild(e); setTimeout(() => e.remove(), 520); }
+  // tap waktu nonton = kirim semangat, nongol di HP dia
+  function semangati() { const now = performance.now(); if (!nt.on || !race.ghost()?.alive || now - nt.sem < 350) return; nt.sem = now; race.semangat?.(); api.sfx('pop'); V?.semangat(true); addFloat(owl.x - 30 * k, H * 0.4, '💖', '#ff5c93'); }
+  const onPointer = (e) => { e.preventDefault(); if (done) semangati(); else flap(); };
+  const onKey = (e) => { if (e.key === ' ' || e.key === 'ArrowUp') { e.preventDefault(); if (e.repeat) return; if (done) semangati(); else flap(); } };
   canvas.addEventListener('pointerdown', onPointer);
   window.addEventListener('keydown', onKey);
   window.addEventListener('resize', resize);
@@ -63,8 +101,8 @@ export function startFly(stage, p, api) {
     const gap = (ramp ? Math.max(p.gap - 55, p.gap - passed * 1.3) : p.gap) * k;
     const margin = 60 * k;
     const gy = rnd(margin + gap / 2, floorY() - margin * 0.6 - gap / 2);
-    pillars.push({ x, gy, gap, passed: false });
-    if (rng() < 0.8) hearts.push({ x: x + pillarW / 2, y: gy + rnd(-gap / 4, gap / 4), got: false });
+    nomor++; pillars.push({ id: nomor, x, gy, gap, passed: false });
+    if (rng() < 0.8) hearts.push({ id: nomor, x: x + pillarW / 2, y: gy + rnd(-gap / 4, gap / 4), got: false });
   }
 
   function addFloat(x, y, text, color) { floats.push({ x, y, text, color, life: 1 }); }
@@ -95,7 +133,7 @@ export function startFly(stage, p, api) {
     if (owl.y > floorY() - owl.size / 2) { owl.y = floorY() - owl.size / 2; owl.vy = -330 * k; hit(); }
 
     const speed = (ramp ? Math.min(p.speed + 110, p.speed + passed * 2.3) : p.speed) * k;
-    scroll += speed * dt;
+    laju = speed; scroll += speed * dt;
     spawnX -= speed * dt;
     if (spawnX <= 0) { addPillar(W + 10); spawnX = p.spacing * k; }
 
@@ -109,7 +147,7 @@ export function startFly(stage, p, api) {
         passed++;
         api.sfx('pop');
         api.streak(true);
-        if (passed >= p.target && !done) end(true);
+        if ((passed >= p.target || passed >= (race?.batas?.() ?? Infinity)) && !done) end(true);
         else if (ramp && passed % 10 === 0 && passed <= 40) api.say(passed >= 40 ? `${passed} tiang! Ini udah kecepatan maksimal 🔥` : `${passed} tiang! Makin cepet & celahnya makin sempit 😬`, 'happy');
       }
     }
@@ -156,12 +194,13 @@ export function startFly(stage, p, api) {
     }
   }
 
-  let menang = false;
-  const teks = () => { const n3 = `${'❤️'.repeat(Math.max(0, lives))}${'🤍'.repeat(p.lives - Math.max(0, lives))}`; return race?.coopTarget ? `Berdua ${passed + (race.ghost()?.passed ?? 0)}/${race.coopTarget} · ${n3}` : race ? `Kamu ${passed} · ${race.name} ${race.ghost()?.passed ?? 0} · ${n3}` : p.endless ? `Skor ${passed} · 🏆 ${Math.max(p.best || 0, passed)} · ${n3}` : `${passed}/${p.target} tiang · 💖 ${collected} · ${n3}`; };
+  let menang = false, deadT = 0;
+  const teks = () => { const n3 = `${'❤️'.repeat(Math.max(0, lives))}${'🤍'.repeat(p.lives - Math.max(0, lives))}`; return race?.coopTarget ? `Berdua ${passed + (race.ghost()?.passed ?? 0)}/${race.coopTarget} · ${n3}` : race ? `Kamu ${passed} · ${race.name} ${race.ghost()?.passed ?? 0} · ${nt.on ? `${'❤️'.repeat(Math.max(0, nt.s.at(-1).lv))}${'🤍'.repeat(Math.max(0, p.lives - nt.s.at(-1).lv))}` : n3}` : p.endless ? `Skor ${passed} · 🏆 ${Math.max(p.best || 0, passed)} · ${n3}` : `${passed}/${p.target} tiang · 💖 ${collected} · ${n3}`; };
   function draw(dt) {
     if (!V) return draw2D();
-    V.frame(dt, { k, W, H, x: owl.x, y: owl.y, vy: owl.vy, kepak: flapT, lantai: floorY(), scroll, pillars, hearts, lebar: pillarW, hurt: hurtT, ghost: race?.ghost(), menang: done && menang, kalah: done && !menang });
-    P3.tip.tulis(started || done ? '' : 'Tap buat terbang'); const s = teks(); if (s !== lastStats) { api.setStats(s); lastStats = s; }
+    V.frame(dt, { k, W, H, x: owl.x, y: owl.y, vy: owl.vy, kepak: flapT, lantai: floorY(), scroll, pillars, hearts, lebar: pillarW, hurt: hurtT, ghost: race?.ghost(), menang: done && menang, kalah: done && !menang, tonton: nt.on ? { y: nt.y, vy: nt.vy, kepak: nt.kp, hidup: race.ghost().alive } : null });
+    const b = race?.batas?.();
+    P3.tip.tulis(!started ? 'Tap buat terbang' : nt.on ? (race.ghost().alive ? `Nonton ${race.name} · tap buat nyemangatin 💖` : '') : !done && b ? (race.coopTarget ? `${race.name} jatuh, lanjutin buat berdua!` : `${race.name} jatuh! Lewat ${b - passed} tiang lagi = menang`) : ''); const s = teks(); if (s !== lastStats) { api.setStats(s); lastStats = s; }
   }
   function draw2D() {
     ctx.clearRect(0, 0, W, H);
@@ -178,7 +217,7 @@ export function startFly(stage, p, api) {
     if (race) {
       // Lawan: posisi tingginya dikirim lewat online, digambar agak transparan di sebelah kita
       const g = race.ghost();
-      if (g) {
+      if (g && !nt.on) {
         const gx = owl.x + 34 * k;
         ctx.save();
         ctx.globalAlpha = g.alive ? 0.55 : 0.25;
@@ -194,12 +233,13 @@ export function startFly(stage, p, api) {
     }
 
     ctx.save();
-    ctx.translate(owl.x, owl.y);
-    ctx.rotate(Math.max(-0.4, Math.min(0.6, owl.vy / (900 * k))));
+    ctx.translate(owl.x, nt.on ? nt.y : owl.y);
+    ctx.rotate(Math.max(-0.4, Math.min(0.6, (nt.on ? nt.vy : owl.vy) / (900 * k))));
     if (hurtT > 0 && Math.floor(hurtT * 12) % 2) ctx.globalAlpha = 0.35;
     drawWings(owl.size);
-    if (face) drawFace(ctx, face, 0, 0, owl.size * 0.5, p.flyer || '🦉');
-    else drawEmoji(ctx, p.flyer || '🦉', 0, 0, owl.size);
+    const muka = nt.on ? ghostFace : face, em = (nt.on ? race.emoji : p.flyer) || '🦉';
+    if (muka) drawFace(ctx, muka, 0, 0, owl.size * 0.5, em);
+    else drawEmoji(ctx, em, 0, 0, owl.size);
     ctx.restore();
     fx.draw(ctx);
 
@@ -233,22 +273,24 @@ export function startFly(stage, p, api) {
     raf = requestAnimationFrame(loop);
     const dt = Math.min(0.04, (now - last) / 1000);
     last = now;
-    if (!done) update(dt);
-    race?.tick({ y: owl.y / H, passed, alive: !done });
+    if (!done) update(dt); else if (race) { deadT += dt; nonton(dt); }
+    race?.tick(lapor());
     draw(dt);
   }
   raf = requestAnimationFrame(loop);
+  // pasangan yang udah jatuh ngirim semangat
+  if (race) race.terima = () => { if (done) return; V?.semangat(false); api.sfx('good'); addFloat(owl.x + 26 * k, owl.y - 30 * k, '💖', '#ff5c93'); };
 
   function end(win) {
     if (done) return;
     done = true; menang = win || Boolean(p.endless);
     const stars = win ? Math.max(1, lives) : 0;
     if (p.endless) { api.finish({ win: true, score: passed, detail: `Lewat ${passed} tiang, dapet ${collected} 💖` }); return; }
-    if (race) { race.tick({ y: owl.y / H, passed, alive: false }, true); api.finish({ win, passed, collected }); return; }
+    if (race) { race.tick({ ...lapor(), alive: false }, true); api.finish({ win, passed, collected }); return; }
     api.finish({ win, stars, detail: win ? `Lewat ${passed} tiang, dapet ${collected} 💖` : `Lewat ${passed} dari ${p.target} tiang` });
   }
 
-  if (window.__lqTest) window.__fly = { owl, flap, pillarW, get pillars() { return pillars; }, get H() { return H; }, floorY };
+  if (window.__lqTest) window.__fly = { owl, nt, jatuh() { lives = 1; hurtT = 0; hit(); }, get passed() { return passed; }, set passed(v) { passed = v; }, get done() { return done; }, flap, pillarW, get pillars() { return pillars; }, get H() { return H; }, floorY };
   return {
     destroy() {
       done = true; V?.destroy(); P3?.tip.tulis();

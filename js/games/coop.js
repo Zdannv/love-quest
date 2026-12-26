@@ -8,6 +8,7 @@ import { drawSky, makeFx } from '../scene.js';
 import { load3D, three } from '../game3d.js';
 import { papan } from '../dunia3d.js';
 import { coopView } from './coop3d.js';
+import { RUMAH, bintangRumah, jalanKe } from '../peta-rumah.js';
 
 export const prepare = load3D; // game-loader nunggu ini dulu
 
@@ -25,7 +26,7 @@ export const COOP_LEVELS = [
   ['############', '#..........#', '#..........#', '#..........#', '#.Fp....pD.#', '#####..#####', '#....fw....#', '#..........#', '#..........#', '#..........#', '#..........#', '#..........#', '#....mm....#', '#P..p..p..Q#', '##LL####AA##'],
   ['############', '#..........#', '#..........#', '#..........#', '#..........#', '#...o.F..D.#', '##gg########', '#...f..w.op#', '#####..#####', '#..........#', '#..........#', '#..........#', '#..........#', '#....mm....#', '#P..p..p..Q#', '##GG####GG##'],
 ];
-const NAMES = ['Pulang Bareng', 'Kolam Warna-warni', 'Tombol Ajaib', 'Lompat Pegas', 'Gerbang Atas', 'Lift Ungu', 'Lendir Hijau', 'Pegas & Gerbang', 'Lift Dua Kali', 'Jalan Pulang'];
+const NAMES = RUMAH;
 const TIPS = [
   'Api 🔥 aman di lava, Air 💧 aman di air. Pencet Ganti buat gantian gerakin. Ambil permata warnamu, terus masuk rumah masing-masing!',
   'Api boleh nyebur lava 🟧, Air boleh nyebur air 🟦. Kolam warna lawan? Lompatin!',
@@ -55,6 +56,7 @@ export function startCoop(stage, p, api) {
   wrap.appendChild(pad);
   keyHint(wrap, duel ? [['A D / ← →', 'jalan'], ['W / ↑ / Spasi', 'lompat']] : [['A D / ← →', 'jalan'], ['W / ↑ / Spasi', 'lompat'], ['Q / Tab', 'ganti karakter']]);
 
+  const tipOf = (i) => (duel && !i ? `Kamu ${duel.role === 'pasangan' ? 'Air 💧, aman di air' : 'Api 🔥, aman di lava'}. Ambil permata warnamu, terus masuk rumah warnamu bareng-bareng!` : TIPS[i] || TIPS[0]);
   let W = 0, H = 0, T = 30, ox = 0, oy = 0;
   let lvIdx = p.level || 0, map, COLS, ROWS;
   let V = null, HUD = null, tipT = 0;
@@ -93,7 +95,7 @@ export function startCoop(stage, p, api) {
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (map[y][x] === 'f' || map[y][x] === 'w') gems.push({ x, y, kind: map[y][x] === 'f' ? 'fire' : 'water', got: false });
     liftY = 0; gates = 0; state = 'play'; stateT = 0; springs = {}; introT = 0;
     resize();
-    if (V) { V.muat(COOP_LEVELS[i]); tipT = 2.3; } else api.say(TIPS[i] || TIPS[0], 'happy');
+    if (V) { V.muat(COOP_LEVELS[i]); tipT = 2.3; } else api.say(tipOf(i), 'happy');
   }
   const tile = (x, y) => (x < 0 || y < 0 || x >= COLS || y >= ROWS ? '#' : map[y][x]);
   const pressed = (btn) => Object.values(chars).some((c) => { const cx = Math.floor(c.x + CW / 2), cy = Math.floor(c.y + CH - 0.05); return tile(cx, cy) === btn; });
@@ -171,13 +173,25 @@ export function startCoop(stage, p, api) {
     offs.push(duel.on('jpos', (d) => { if (d.l !== lvIdx) return; const c = chars[other]; c.tx = d.x; c.ty = d.y; c.face = d.f; c.ground = !!d.g; c.atDoor = !!d.dr; c.walkOn = !!d.w; }));
     offs.push(duel.on('jgem', (d) => { if (d.l === lvIdx && gems[d.i]) gems[d.i].got = true; }));
     offs.push(duel.on('jdie', (d) => { if (d.l === lvIdx) die(chars[other], true); }));
-    offs.push(duel.on('jnext', (d) => { if (d.l > lvIdx && state !== 'clear') { if (d.l >= COOP_LEVELS.length) end(); else load(d.l); } }));
+    offs.push(duel.on('jnext', (d) => { if (d.l > lvIdx && state !== 'clear') { if (d.l > lvIdx + 1) load(d.l - 1); beres(d.g || 0); } }));
   }
 
+  let tutupPeta = null;
+  // Dua-duanya masuk rumah: langsung disimpen (di HP masing-masing), jadi keluar kapan aja levelnya nggak ilang
+  function beres(permata = 0) {
+    state = 'clear'; stateT = 0; api.sfx('win');
+    if (duel && !p.single) p.simpan?.(lvIdx, Math.min(3, 1 + Math.max(permata, gems.filter((g) => g.got).length)));
+  }
   function update(dt) {
     stateT += dt; introT += dt;
     if (state === 'dead') { if (stateT > 1.4) { msg = null; load(lvIdx); } return; }
-    if (state === 'clear') { if (stateT > 2.2) { if (!duel || p.single) end(); else if (lvIdx + 1 >= COOP_LEVELS.length) end(); else load(lvIdx + 1); } return; }
+    if (state === 'clear') {
+      if (!duel || p.single || lvIdx + 1 >= COOP_LEVELS.length) { if (stateT > 2.2) end(); return; }
+      // Main Terus: jalan bareng ke rumah berikutnya di peta, terus lanjut
+      if (stateT > 1.7 && !tutupPeta) { tutupPeta = jalanKe(wrap, { dari: lvIdx, ke: lvIdx + 1, b: bintangRumah(), orang: [{ face: p.waterFace, emoji: waterLook.emoji }, { face: p.fireFace, emoji: fireLook.emoji }] }); api.sfx('go'); }
+      if (stateT > 4.1) { load(lvIdx + 1); tutupPeta?.(); tutupPeta = null; }
+      return;
+    }
     // tombol → gerbang & lift
     gates = pressed('o') ? Math.min(1, gates + dt * 4) : Math.max(0, gates - dt * 4);
     const want = pressed('p') ? LIFT : 0, before = liftY;
@@ -198,8 +212,8 @@ export function startCoop(stage, p, api) {
       for (const k of ['fire', 'water']) if (state === 'play') step(chars[k], k === active ? ctrl : null, dt);
     }
     if (state === 'play' && chars.fire.atDoor && chars.water.atDoor) {
-      state = 'clear'; stateT = 0; api.sfx('win');
-      if (duel) duel.send('jnext', { l: lvIdx + 1 });
+      beres();
+      if (duel) duel.send('jnext', { l: lvIdx + 1, g: gems.filter((g) => g.got).length });
     }
   }
 
@@ -217,7 +231,7 @@ export function startCoop(stage, p, api) {
     for (const k of ['fire', 'water']) HUD.bulat(k === mine ? 'kiri' : 'kanan', gems.filter((g) => g.kind === k && g.got).map(() => 1));
     HUD.waktu(`${lvIdx + 1}`); const got = gems.filter((g) => g.got).length;
     if (state === 'play' && introT < 2) HUD.tulis(`Level ${lvIdx + 1}`, NAMES[lvIdx], 'atas'); else if (state === 'clear') HUD.tulis('Sampai rumah!', `Permata ${got}/${gems.length}`, 'atas'); else if (state === 'dead') HUD.tulis('Aww!', String(msg).replace(/^\S+ /, ''), 'atas'); else HUD.tulis();
-    if (tipT > 0 && (tipT -= dt) <= 0 && state === 'play') api.say(TIPS[lvIdx] || TIPS[0], 'happy');
+    if (tipT > 0 && (tipT -= dt) <= 0 && state === 'play') api.say(tipOf(lvIdx), 'happy');
     const s = teksStats(); if (s !== lastStats) { api.setStats(s); lastStats = s; }
   }
   function draw2D() {
@@ -359,7 +373,7 @@ export function startCoop(stage, p, api) {
     }
   } catch (e) { console.warn('3D nggak bisa, pakai 2D', e); V = null; if (!canvas.isConnected) view.appendChild(canvas); toonLoad(waterLook.toon, fireLook.toon); }
   load(lvIdx);
-  if (window.__lqTest) window.__coop = { get chars() { return chars; }, get gems() { return gems; }, get state() { return state; }, get gates() { return gates; }, get liftY() { return liftY; }, hold, press };
+  if (window.__lqTest) window.__coop = { get lv() { return lvIdx; }, pulang() { beres(); duel?.send('jnext', { l: lvIdx + 1, g: gems.filter((g) => g.got).length }); }, get chars() { return chars; }, get gems() { return gems; }, get state() { return state; }, get gates() { return gates; }, get liftY() { return liftY; }, hold, press };
   raf = requestAnimationFrame(loop);
 
   function end() {
@@ -372,7 +386,7 @@ export function startCoop(stage, p, api) {
 
   return {
     destroy() {
-      done = true; cancelAnimationFrame(raf); V?.destroy(); if (HUD) HUD.ban.hidden = true; offs.forEach((f) => f());
+      done = true; tutupPeta?.(); cancelAnimationFrame(raf); V?.destroy(); if (HUD) HUD.ban.hidden = true; offs.forEach((f) => f());
       window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); window.removeEventListener('resize', resize);
     },
   };

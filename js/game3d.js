@@ -27,6 +27,7 @@ export function stage3D(host, { fov = 26, pitch = 54, bg = '#d9c8f5' } = {}) {
   let pr = (pitch * PI) / 180; const th = () => Math.tan((camera.fov * PI) / 360), pos = new T.Vector3(), cur = new T.Vector3(), pad = { top: 0, bottom: 0, side: 0 }; let ready = false;
   const tilt = (deg) => { pr = (deg * PI) / 180; camera.rotation.set(-pr, 0, 0); }; tilt(pitch);
   const S = {
+    panas() { try { r.compile(scene, camera); } catch {} }, // siapin semua bahan sebelum dipakai
     scene, camera, r, pad, tilt,
     get W() { return W; }, get H() { return H; },
     resize() { const b = host.getBoundingClientRect(); if (!b.width || !b.height || (b.width === W && b.height === H)) return; W = b.width; H = b.height; r.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); },
@@ -60,10 +61,11 @@ export function stage3D(host, { fov = 26, pitch = 54, bg = '#d9c8f5' } = {}) {
 // ---------- Muka dari foto ----------
 // Foto pembeli ada di server lain: harus dibuka pakai izin lintas situs biar boleh ditempel di benda 3D
 const openImg = (u, again) => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => (again || u.startsWith('data:') || u.startsWith('blob:') ? no() : openImg(u + (u.includes('?') ? '&' : '?') + 'kamar=1', true).then(ok, no)); i.src = u; });
+const antre = new Set(); /** janji: semua muka yang lagi dimuat udah kepasang (dipakai tukang foto) */ export const mukaSiap = () => Promise.all([...antre]);
 export function faceTex(url, emoji = '😊') {
   const [c, x] = cv(256, 256), t = tex(c);
   x.fillStyle = '#fff1d6'; x.fillRect(0, 0, 256, 256); x.font = '190px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(emoji, 128, 142);
-  if (url) openImg(url).then((i) => { const s = min(i.naturalWidth, i.naturalHeight); x.drawImage(i, (i.naturalWidth - s) / 2, (i.naturalHeight - s) / 2, s, s, 0, 0, 256, 256); t.needsUpdate = true; }).catch(() => {});
+  if (url) { const p = openImg(url).then((i) => { const s = min(i.naturalWidth, i.naturalHeight); x.drawImage(i, (i.naturalWidth - s) / 2, (i.naturalHeight - s) / 2, s, s, 0, 0, 256, 256); t.needsUpdate = true; }).catch(() => {}).finally(() => antre.delete(p)); antre.add(p); }
   return t;
 }
 
@@ -122,7 +124,11 @@ export function makeFx3D(scene, { feathers = 130, puffs = 46 } = {}) {
     feathers(x, y, z, n, sp = 3) { for (let i = 0; i < n; i++) { const a = Math.random() * PI * 2, v = rnd(0.25, 1) * sp; Object.assign(fs[fi = (fi + 1) % feathers], { x, y, z, vx: cos(a) * v, vy: rnd(0.6, 3.2), vz: sin(a) * v, a: rnd(0, 6), b: rnd(0, 6), s: rnd(0.75, 1.25), l: rnd(2.2, 4), g: 0 }); } },
     puff(x, y, z, n = 4, s = 1, sp = 1) { for (let i = 0; i < n; i++) { const a = Math.random() * PI * 2; Object.assign(ds[di = (di + 1) % puffs], { x: x + cos(a) * 0.12, y, z: z + sin(a) * 0.12, vx: cos(a) * rnd(0.3, 1.2) * sp, vy: rnd(0.3, 0.9) * sp, vz: sin(a) * rnd(0.3, 1.2) * sp, s: rnd(0.6, 1.2) * s, l: 1, k: rnd(1.9, 3) }); } },
     word(text, x, y, z, color = '#7b45c9') { // tulisan komik "PUKK!"
-      const [k, p] = cv(320, 150); p.font = '700 82px Fredoka, sans-serif'; p.textAlign = 'center'; p.textBaseline = 'middle'; p.lineJoin = 'round'; p.lineWidth = 26; p.strokeStyle = '#fff'; p.strokeText(text, 160, 78); p.lineWidth = 12; p.strokeStyle = color; p.strokeText(text, 160, 78); p.fillStyle = '#ffe35c'; p.fillText(text, 160, 78);
+      const [k, p] = cv(320, 150); const F = (n) => { p.font = `700 ${n}px Fredoka, sans-serif`; }; let B = [text], n = 82; F(n);
+      if (p.measureText(text).width > 400 && text.includes(' ')) { const q = text.split(' '), pj = (a) => a.join(' ').length; let c = 1; for (let i = 1; i < q.length; i++) if (abs(pj(q.slice(0, i)) - pj(q.slice(i))) <= abs(pj(q.slice(0, c)) - pj(q.slice(c)))) c = i; B = [q.slice(0, c).join(' '), q.slice(c).join(' ')]; n = 60; F(n); } // kepanjangan: jadi dua baris
+      const lebar = max(...B.map((b) => p.measureText(b).width)); if (lebar > 292) F(n *= 292 / lebar);
+      p.textAlign = 'center'; p.textBaseline = 'middle'; p.lineJoin = 'round'; const w1 = B.length > 1 ? 18 : 26, tulis = (fn) => B.forEach((b, i) => fn(b, 160, 78 + (i - (B.length - 1) / 2) * n * 1.02));
+      p.lineWidth = w1; p.strokeStyle = '#fff'; tulis((b, x, y) => p.strokeText(b, x, y)); p.lineWidth = w1 * 0.46; p.strokeStyle = color; tulis((b, x, y) => p.strokeText(b, x, y)); p.fillStyle = '#ffe35c'; tulis((b, x, y) => p.fillText(b, x, y));
       const s = new T.Sprite(new T.SpriteMaterial({ map: tex(k), depthTest: false, transparent: true })); s.renderOrder = 9; s.position.set(x, y, z); s.material.rotation = rnd(-0.16, 0.16); scene.add(s); words.push({ s, t: 0, y }); },
     clear() { for (const f of fs) f.l = 0; for (const d of ds) d.l = 0; },
     update(dt, t) {

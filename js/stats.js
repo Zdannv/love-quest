@@ -1,4 +1,4 @@
-// Penghitung kecil buat halaman Kenangan (disimpen di HP ini aja, nggak makan kuota server).
+// Penghitung kecil buat halaman Koleksi (disimpen di HP ini aja, nggak makan kuota server).
 import { CONFIG } from './config.js';
 
 const KEY = () => `lq-stats-${CONFIG.slug || (CONFIG.showcase ? `contoh-${CONFIG.showcase}` : 'demo')}`;

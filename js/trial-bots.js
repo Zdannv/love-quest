@@ -3,7 +3,7 @@
 // "HP palsu": tiap pesan yang dikirim game masuk ke otak bot, dan bot bales pakai pesan yang sama
 // persis kayak HP pasangan beneran. Jadi kode game-nya nggak perlu diubah.
 // Timer pakai setInterval biar ikut berhenti pas game dijeda (lihat pause.js).
-import { COOK_WORLD } from './games/cook.js';
+import { MENU, COLS, ROWS, walkable, langkah } from './games/cook-menu.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -177,36 +177,13 @@ const BRAINS = {
     return {};
   },
   cook({ emit, every, status }) {
-    const { MAP, CRATE, CHOP, COOK, RECIPES, E } = COOK_WORLD;
-    const ROWS = MAP.length, COLS = MAP[0].length;
-    const kindAt = (x, y) => (x < 0 || y < 0 || x >= COLS || y >= ROWS ? '#' : MAP[y][x]);
-    const walk = (x, y) => kindAt(x, y) === '.';
-    const final = (it) => it && it.k !== 'plate' && it.s !== 'gosong' && (it.k === 'roti' || (CHOP.includes(it.k) && it.s === 'potong') || (COOK.includes(it.k) && it.s === 'masak'));
-    const bot = { x: 4.5, y: 7.5, fx: 0, fy: -1 };
-    let snap = null, fresh = false, path = [], goal = null, wait = 0, chopT = 0;
-    const tileObj = (x, y) => { const i = y * COLS + x; const t = snap?.tl.find((r) => r[0] === i); return t ? t[1] : null; };
-    function stillNeeded() {
-      const out = [];
-      for (const [, r, , , got] of [...snap.o].sort((a, b) => a[2] - b[2])) {
-        const g = [...(got || [])];
-        for (const n of RECIPES[r].need) { const i = g.indexOf(n); if (i >= 0) g.splice(i, 1); else out.push(n); }
-      }
-      return out;
-    }
-    function nearest(pred) {
-      let best = null, bd = 1e9;
-      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
-        if (MAP[y][x] === '.' || !pred(MAP[y][x], tileObj(x, y))) continue;
-        if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => walk(x + dx, y + dy))) continue;
-        const d = Math.hypot(x + 0.5 - bot.x, y + 0.5 - bot.y);
-        if (d < bd) { bd = d; best = [x, y]; }
-      }
-      return best;
-    }
+    const bot = { x: 4.5, y: 7.5, fx: 0, fy: -1, hold: null }, kamu = { x: 2.5, y: 7.5, hold: null };
+    let snap = null, fresh = false, path = [], goal = null, wait = 0, chopT = 0, gerakT = Date.now(), tangan = '';
+    const tileObj = (x, y) => snap.tl.find((r) => r[0] === y * COLS + x)?.[1] || null;
     // jalan terpendek (BFS) ke lantai di sebelah meja tujuan
     function route(tx, ty) {
       const sx = Math.floor(bot.x), sy = Math.floor(bot.y), key = (x, y) => y * COLS + x;
-      const goals = new Set([[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [tx + dx, ty + dy]).filter(([x, y]) => walk(x, y)).map(([x, y]) => key(x, y)));
+      const goals = new Set([[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [tx + dx, ty + dy]).filter(([x, y]) => walkable(x, y)).map(([x, y]) => key(x, y)));
       const prev = new Map([[key(sx, sy), null]]), q = [[sx, sy]];
       while (q.length) {
         const [x, y] = q.shift();
@@ -217,38 +194,24 @@ const BRAINS = {
         }
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const nx = x + dx, ny = y + dy;
-          if (!walk(nx, ny) || prev.has(key(nx, ny))) continue;
+          if (!walkable(nx, ny) || prev.has(key(nx, ny))) continue;
           prev.set(key(nx, ny), key(x, y)); q.push([nx, ny]);
         }
       }
       return null;
     }
-    // Mau ngapain sekarang: { tile:[x,y], a:'use'|'chop', say }
+    // Mau ngapain sekarang: petunjuk yang sama kayak panah pemain, tapi buat koki bot (tugasnya masak)
     function plan() {
-      const h = snap.hm, need = stillNeeded(), mine = h ? `${h.k}:${h.s}` : '';
-      if (h && h.k !== 'plate') {
-        if (h.s === 'raw' && CHOP.includes(h.k)) return { tile: nearest((k, o) => k === 'B' && !o), a: 'use', say: `naruh ${E[h.k]} di talenan` };
-        if (h.s === 'raw' && COOK.includes(h.k)) return { tile: nearest((k, o) => k === 'S' && !o), a: 'use', say: `masak ${E[h.k]}` };
-        if (final(h) && need.includes(mine)) return { tile: nearest((k) => k === 'W'), a: 'use', say: `nganter ${E[h.k]} ke SAJI` };
-        return { tile: nearest((k, o) => k === '#' && !o), a: 'use', say: `naruh ${E[h.k]} di meja` };
-      }
-      const chopIt = nearest((k, o) => k === 'B' && o && o.s === 'raw');
-      if (chopIt) return { tile: chopIt, a: 'chop', say: `motong ${E[tileObj(...chopIt).k]}` };
-      const ready = nearest((k, o) => o && o.k !== 'plate' && final(o) && need.includes(`${o.k}:${o.s}`));
-      if (ready) return { tile: ready, a: 'use', say: `ambil ${E[tileObj(...ready).k]}` };
-      if (!snap.o.length) return null;
-      // bahan yang masih kurang & belum ada di dapur (yang lagi dipegang kamu dihitung ada)
-      const have = [];
-      for (const [, o] of snap.tl) if (o && o.k !== 'plate') have.push(o.k);
-      if (snap.hf && snap.hf.k !== 'plate') have.push(snap.hf.k);
-      const miss = need.find((n) => { const k = n.split(':')[0], i = have.indexOf(k); if (i < 0) return true; have.splice(i, 1); return false; });
-      if (!miss) return null;
-      const k = miss.split(':')[0], crate = Object.keys(CRATE).find((c) => CRATE[c] === k);
-      return { tile: nearest((kk) => kk === crate), a: 'use', say: `ambil ${E[k]} dari peti` };
+      const tiles = Array.from({ length: ROWS }, () => Array.from({ length: COLS }, () => ({ obj: null })));
+      for (const [i, obj] of snap.tl) tiles[Math.floor(i / COLS)][i % COLS].obj = obj;
+      bot.hold = snap.hm; kamu.hold = snap.hf;
+      const g = langkah({ tiles, chefs: { f: kamu, m: bot }, orders: snap.o.map(([id, r, left]) => ({ id, r, left })), menu: MENU[snap.mn || 0], tugas: { f: 'potong', m: 'masak' }, duel: true, diam: () => Date.now() - gerakT > 6000 }, 'm');
+      return g.tile ? { tile: g.tile, a: g.chop ? 'chop' : 'use', say: g.kata } : null;
     }
     const SPEED = 2.7, DT = 0.1;
+    every(400, () => { if (!snap?.go) emit('ckok', { ack: 1 }); });
     every(100, () => {
-      if (!snap || snap.ov) return;
+      if (!snap?.go || snap.ov) return;
       if (wait > 0) { wait -= DT; return; }
       if (!goal) {
         if (!fresh) return;
@@ -265,19 +228,19 @@ const BRAINS = {
         return;
       }
       // udah nyampe: hadap meja, terus kerjain
-      const [tx, ty] = goal.tile;
+      const [tx, ty] = goal.tile, lagi = plan();
+      if (!lagi || lagi.tile[0] !== tx || lagi.tile[1] !== ty) { goal = null; fresh = Boolean(lagi); return; } // keduluan kamu: pikir ulang
       bot.fx = Math.sign(tx + 0.5 - bot.x); bot.fy = Math.sign(ty + 0.5 - bot.y);
       if (Math.abs(bot.fx) && Math.abs(bot.fy)) bot.fy = 0;
       emit('ckp', { x: +bot.x.toFixed(2), y: +bot.y.toFixed(2), fx: bot.fx, fy: bot.fy });
       if (goal.a === 'chop') {
         const o = tileObj(tx, ty);
         if (o && o.s === 'raw' && !snap.hm) { chopT -= DT; if (chopT <= 0) { chopT = 0.22; emit('cki', { a: 'chop', x: tx, y: ty }); } return; }
-        // udah kepotong → langsung angkat
-        goal = { tile: [tx, ty], a: 'use', say: goal.say };
+        goal = null; fresh = false; return;
       }
       emit('cki', { a: 'use', x: tx, y: ty });
       goal = null; fresh = false; wait = rand(0.15, 0.35);
     });
-    return { hear(type, d) { if (type === 'cks') { snap = d; fresh = true; } } };
+    return { hear(type, d) { if (type === 'cks') { snap = d; fresh = true; const t = JSON.stringify(d.hf); if (t !== tangan) { tangan = t; gerakT = Date.now(); } } else if (type === 'ckp') { if (Math.hypot(kamu.x - d.x, kamu.y - d.y) > 0.05) gerakT = Date.now(); kamu.x = d.x; kamu.y = d.y; } } };
   },
 };

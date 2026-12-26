@@ -28,10 +28,11 @@ export function startBomb(stage, p, api) {
   const canvas = document.createElement('canvas'); canvas.className = 'catch-canvas'; view.appendChild(canvas);
   const ctx = canvas.getContext('2d');
   const pad = document.createElement('div'); pad.className = 'fight-pad pw-pad';
-  pad.innerHTML = `<div class="pw-stick"><span></span></div><div class="fp-act"><button data-k="bomb" class="bm-btn pwx-b pw-throw" aria-label="Taruh bom"><img src="/img/fx/1f4a3.webp" alt=""><b>Taruh</b></button></div>`;
+  pad.innerHTML = `<div class="pw-stick"><span></span></div><div class="fp-act"><button data-k="bomb" class="bm-btn pwx-b pw-throw" aria-label="Taruh bom"><img src="/img/fx/1f4a3.webp" alt=""><b>Taruh</b><i class="bm-sisa">1</i></button></div>`;
   wrap.appendChild(pad);
   keyHint(wrap, [['W A S D / ←↑↓→', 'jalan'], ['Spasi / J', 'taruh bom']]);
-  const knob = pad.querySelector('.pw-stick span');
+  const knob = pad.querySelector('.pw-stick span'), bmBtn = pad.querySelector('.bm-btn'), sisaEl = pad.querySelector('.bm-sisa'); let sisaLama = 1;
+  const sisaBom = () => { const n = Math.max(0, me().max - bombs.filter((b) => b.owner === me()).length); if (n === sisaLama) return; sisaLama = n; sisaEl.textContent = n; bmBtn.classList.toggle('empty', !n); };
 
   let W = 0, H = 0, T = 30, ox = 0, oy = 0;
   let V = null, HUD = null;
@@ -90,7 +91,7 @@ export function startBomb(stage, p, api) {
   function place(pl, send = true) {
     if (state !== 'fight' || !pl.alive || pl.frozen > 0) return;
     const [x, y] = cellOf(pl);
-    if (bombAt(x, y) || bombs.filter((b) => b.owner === pl).length >= pl.max) return;
+    if (bombAt(x, y) || bombs.filter((b) => b.owner === pl).length >= pl.max) { if (pl === me()) { bmBtn.classList.remove('habis'); void bmBtn.offsetWidth; bmBtn.classList.add('habis'); } return; }
     bombs.push({ x, y, t: FUSE, range: pl.range, owner: pl, pass: new Set(players.filter((q) => q.alive && cellOf(q)[0] === x && cellOf(q)[1] === y)) });
     api.sfx('click');
     if (duel && send) duel.send('bput', { x, y, r: pl.range });
@@ -128,7 +129,7 @@ export function startBomb(stage, p, api) {
     if (g === 'I') {
       if (owner) for (const pl of players) if (pl !== owner && pl.alive) pl.frozen = 3;
       api.sfx('freeze');
-      if (mine) api.say('❄️ Lawan membeku 3 detik!', 'happy'); else if (me().alive) api.say('❄️ Kamu membeku 3 detik!', 'sad');
+      if (mine) api.say('❄️ Lawan membeku 3 detik!', 'happy'); else if (owner && me().alive) api.say('❄️ Kamu membeku 3 detik!', 'sad');
       fx.burst(X(x) + T / 2, Y(y) + T / 2, { n: 18, colors: ['#e8f7ff', '#a8e2ff', '#fff'], speed: 260, size: 3 });
       return;
     }
@@ -204,28 +205,26 @@ export function startBomb(stage, p, api) {
 
   // ---- Gerak (nempel ke lorong, ada bantuan belok) ----
   function canEnter(pl, x, y) { if (solid(x, y)) return false; const b = bombAt(x, y); return !b || b.pass.has(pl) || !pl.bot; }
+  // Satu arah: lurusin ke tengah lorong, jalan, atau geser dikit biar bisa belok. Balikin false kalau mentok.
+  function jalan(pl, dx, dy, sp) {
+    const [cx, cy] = cellOf(pl), h = dx !== 0, dir = h ? dx : dy, A = h ? 'x' : 'y', B = h ? 'y' : 'x', ca = (h ? cx : cy) + 0.5, cb = (h ? cy : cx) + 0.5;
+    const off = pl[B] - cb, buka = canEnter(pl, cx + dx, cy + dy);
+    if (buka || (dir > 0 ? pl[A] < ca : pl[A] > ca)) {
+      if (Math.abs(off) > 0.05) { pl[B] -= Math.sign(off) * Math.min(Math.abs(off), sp); return true; }
+      pl[B] = cb; pl[A] += dir * sp; if (!buka) pl[A] = dir > 0 ? Math.min(pl[A], ca) : Math.max(pl[A], ca);
+      return true;
+    }
+    const s = Math.sign(off);
+    if (Math.abs(off) > 0.05 && (h ? canEnter(pl, cx, cy + s) && canEnter(pl, cx + dx, cy + s) : canEnter(pl, cx + s, cy) && canEnter(pl, cx + s, cy + dy))) { pl[B] += s * sp; return true; }
+    return false;
+  }
   function move(pl, mx, my, dt) {
     if (!pl.alive || pl.frozen > 0) return;
-    const sp = pl.speed * dt;
-    const [cx, cy] = cellOf(pl);
-    if (Math.abs(mx) < 0.2 && Math.abs(my) < 0.2) return;
-    const horiz = Math.abs(mx) >= Math.abs(my);
-    const dir = horiz ? Math.sign(mx) : Math.sign(my);
-    if (horiz) {
-      const nx = cx + dir;
-      const off = pl.y - (cy + 0.5);
-      if (canEnter(pl, nx, cy) || (dir > 0 ? pl.x < cx + 0.5 : pl.x > cx + 0.5)) {
-        if (Math.abs(off) > 0.05) pl.y -= Math.sign(off) * Math.min(Math.abs(off), sp); // lurusin ke tengah lorong
-        else { pl.y = cy + 0.5; pl.x += dir * sp; if (!canEnter(pl, nx, cy)) pl.x = dir > 0 ? Math.min(pl.x, cx + 0.5) : Math.max(pl.x, cx + 0.5); }
-      } else if (Math.abs(off) > 0.12 && canEnter(pl, nx, cy + Math.sign(off))) pl.y += Math.sign(off) * sp; // geser dikit biar bisa belok
-    } else {
-      const ny = cy + dir;
-      const off = pl.x - (cx + 0.5);
-      if (canEnter(pl, cx, ny) || (dir > 0 ? pl.y < cy + 0.5 : pl.y > cy + 0.5)) {
-        if (Math.abs(off) > 0.05) pl.x -= Math.sign(off) * Math.min(Math.abs(off), sp);
-        else { pl.x = cx + 0.5; pl.y += dir * sp; if (!canEnter(pl, cx, ny)) pl.y = dir > 0 ? Math.min(pl.y, cy + 0.5) : Math.max(pl.y, cy + 0.5); }
-      } else if (Math.abs(off) > 0.12 && canEnter(pl, cx + Math.sign(off), ny)) pl.x += Math.sign(off) * sp;
-    }
+    const ax = Math.abs(mx), ay = Math.abs(my), sp = pl.speed * dt;
+    if (Math.max(ax, ay) < 0.2) return;
+    const H1 = [Math.sign(mx), 0], V1 = [0, Math.sign(my)], [utama, kedua] = ax >= ay ? [H1, V1] : [V1, H1];
+    // Arah utamanya ketutup tapi joystick-nya miring? Pakai arah satunya, jadi nggak pernah diam di tempat
+    if (!jalan(pl, ...utama, sp) && Math.min(ax, ay) > 0.2 * Math.max(ax, ay)) jalan(pl, ...kedua, sp);
     for (const b of bombs) if (b.pass.has(pl) && (b.x !== Math.floor(pl.x) || b.y !== Math.floor(pl.y))) b.pass.delete(pl);
   }
   function moveBot(b, dt) {
@@ -474,7 +473,7 @@ export function startBomb(stage, p, api) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     animate(dt);
     if (!done) update(dt);
-    if (V) draw3D(dt); else draw();
+    sisaBom(); if (V) draw3D(dt); else draw();
   }
   newRound(); mulai3D();
   if (window.__lqTest) window.__bomb = { get players() { return players; }, get bombs() { return bombs; }, stick, place: () => place(me()), get grid() { return grid; }, get state() { return state; } };

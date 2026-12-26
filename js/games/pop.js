@@ -103,7 +103,7 @@ export function startPop(stage, p, api) {
 
   function stats() {
     const left = Math.max(0, Math.ceil(p.time - elapsed()));
-    api.setStats(`⏱ ${left}s · ⭐ ${score}/${p.target}`);
+    api.setStats(`⏱ ${left}s · ⭐ ${score}${p.duel ? '' : `/${p.target}`}`); api.skor?.(score);
   }
 
   let warned = false;
@@ -128,7 +128,7 @@ export function startPop(stage, p, api) {
   }
 
   stats();
-  if (window.__lqTest) window.__pop = { holes };
+  if (window.__lqTest) window.__pop = { holes, hit };
   return {
     destroy() {
       done = true; cancelAnimationFrame(raf); V?.destroy();

@@ -80,7 +80,7 @@ export function startThrow(stage, p, api) {
     if (!V) return draw2D();
     V.frame(dt, { W: size.W, tx: (target.x - size.W / 2) / (size.W / 2), arah: target.dir, hearts, dari: launchY(), ke: targetY(), lempar: recoil, sisa: p.throws - thrown, selesai: done, menang });
     [...sisaEl.children].forEach((e, i) => e.classList.toggle('off', i >= p.throws - thrown)); P3.tip.tulis(t < 2.2 && !thrown ? 'Tap buat lempar hati' : '');
-    const s = `Kena ${hits}${p.target < 999 ? `/${p.target}` : ''} · Sisa ${p.throws - thrown}`; if (s !== lastStats) { api.setStats(s); lastStats = s; }
+    const s = `Kena ${hits}${p.target < 999 ? `/${p.target}` : ''} · Sisa ${p.throws - thrown}`; if (s !== lastStats) { api.setStats(s); lastStats = s; api.skor?.(hits); }
   }
   function draw2D() {
     const { W, H, k } = size;
@@ -139,7 +139,7 @@ export function startThrow(stage, p, api) {
     }
 
     const s = `🎯 ${hits}/${p.target} · 💘 ${p.throws - thrown}`;
-    if (s !== lastStats) { api.setStats(s); lastStats = s; }
+    if (s !== lastStats) { api.setStats(s); lastStats = s; api.skor?.(hits); }
   }
 
   function loop(now) {

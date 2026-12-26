@@ -57,9 +57,12 @@ async function streakInfo(coupleId: string) {
     byDay.get(r.day)!.add(r.player);
   }
   const both = (d: string) => PLAYERS.every((p) => byDay.get(d)?.has(p));
+  // Hari yang diselamatin pakai Penyelamat Streak (js/penyelamat.js): streaknya nyambung, harinya nggak ikut dihitung
+  const { data: pet } = await db.from('pets').select('state').eq('couple_id', coupleId).maybeSingle();
+  const saved = new Set<string>(Array.isArray(pet?.state?.sv?.hari) ? pet.state.sv.hari : []);
   let count = 0;
   let d = both(today) ? today : shiftDay(today, -1);
-  while (both(d)) { count++; d = shiftDay(d, -1); }
+  while (both(d) || saved.has(d)) { if (both(d)) count++; d = shiftDay(d, -1); }
   return { today, count, lit: both(today), played: (p: Player) => !!byDay.get(today)?.has(p) };
 }
 

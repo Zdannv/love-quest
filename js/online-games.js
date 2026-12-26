@@ -2,6 +2,7 @@
 //   ctx.seed, ctx.me {role, name, face, emoji}, ctx.peer {role, name, face, emoji},
 //   ctx.send(type, data), ctx.on(type, fn) → fungsi buat berhenti dengerin, ctx.params (isi dari game biasa)
 // Dua HP pakai seed yang sama, jadi urutan soal / kartu / kepingan sama persis.
+import { CONFIG } from './config.js';
 import { COOP_LEVELS } from './games/coop.js';
 import { lazyStart, denganLatar } from './game-loader.js';
 const startFly = lazyStart('fly');
@@ -20,7 +21,7 @@ const startCook = lazyStart('cook');
 const startBomb = lazyStart('bomb');
 import { TEBAK as TEBAK_Q, SAMAAN as SAMAAN_Q, markQuestions } from './couple-questions.js';
 import { esc } from './util.js';
-import { DUEL_TYPES, SCORE_TYPES } from './duo-levels.js';
+import { DUEL_TYPES, SCORE_TYPES, recordDuo } from './duo-levels.js';
 
 export function seeded(seed) {
   let a = seed >>> 0;
@@ -42,10 +43,13 @@ function shuffleWith(rng, arr) {
 const ava = (p) => (p.face ? `<img src="${esc(p.face)}" alt="">` : `<span>${p.emoji}</span>`);
 
 // ---------- Terbang Balapan ----------
+const LEBIH = 5;
 function startFlyRace(stage, api, ctx) {
   let peerState = { y: 0.45, passed: 0, alive: true };
   let mine = null, lastSent = 0, shown = false;
-  const offs = [ctx.on('fly', (d) => { peerState = d; check(); })];
+  // Dia udah jatuh & kita masih terbang: cukup lewat 5 tiang lagi dari skor tertinggi, langsung menang (nggak perlu nunggu jatuh)
+  let batas = null, kini = 0;
+  const offs = [ctx.on('fly', (d) => { peerState = d; if (!d.alive && batas == null && !mine) batas = Math.max(d.passed, kini) + LEBIH; check(); }), ctx.on('fly-sem', () => race.terima?.())];
   function check() {
     if (shown || !mine || peerState.alive) return;
     shown = true;
@@ -57,23 +61,24 @@ function startFlyRace(stage, api, ctx) {
       detail: `Kamu lewat ${a} tiang · ${ctx.peer.name} lewat ${b} tiang`,
     });
   }
-  const game = startFly(stage, {
-    ...ctx.params, target: 999, rng: seeded(ctx.seed), face: ctx.me.face, flyer: ctx.me.emoji, toon: toonOf(ctx.me.role),
-    race: {
-      name: ctx.peer.name, face: ctx.peer.face, emoji: ctx.peer.emoji,
-      ghost: () => peerState,
-      tick(state, force) {
-        const now = performance.now();
-        if (!force && now - lastSent < 120) return;
-        lastSent = now;
-        ctx.send('fly', state);
-      },
+  const race = {
+    name: ctx.peer.name, face: ctx.peer.face, emoji: ctx.peer.emoji,
+    ghost: () => peerState, batas: () => batas, semangat: () => ctx.send('fly-sem', {}),
+    tick(state, force) {
+      kini = state.passed;
+      const now = performance.now();
+      if (!force && now - lastSent < 120) return;
+      lastSent = now;
+      ctx.send('fly', state);
     },
+  };
+  const game = startFly(stage, {
+    ...ctx.params, target: 999, rng: seeded(ctx.seed), face: ctx.me.face, flyer: ctx.me.emoji, toon: toonOf(ctx.me.role), race,
   }, {
     ...api,
     finish: (r) => {
       mine = r;
-      api.say(peerState.alive ? `Nunggu ${ctx.peer.name} selesai terbang… 👀` : 'Yuk liat hasilnya!', 'happy');
+      api.say(peerState.alive ? `Yahh jatuh! Liat ${ctx.peer.name} terbang yuk 👀` : 'Yuk liat hasilnya!', 'happy');
       check();
     },
   });
@@ -85,7 +90,7 @@ const starsBy = (ratio, pass, two, three) => (ratio >= three ? 3 : ratio >= two 
 
 function startTebak(stage, api, ctx) {
   const lv = ctx.level?.params;
-  const samaan = ctx.level?.type === 'samaan';
+  const samaan = (ctx.level?.type || ctx.game) === 'samaan';
   const ROUNDS = lv?.rounds || 8;
   const bank = samaan ? SAMAAN_Q : TEBAK_Q;
   // Soal dipilih HP yang ngajak (biar nggak keulang) & dikirim bareng ajakan; kalau nggak ada, acak pakai seed
@@ -164,8 +169,8 @@ function startTebak(stage, api, ctx) {
         detail: stars ? (stars === 3 ? 'Sehati parah! 💍' : 'Kompak! Lanjut ke level berikutnya 💞') : `Butuh minimal ${Math.ceil(ROUNDS * lv.pass)} yang cocok, coba lagi yuk 🤭` });
       return;
     }
-    const label = score >= 7 ? 'Jodoh banget ini mah 💍' : score >= 5 ? 'Kompak parah! 💞' : score >= 3 ? 'Lumayan kenal lah ya 😆' : 'Kayaknya perlu lebih sering ngobrol nih 🤭';
-    api.finish({ win: true, score, icon: score >= 5 ? '💞' : '🤭', title: `Kompak ${score}/${ROUNDS}`, detail: label });
+    const label = score >= 7 ? 'Jodoh banget ini mah 💍' : score >= 5 ? 'Kompak parah! 💞' : score >= 3 ? (samaan ? 'Lumayan sehati lah ya 😆' : 'Lumayan kenal lah ya 😆') : 'Kayaknya perlu lebih sering ngobrol nih 🤭';
+    api.finish({ win: true, score, icon: score >= 5 ? '💞' : '🤭', title: `${samaan ? 'Samaan' : 'Kompak'} ${score}/${ROUNDS}`, detail: label });
   }
   render();
   return { destroy() { done = true; off(); clearTimeout(timer); } };
@@ -368,7 +373,9 @@ function startFlyCoop(stage, api, ctx) {
   const lv = ctx.level.params;
   let peerState = { y: 0.45, passed: 0, alive: true };
   let mine = null, lastSent = 0, shown = false;
-  const offs = [ctx.on('fly', (d) => { peerState = d; check(); })];
+  const offs = [ctx.on('fly', (d) => { peerState = d; check(); }), ctx.on('fly-sem', () => race.terima?.())];
+  // Salah satu jatuh: yang satunya lanjut sampai ⭐⭐⭐ kekejar, terus langsung beres
+  const batas = () => (peerState.alive || mine ? null : Math.max(1, Math.ceil(lv.target * 1.6) - peerState.passed));
   function check() {
     if (shown || !mine || peerState.alive) return;
     shown = true;
@@ -380,23 +387,23 @@ function startFlyCoop(stage, api, ctx) {
       detail: `Kamu ${mine.passed} · ${ctx.peer.name} ${peerState.passed}${stars ? '' : ' · coba lagi, pasti bisa!'}`,
     });
   }
-  const game = startFly(stage, {
-    ...ctx.params, ...lv, target: 999, rng: seeded(ctx.seed), face: ctx.me.face, flyer: ctx.me.emoji, toon: toonOf(ctx.me.role),
-    race: {
-      name: ctx.peer.name, face: ctx.peer.face, emoji: ctx.peer.emoji, coopTarget: lv.target,
-      ghost: () => peerState,
-      tick(state, force) {
-        const now = performance.now();
-        if (!force && now - lastSent < 120) return;
-        lastSent = now;
-        ctx.send('fly', state);
-      },
+  const race = {
+    name: ctx.peer.name, face: ctx.peer.face, emoji: ctx.peer.emoji, coopTarget: lv.target,
+    ghost: () => peerState, batas, semangat: () => ctx.send('fly-sem', {}),
+    tick(state, force) {
+      const now = performance.now();
+      if (!force && now - lastSent < 120) return;
+      lastSent = now;
+      ctx.send('fly', state);
     },
+  };
+  const game = startFly(stage, {
+    ...ctx.params, ...lv, target: 999, rng: seeded(ctx.seed), face: ctx.me.face, flyer: ctx.me.emoji, toon: toonOf(ctx.me.role), race,
   }, {
     ...api,
     finish: (r) => {
       mine = r;
-      api.say(peerState.alive ? `Semangatin ${ctx.peer.name}, dia masih terbang! 📣` : 'Yuk liat hasilnya!', 'happy');
+      api.say(peerState.alive ? `Yahh jatuh! ${ctx.peer.name} masih terbang, semangatin 📣` : 'Yuk liat hasilnya!', 'happy');
       check();
     },
   });
@@ -407,7 +414,7 @@ function startFlyCoop(stage, api, ctx) {
 // ---------- Level: Cari yang Beda (siapa cepet dia dapet, skornya berdua) ----------
 const ODD_PAIRS = [['🐱', '😺'], ['💗', '💖'], ['🌸', '🌺'], ['🍓', '🍒'], ['🐶', '🐕'], ['⭐', '🌟'], ['🍩', '🍪'], ['🐰', '🐇'], ['🌙', '🌛'], ['🧁', '🍰'], ['🐻', '🧸'], ['🍊', '🍑']];
 function startOddCoop(stage, api, ctx) {
-  const lv = ctx.level.params;
+  const lv = ctx.lv, duel = !ctx.level; // tanpa level (Main Terus): adu banyak-banyakan nemu
   const rng = seeded(ctx.seed);
   const rounds = [...Array(lv.rounds)].map(() => {
     const [a, b] = ODD_PAIRS[Math.floor(rng() * ODD_PAIRS.length)];
@@ -419,16 +426,19 @@ function startOddCoop(stage, api, ctx) {
   wrap.innerHTML = `<div class="odd-grid" style="--n:${lv.size}"></div>`;
   stage.appendChild(wrap);
   const grid = wrap.querySelector('.odd-grid');
-  let r = 0, penalty = 0, done = false, mineHits = 0;
+  let r = 0, penalty = 0, done = false, mineHits = 0, beku = 0;
+  const siapa = [], papan = duel ? papanDuel(stage, ctx) : null; // siapa[ronde] = { aku, ms }: kalau tap-nya nyaris barengan, yang lebih cepet yang dapet
+  let mulaiR = performance.now();
+  const hitung = () => { const a = siapa.filter((x) => x?.aku).length, b = siapa.filter((x) => x && !x.aku).length; mineHits = a; papan?.tulis(a, b); return [a, b]; };
   const t0 = performance.now();
   const left = () => lv.time - penalty - (performance.now() - t0) / 1000;
   function render() {
-    const R = rounds[r];
+    const R = rounds[r]; mulaiR = performance.now();
     grid.innerHTML = [...Array(lv.size * lv.size)].map((_, i) => `<button class="odd-cell" data-i="${i}">${i === R.at ? R.odd : R.base}</button>`).join('');
   }
   function stats() { api.setStats(`🔍 ${r}/${lv.rounds} · ⏱ ${Math.max(0, Math.ceil(left()))}s`); }
-  function next(byMe) {
-    if (byMe) mineHits++;
+  function next(byMe, ms) {
+    siapa[r] = { aku: byMe, ms }; hitung();
     api.sfx('good');
     grid.querySelector(`[data-i="${rounds[r].at}"]`)?.classList.add('found');
     r++;
@@ -441,11 +451,17 @@ function startOddCoop(stage, api, ctx) {
     if (!c || done) return;
     e.preventDefault();
     const i = +c.dataset.i;
-    if (i === rounds[r].at) { ctx.send('odd-hit', { r }); next(true); }
+    if (performance.now() < beku) return;
+    if (i === rounds[r].at) { const ms = Math.round(performance.now() - mulaiR); ctx.send('odd-hit', { r, ms }); next(true, ms); }
+    else if (duel) { beku = performance.now() + 1500; api.sfx('bad'); c.classList.add('nope'); grid.classList.add('beku'); setTimeout(() => grid.classList.remove('beku'), 1500); }
     else { penalty += 2; api.sfx('bad'); c.classList.add('nope'); ctx.send('odd-miss', {}); stats(); }
   });
   const offs = [
-    ctx.on('odd-hit', (d) => { if (!done && d.r === r) next(false); }),
+    ctx.on('odd-hit', (d) => {
+      if (!done && d.r === r) { next(false, d.ms || 0); return; }
+      const w = siapa[d.r]; if (!w?.aku || !duel) return; // dua-duanya nemu ronde yang sama
+      if (d.ms < w.ms || (d.ms === w.ms && ctx.peer.role === 'pasangan')) { siapa[d.r] = { aku: false, ms: d.ms }; hitung(); }
+    }),
     ctx.on('odd-miss', () => { penalty += 2; stats(); }),
   ];
   const iv = setInterval(() => { if (done) return; stats(); if (left() <= 0) end(false); }, 250);
@@ -453,6 +469,7 @@ function startOddCoop(stage, api, ctx) {
     if (done) return;
     done = true;
     clearInterval(iv);
+    if (duel) { setTimeout(() => { const [a, b] = hitung(); hasilDuel(api, ctx, a, b, 'ketemu'); }, 550); return; } // nunggu tap terakhir dia nyampe
     const stars = win ? (left() / lv.time >= 0.5 ? 3 : left() / lv.time >= 0.25 ? 2 : 1) : 0;
     api.finish({
       win, stars, icon: win ? '🔍' : '⏰',
@@ -460,7 +477,7 @@ function startOddCoop(stage, api, ctx) {
       detail: win ? `Kamu nemu ${mineHits}, ${ctx.peer.name} nemu ${lv.rounds - mineHits} 💞` : `Baru ${r} dari ${lv.rounds}. Salah tap ngurangin 2 detik lho!`,
     });
   }
-  api.say('Cari 1 yang beda! Siapa pun yang nemu, poinnya buat berdua 💞', 'happy');
+  api.say(duel ? 'Cari 1 yang beda, duluin dia! Salah tap = beku sebentar' : 'Cari 1 yang beda! Siapa pun yang nemu, poinnya buat berdua 💞', 'happy');
   render();
   stats();
   return { destroy() { done = true; clearInterval(iv); offs.forEach((f) => f()); } };
@@ -544,7 +561,7 @@ function startMemoryCoop(stage, api, ctx) {
 // ---------- Level: Ingat Urutan Bareng (gantian tiap langkah) ----------
 const SIMON_PADS = [{ em: '🦉', cls: 'owl' }, { em: '🐱', cls: 'cat' }, { em: '💖', cls: 'heart' }, { em: '⭐', cls: 'star' }];
 function startSimonCoop(stage, api, ctx) {
-  const lv = ctx.level.params;
+  const bebas = !ctx.level, lv = bebas ? { ...ctx.lv, target: 98 } : ctx.lv; // Main Terus: terus nambah sampai nyawa habis
   const rng = seeded(ctx.seed);
   const full = [...Array(lv.target + 2)].map(() => Math.floor(rng() * 4));
   const wrap = document.createElement('div');
@@ -558,7 +575,7 @@ function startSimonCoop(stage, api, ctx) {
   let len = 3, step = 0, lives = 3, done = false, accepting = false, timers = [];
   const later = (fn, ms) => timers.push(setTimeout(fn, ms));
   const whoAt = (i) => (i % 2 === 0 ? 'pasangan' : 'pengirim'); // langkah genap Fall/pasangan, ganjil pengirim
-  function stats() { api.setStats(`🎵 ${len - 1}/${lv.target} · ${'❤️'.repeat(lives)}${'🤍'.repeat(3 - lives)}`); }
+  function stats() { api.setStats(`🎵 ${bebas ? `${len} nada` : `${len - 1}/${lv.target}`} · ${'❤️'.repeat(lives)}${'🤍'.repeat(3 - lives)}`); }
   function showTurn() {
     if (!accepting) { banner.className = 'ol-turn'; banner.innerHTML = '<b>Perhatiin urutannya…</b><span>Nanti kalian gantian ngulang, satu-satu</span>'; return; }
     const mine = whoAt(step) === ctx.me.role;
@@ -604,6 +621,7 @@ function startSimonCoop(stage, api, ctx) {
   const off = ctx.on('sm-tap', (d) => { if (d.step === step && d.len === len) press(d.i); });
   function end(win) {
     done = true; timers.forEach(clearTimeout); pads.forEach((p) => (p.disabled = true));
+    if (bebas) { const n = len - 1; api.finish({ win: n >= 4, len: n, icon: '🎵', title: n >= 8 ? 'Ingatan gajah!' : n >= 5 ? 'Kompak ngingetnya!' : 'Nyawanya habis', detail: `Kalian hafal sampai ${n} nada` }); return; }
     const stars = win ? lives : 0;
     api.finish({ win, stars, icon: win ? '🎵' : '😵', title: win ? `Hafal ${lv.target} urutan berdua!` : 'Nyawanya habis', detail: win ? 'Kalian kompak banget ngingetnya 💞' : `Sampai ${len - 1} urutan. Coba lagi yuk!` });
   }
@@ -616,7 +634,36 @@ function startSimonCoop(stage, api, ctx) {
 // ---------- Level: main game sendiri-sendiri barengan, skornya dijumlah ----------
 const SUM_GAMES = { popco: startPop, catchco: startCatch, stackco: startStack, throwco: startThrow };
 const SUM_UNIT = { popco: 'poin', catchco: 'poin', stackco: 'tingkat', throwco: 'kena' };
+// Main Terus: game yang sama dimainin barengan, skor paling gede menang. Skor dia kelihatan terus di atas.
+function papanDuel(stage, ctx) {
+  const el = document.createElement('div'), m = (l) => `<i>${l.face ? `<img src="${esc(l.face)}" alt="">` : l.emoji}</i>`; el.className = 'du-skor';
+  el.innerHTML = `<span class="aku">${m(ctx.me)}<b>0</b></span><span class="dia"><b>0</b>${m(ctx.peer)}</span>`; stage.appendChild(el);
+  const [a, b] = el.querySelectorAll('b'), isi = (t, v) => { if (t.textContent !== String(v)) { t.textContent = v; t.classList.remove('naik'); void t.offsetWidth; t.classList.add('naik'); } };
+  return { el, tulis(x, y, beres) { isi(a, x); isi(b, y); el.firstChild.classList.toggle('unggul', x > y); el.lastChild.classList.toggle('unggul', y > x); el.lastChild.classList.toggle('beres', !!beres); } };
+}
+function hasilDuel(api, ctx, a, b, unit, icon) {
+  const win = a > b, draw = a === b;
+  api.finish({ win, draw, icon: draw ? '🤝' : win ? '🏆' : '🥈', title: draw ? 'Seri!' : win ? 'Kamu menang!' : `${ctx.peer.name} menang!`, detail: `Kamu ${a} ${unit} · ${ctx.peer.name} ${b} ${unit}` });
+}
+function startSumDuel(stage, api, ctx) {
+  const type = ctx.game, base = ctx.params, unit = SUM_UNIT[type]; let mine = null, akhir = null, now = 0, dia = 0, kirim = 0, done = false, game = null;
+  const papan = papanDuel(stage, ctx), off = ctx.on('sum', (d) => {
+    if (typeof d.live === 'number') { dia = Math.max(dia, d.live); papan.tulis(now, dia); return; }
+    akhir = dia = d.score; papan.tulis(now, dia, true); if (mine == null) api.say(now > akhir ? `${ctx.peer.name} selesai di ${akhir}. Kamu unggul!` : `${ctx.peer.name} selesai di ${akhir}. Kejar!`, 'happy'); unggul(); check();
+  });
+  // susun kue nggak ada batas waktunya: kalau dia udah selesai & skormu lewat, langsung menang
+  function unggul() { if (type === 'stackco' && akhir != null && mine == null && now > akhir) { mine = now; ctx.send('sum', { score: mine }); check(); } }
+  function check() { if (done || mine == null || akhir == null) return; done = true; hasilDuel(api, ctx, mine, akhir, unit); }
+  game = SUM_GAMES[type](stage, { ...base, duel: true, toon: toonOf(ctx.me.role), ...(type === 'throwco' ? { face: ctx.peer.face, emoji: ctx.peer.emoji } : {}), target: type === 'stackco' || type === 'throwco' ? 999 : base.target }, {
+    ...api,
+    skor(n) { if (n === now) return; now = n; papan.tulis(now, dia, akhir != null); clearTimeout(kirim); kirim = setTimeout(() => mine == null && ctx.send('sum', { live: now }), 90); unggul(); },
+    finish: (r) => { if (mine != null) return; mine = now = r.score || 0; ctx.send('sum', { score: mine }); papan.tulis(now, dia, akhir != null); if (akhir == null) api.say(`Kamu dapet ${mine} ${unit}. Nunggu ${ctx.peer.name} selesai…`, 'happy'); check(); },
+  });
+  stage.appendChild(papan.el);
+  return { destroy() { done = true; clearTimeout(kirim); off(); game.destroy(); papan.el.remove(); } };
+}
 function startSumCoop(stage, api, ctx) {
+  if (!ctx.level) return startSumDuel(stage, api, ctx);
   const type = ctx.level.type;
   const base = ctx.params; // setelan game sendirian (dari main.js)
   const target = Math.round(base.target * ctx.level.params.mult);
@@ -683,7 +730,7 @@ function startRaceDuo(stage, api, ctx) {
     });
   }
   const game = startRace(stage, {
-    finish: RACE_FINISH, rng: seeded(ctx.seed), face: ctx.me.face, rider: ctx.me.emoji, signFace: ctx.peer.face, signName: ctx.peer.name,
+    finish: RACE_FINISH, rng: seeded(ctx.seed), toon: toonOf(ctx.me.role), oppToon: toonOf(ctx.peer.role), face: ctx.me.face, rider: ctx.me.emoji, signFace: ctx.peer.face, signName: ctx.peer.name,
     race: {
       name: ctx.peer.name, face: ctx.peer.face, emoji: ctx.peer.emoji,
       ghost: () => peerState,
@@ -738,10 +785,11 @@ function startPillowDuo(stage, api, ctx) {
   }) });
 }
 function startCookDuo(stage, api, ctx) {
-  return startCook(stage, { ...duelLook(ctx), goal: ctx.level?.params.goal }, { ...api, finish: (r) => api.finish({
-    win: r.served > 0, served: r.served, miss: r.miss, icon: r.served >= 10 ? '👩‍🍳' : '🍳',
-    title: r.served >= 10 ? 'Chef kompak banget!' : r.served >= 5 ? 'Dapurnya rame, mantap!' : 'Masak bareng seru juga ya 😆',
-    detail: `Kalian nyajiin ${r.served} pesanan bareng`,
+  // tukar: yang kemarin motong sekarang masak (coba gratis: tetap, bot-nya selalu di kompor)
+  return startCook(stage, { ...duelLook(ctx), seed: ctx.seed, tukar: !CONFIG.showcase && Math.floor(ctx.seed / 3) % 2 === 1, menu: CONFIG.showcase ? 0 : undefined, siapin: CONFIG.showcase, goal: ctx.level?.params.goal, time: ctx.level?.params.time }, { ...api, finish: (r) => api.finish({
+    win: r.served >= 4, served: r.served, miss: r.miss, habis: r.habis, icon: r.bintang >= 3 ? '👩‍🍳' : '🍳',
+    title: ['Dapurnya masih pemanasan 😆', 'Lumayan, chef!', 'Dapurnya rame, mantap!', 'Chef kompak banget!'][r.bintang || 0],
+    detail: `${'⭐'.repeat(r.bintang || 0)} ${r.served} pesanan kesaji${r.bintang < 3 ? `, ${[4, 7, 10][r.bintang || 0] - r.served} lagi buat bintang berikutnya` : ''}`.trim(),
   }) });
 }
 
@@ -781,7 +829,8 @@ function startCoopDuo(stage, api, ctx) {
     waterFace: water.face, waterEmoji: water.emoji, waterName: water.name, waterToon: 'f',
     fireFace: fire.face, fireEmoji: fire.emoji, fireName: fire.name, fireToon: 'm',
     duel: { role: ctx.me.role, send: ctx.send, on: ctx.on },
-    level: ctx.level?.params.level || 0, single: !!ctx.level,
+    level: ctx.level ? ctx.level.params.level || 0 : Math.max(0, Math.min(COOP_LEVELS.length - 1, ctx.extra?.level | 0)), single: !!ctx.level,
+    simpan: (k, bintang) => { recordDuo(`t-coop-${k}`, bintang); setTimeout(() => api.maju?.(k, bintang), 4300); },
   }, { ...api, finish: (r) => api.finish({
     win: r.win, clear: r.clear, gems: r.gems, levels: r.levels, icon: r.levels >= COOP_LEVELS.length ? '🏠' : '💞',
     title: r.levels >= COOP_LEVELS.length ? 'Kalian sampai rumah bareng!' : `Kalian lewatin ${r.levels} level`,
@@ -798,12 +847,19 @@ export const ONLINE_GAMES = {
   penalty: { name: 'Adu Penalti', icon: '⚽', desc: 'Gantian nendang & jaga gawang, 5 tendangan', start: startPenaltyDuo, countdown: true },
   pillow: { name: 'Perang Bantal', icon: '🛏️', desc: 'Saling lempar bantal, sembunyi di balik kasur', start: startPillowDuo, countdown: true },
   cook: { name: 'Masak Bareng', icon: '🧑‍🍳', desc: 'Masak bareng di satu dapur, kejar pesanan pelanggan!', start: startCookDuo, countdown: true },
-  race: { name: 'Ngebut Pulang', icon: '🏍️', desc: 'Balapan motor, siapa yang duluan nyampe finish', start: startRaceDuo, countdown: true },
+  race: { name: 'Ngebut Pulang', icon: '🏍️', desc: 'Balapan gokart, siapa yang duluan nyampe finish', start: startRaceDuo, countdown: true },
   fight: { name: 'Gelut Sayang', icon: '🥊', desc: 'Duel langsung, muka kalian jadi petarungnya', start: startFightDuo, countdown: true },
   fly: { name: 'Terbang Balapan', icon: '🕊️', desc: 'Siapa yang paling jauh terbangnya', start: startFlyRace, countdown: true },
   tebak: { name: 'Tebak Pasangan', icon: '💞', desc: 'Seberapa kenal kamu sama dia?', start: denganLatar('kuis', startTebak) },
   puzzle: { name: 'Puzzle Bareng', icon: '🧩', desc: 'Susun foto kalian berdua-duaan', start: denganLatar('galeri', startPuzzleTogether) },
   memory: { name: 'Kartu Kembar Gantian', icon: '🃏', desc: 'Gantian buka kartu, kumpulin pasangan terbanyak', start: denganLatar('sulap', startMemoryTurns), countdown: true },
+  popco: { name: 'Tap si Imut', icon: '👆', desc: 'Main barengan, skor paling gede menang', start: startSumCoop, countdown: true },
+  catchco: { name: 'Tangkap Cinta', icon: '🧺', desc: 'Tangkap sebanyak-banyaknya, skor paling gede menang', start: startSumCoop, countdown: true },
+  stackco: { name: 'Susun Kue', icon: '🎂', desc: 'Kue siapa yang paling tinggi?', start: startSumCoop, countdown: true },
+  throwco: { name: 'Lempar Hati', icon: '🎯', desc: 'Siapa yang paling banyak kena?', start: startSumCoop, countdown: true },
+  odd: { name: 'Cari yang Beda', icon: '🔍', desc: 'Gambarnya sama, siapa yang nemu duluan?', start: LEVEL_GAMES.odd.start, countdown: true },
+  simonco: { name: 'Ingat Urutan', icon: '🎵', desc: 'Gantian ngulang urutan, kuat sampai berapa nada?', start: LEVEL_GAMES.simonco.start, countdown: LEVEL_GAMES.simonco.countdown },
+  samaan: { name: 'Samaan Yuk', icon: '🤝', desc: 'Tanpa ngobrol, pilih jawaban yang sama', start: denganLatar('kuis', startTebak) },
   pictio: { name: 'Tebak Gambar', icon: '🎨', desc: 'Pilih kata, gambar pakai jari, pasangan nebak katanya' },
   talk: { name: 'Deep Talk Bareng', icon: '💬', desc: 'Kartu yang ditarik muncul di HP kalian berdua' },
 };
@@ -815,7 +871,7 @@ function levelResult(type, r, ctx) {
   const lv = ctx.level.params;
   if (DUEL_TYPES.includes(type)) {
     const top = r.win || r.draw;
-    return { ...r, win: true, stars: top ? 3 : 2, detail: `${r.detail} · Levelnya beres buat berdua! ${top ? '' : 'Yang kalah tetep dapet ⭐⭐'}`.trim() };
+    return { ...r, asli: r.draw ? 'draw' : r.win ? 'win' : 'lose', skor: r.detail, win: true, stars: top ? 3 : 2, detail: `${r.detail} · Levelnya beres buat berdua! ${top ? '' : 'Yang kalah tetep dapet ⭐⭐'}`.trim() };
   }
   if (type === 'balloon') {
     if (!r.reached) return { ...r, win: false, stars: 0, icon: '🎈', title: 'Balonnya jatuh duluan', detail: `Baru ${r.dist} m dari target ${lv.goal} m. Kompakan lagi yuk!` };
@@ -823,7 +879,7 @@ function levelResult(type, r, ctx) {
     return { ...r, win: true, stars, icon: '🎈', title: `Sampai ${lv.goal} m berdua!`, detail: `Sisa nyawa ${r.lives} · terbang ${r.dist} m bareng` };
   }
   if (type === 'cook') {
-    if (r.served < lv.goal) return { ...r, win: false, stars: 0, title: 'Pesanannya belum kekejar', detail: `Baru ${r.served} dari ${lv.goal} pesanan. Bagi tugas biar cepet!` };
+    if (r.served < lv.goal) return { ...r, win: false, stars: 0, title: r.habis ? 'Waktunya habis!' : 'Pelanggannya keburu kabur', detail: `Baru ${r.served} dari ${lv.goal} pesanan. Satu motong, satu masak biar cepet!` };
     const stars = [3, 2, 1][Math.min(2, r.miss || 0)];
     return { ...r, win: true, stars, icon: '👩‍🍳', title: `${r.served} pesanan kesaji!`, detail: r.miss ? `${r.miss} pelanggan sempet kabur` : 'Nggak ada pelanggan yang kabur 🌟' };
   }

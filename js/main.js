@@ -4,19 +4,22 @@ import { CONFIG } from './config.js';
 import { fxWatch } from './fx.js';
 import { setupNav } from './nav.js';
 import { maybeWelcome } from './welcome.js';
-import { renderMemories, renderH2H } from './memories.js';
-import { bump, playedType } from './stats.js';
-import { DUO_LEVELS, duoStars as duoStarsAll } from './duo-levels.js';
+import { renderKoleksi, renderH2H } from './memories.js';
+import { bump, playedType, getStats } from './stats.js';
+import { duoParams, DUO_LEVELS, duoStars as duoStarsAll } from './duo-levels.js';
 import { track } from './track.js';
-import { gameTile, gameHead, gameColor } from './game-look.js';
-import { initPet, grantCoins, partnerDaily, recordH2H, getH2H } from './pet.js';
+import { gameTile, gameHead, gameColor, sampul } from './game-look.js';
+import { initPet, grantCoins, partnerDaily, recordMatch, getShared, getSaver, hariSelamat } from './pet.js';
+import { renderRiwayat, bukaGame } from './riwayat.js';
+import { initSaver, barisSaver } from './penyelamat.js';
+import { RUMAH } from './peta-rumah.js';
 import { initDaily, renderDaily, track as trackDaily } from './daily.js';
 import { getNames, setNames, fill, getLook, setLook, getChars, getFace, saveFace, clearFace } from './personal.js';
 import { THEMES, CHARACTERS, applyTheme } from './themes.js';
 import { SHOWCASES } from './showcase.js';
-import { initTalk } from './talk.js';
+import { initTalk, kartuHariIni } from './talk.js';
 import { initDraw } from './draw.js';
-import { mountOnline, enterLobby, refreshLobby, inviteGame, openFree, openAdventure, matchExtra, on as onNet, send as sendNet, me as meNet, peer as peerNet, playerLook } from './online.js';
+import { mountOnline, enterLobby, refreshLobby, inviteGame, openFree, openAdventure, bukaPeta, pilihKategori, matchExtra, on as onNet, send as sendNet, me as meNet, peer as peerNet, playerLook } from './online.js';
 import { ONLINE_GAMES, LEVEL_GAMES } from './online-games.js';
 import { newSeries, addMatch, saveLast, lastScores, hudScore, matchHtml, finalHtml, finalTitle, tally, isTeam, cleanLog } from './series.js';
 import { DUO_NAMES, DUO_ICONS, DUO_WORLDS, trackLevel, recordDuo, duoUnlocked, getDuoLevel, nextDuoLevel, duoLabel, duoMsg, duoCleared, openAllDuo, isAction, PER_WORLD, letterLevel, letterOf } from './duo-levels.js';
@@ -25,7 +28,6 @@ import { LEVEL_MAP, PATTERN, EXTRA_SLOTS, TYPE_NAME, typeOf } from './level-map.
 import { sfx, toggleMute, isMuted, toggleMusic, isMusicOff, holdMusic, lajuMusik } from './audio.js';
 import { mulaiSuara, stopSuara, celetuk, siapinSuara } from './suara.js';
 import { confetti } from './confetti.js';
-import { shareCard } from './share.js';
 import { applySettings, openSettings } from './settings.js';
 import { esc, pick, shuffle } from './util.js';
 import { offerCard, buyBar, rp, offerPrice } from './offer.js';
@@ -309,6 +311,7 @@ const letterOpen = (wi = 4) => TEST_MODE || CONFIG.demo || CONFIG.showcase || du
 const LETTER_KEY = `lq-surat-${CONFIG.slug || 'demo'}`; // surat yang udah dibaca di HP ini
 const lettersRead = () => { try { return JSON.parse(localStorage.getItem(LETTER_KEY)) || []; } catch { return []; } };
 let letterNo = 4; // surat yang lagi dibuka (nomor dunia, mulai dari 0)
+let asalSurat = 'map'; // abis baca, balik ke sini
 if (TEST_MODE) openAllDuo();
 // Love Quest sekarang fokus ke game couple yang dimainin berdua: menu Main sendiri disembunyiin (kodenya tetep ada,
 // game sendirian dipakai buat "Latihan lawan bot" pas pasangan belum online). Ganti ke true buat munculin lagi.
@@ -318,15 +321,15 @@ const SOLO_ON = false;
 const $ = (s) => document.querySelector(s);
 const screens = { memo: $('#screen-memo'), home: $('#screen-home'), map: $('#screen-map'), game: $('#screen-game'), letter: $('#screen-letter'), talk: $('#screen-talk'), online: $('#screen-online'), draw: $('#screen-draw'), pet: $('#screen-pet') };
 fxWatch(); // emoji di halaman → ikon 3D
-const talk = initTalk({ sfx }); // Kartu Deep Talk
+const talk = initTalk({ sfx, bagi: (o) => bagikan(o) }); // Kartu Deep Talk
 let drawOpen = false;
-const draw = initDraw({ sfx, toast: (t) => toast(t), onClose: () => { drawOpen = false; } }); // Gambar Udara & Tebak Gambar
+const draw = initDraw({ sfx, toast: (t) => toast(t), onClose: () => { drawOpen = false; }, bagi: (o) => bagikan(o), onDone: (r) => gambarBeres(r) }); // Tebak Gambar
 const stageEl = $('#stage');
 const modal = $('#modal');
 const pet = initPet({ sfx, toast: (t) => toast(t) }); // Peliharaan Kita
 // Tantangan harian: tiap misi selesai → koin ke dompet peliharaan bareng + kabar kecil
 initDaily({
-  types: SOLO_ON ? SOLO_TYPES.filter((t) => t !== 'quiz' && t !== 'coop') : Object.keys(ONLINE_GAMES).filter((t) => !['talk', 'pictio', 'tebak', 'puzzle', 'memory'].includes(t)),
+  types: SOLO_ON ? SOLO_TYPES.filter((t) => t !== 'quiz' && t !== 'coop') : Object.keys(ONLINE_GAMES).filter((t) => !['talk', 'pictio', 'tebak', 'samaan', 'puzzle', 'memory'].includes(t)),
   duoOnly: !SOLO_ON,
   name: (t) => TYPE_NAME[t] || ONLINE_GAMES[t]?.name || t, icon: (t) => ONLINE_GAMES[t]?.icon || TYPE_ICON[t] || '🎮',
   onDone: ({ tasks, coins, bonus, count }) => {
@@ -354,21 +357,47 @@ document.addEventListener('click', (e) => {
   else if (go.startsWith('game:')) { soloTab = 'per'; soloTrackType = go.slice(5); rememberMode('map'); show('map'); }
 });
 
+// ---------- Kalian berdua di beranda (3D, js/layar3d.js) ----------
+// Dimuat belakangan pas HP-nya udah santai; sebelum itu (atau kalau nggak bisa 3D) yang tampil foto kalian di atas bukit.
+let rumah = null, rumahKunci = '', rumahTunggu = 0;
+const SAPA = { f: ['hihi, geli!', 'peluk dong', 'main yuk!', 'kangen yaa?', 'sini duduk'], m: ['eh, apa?', 'gas main!', 'laper nih', 'cieee', 'sini sini'], p: ['main sama aku dong', 'laper…', 'elus lagi!'] };
+function jamLangit() { const j = window.__jam ?? new Date().getHours(); return j >= 5 && j < 10 ? 'pagi' : j >= 10 && j < 15 ? 'siang' : j >= 15 && j < 18 ? 'sore' : 'malam'; }
+function nyalainBeranda() {
+  if (CONFIG.demo || TRIAL) return;
+  const hero = $('#hm-hero'), view = $('#hm-view'), pet = getStats().pet?.kind || null, k = [getFace('pasangan'), getFace('pengirim'), getChars().pasangan.emoji, getChars().pengirim.emoji, pet, jamLangit(), getLook().theme].join('|');
+  hero.dataset.langit = jamLangit(); if (rumah && rumahKunci === k) return; if (rumah) matiinBeranda(); if (rumahTunggu || navigator.connection?.saveData) return;
+  const nanti = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1800 }) : (f) => setTimeout(f, 500);
+  rumahTunggu = 1; nanti(async () => {
+    const aktif = () => $('#screen-home').classList.contains('active');
+    try { const L = await import('./layar3d.js'); if (!aktif()) return; const b = await L.beranda(view, { pet, ruang: () => { const a = hero.getBoundingClientRect(), b = $('#btn-play').getBoundingClientRect(); return [$('.hm-top').offsetHeight + 4, b.left < a.right ? Math.max(0, a.bottom - b.top) : a.height * 0.12]; } }); if (!aktif()) { b?.destroy(); return; } rumah = b; rumahKunci = k; } catch (e) { console.warn('beranda 3D nggak jalan', e); } finally { rumahTunggu = 0; }
+  });
+}
+function matiinBeranda() { rumah?.destroy(); rumah = null; $('#hm-say').className = 'hm-say'; }
+$('#hm-view')?.addEventListener('click', (e) => {
+  if (!rumah) return; const b = e.currentTarget.getBoundingClientRect(), k = rumah.tap(e.clientX - b.left), [x, y] = rumah.kepala(k), s = $('#hm-say');
+  sfx('boing'); s.textContent = pick(SAPA[k]); s.style.left = `${Math.min(b.width - 74, Math.max(74, x))}px`; s.style.top = `${Math.max(64, y)}px`; s.className = 'hm-say'; void s.offsetWidth; s.className = 'hm-say on';
+});
+$('#talk-home')?.addEventListener('click', () => { sfx('click'); show('talk'); talk.hariIni(); });
+
 // Kartu besar di beranda: nunjukin level berikutnya & progres bintang
 function updateHero() {
   const el = $('#hero-title'); if (!el) return;
   if (!SOLO_ON) {
     const ds = duoStarsAll(), doneN = DUO_LEVELS.filter((L) => ds[L.id]).length, next = DUO_LEVELS.find((L) => !ds[L.id]);
     el.textContent = next ? `Level ${next.num}` : 'Tamat semua!';
-    $('#hero-sub').textContent = next ? `${DUO_NAMES[next.type]} · ada pesan dari ${getNames().pengirim}` : '120 level beres berdua';
-    $('#hero-ic').textContent = next ? DUO_ICONS[next.type] : '👑';
-    $('#hero-bar').style.width = `${Math.max(3, (doneN / DUO_LEVELS.length) * 100)}%`;
+    $('#hero-sub').textContent = next ? DUO_NAMES[next.type] : '120 level beres berdua';
+    $('#hero-ic').innerHTML = next ? sampul(next.type, DUO_ICONS[next.type], true) : '👑';
+    // jejak dunia ini: 12 langkah, ujungnya surat
+    const wi = next ? next.world : DUO_WORLDS.length - 1, langkah = DUO_LEVELS.filter((L) => L.world === wi), sisa = langkah.filter((L) => !ds[L.id]).length;
+    $('#hero-bar').innerHTML = `<span class="hp-dots">${langkah.map((L) => `<i class="${ds[L.id] ? 'ok' : L === next ? 'now' : ''}"></i>`).join('')}</span><span class="hp-surat" aria-hidden="true">💌</span><small>${sisa ? `${sisa === 1 ? 'Sekali lagi' : `${sisa} level lagi`} kebuka surat dari ${esc(getNames().pengirim)}` : 'Semua surat udah kebuka'}</small>`;
     const n = getNames(), c = getChars(), last = lastScores(seriesScope(), whoAmI()), g = last.last;
     const ava = (r) => { const f = getFace(r); return `<i>${f ? `<img src="${esc(f)}" alt="">` : c[r].emoji}</i>`; };
     $('#hm-avas').innerHTML = ava('pasangan') + ava('pengirim');
+    const th = $('#talk-home'), q = kartuHariIni(); if (th) { th.hidden = !q; $('#talk-home-q').textContent = q ? fill(q.q) : ''; }
+    if ($('#screen-home').classList.contains('active')) nyalainBeranda();
     $('#hm-names').textContent = `${n.pasangan} & ${n.pengirim}`;
     $('#free-sub').textContent = g && last.by[g] ? `${gameNameOf(g)} · ${last.by[g].toLowerCase()}` : 'Pilih 1 game, skornya jalan terus';
-    $('#free-ic').innerHTML = [...new Set([g, 'pillow', 'sumo', 'bomb'].filter((x) => ONLINE_GAMES[x]))].slice(0, 3).map((x) => `<i style="--g:${gameColor(x)}">${ONLINE_GAMES[x].icon}</i>`).join('');
+    $('#free-ic').innerHTML = [...new Set([g, 'pillow', 'sumo', 'bomb'].filter((x) => ONLINE_GAMES[x]))].slice(0, 3).map((x) => `<i style="--g:${gameColor(x)}">${sampul(x, ONLINE_GAMES[x].icon, true)}</i>`).join('');
     return;
   }
   const total = LEVELS.reduce((a, L) => a + starsOf(L), 0);
@@ -377,13 +406,14 @@ function updateHero() {
   $('#hero-kicker').textContent = doneN ? 'Lanjut petualangan' : 'Mulai petualangan';
   el.textContent = next ? `Level ${next.num} · ${TYPE_NAME[next.type]}` : 'Semua level tamat! 🎉';
   $('#hero-sub').textContent = `⭐ ${total}/${MAX_STARS} bintang · ${doneN}/${main.length} level`;
-  $('#hero-bar').style.width = `${Math.max(4, (doneN / main.length) * 100)}%`;
+  $('#hero-bar').innerHTML = `<small>${doneN}/${main.length} level</small>`;
 }
-// ---------- Kenangan (lencana & linimasa, dihitung dari data di HP) ----------
+// ---------- Koleksi: pesan, surat, lencana & skor kalian (js/memories.js) ----------
 async function openMemories() {
+  const root = $('#memo-root'), orang = { names: getNames(), faces: { pasangan: getFace('pasangan'), pengirim: getFace('pengirim') } };
   const ctx = () => {
     const main = LEVELS.filter((L) => !L.bonus);
-    const n = getNames(), c = getChars(), ds = duoStarsAll();
+    const n = getNames(), c = getChars(), ds = duoStarsAll(), read = lettersRead();
     return {
       worlds: WORLDS.map((w, wi) => { const lv = main.filter((L) => L.world === wi); return { name: w.name, icon: w.icon, done: lv.filter(cleared).length, total: lv.length }; }),
       stars: LEVELS.reduce((a, L) => a + starsOf(L), 0), maxStars: MAX_STARS,
@@ -396,30 +426,43 @@ async function openMemories() {
         stars: DUO_LEVELS.reduce((a, L) => a + (ds[L.id] || 0), 0), maxStars: DUO_LEVELS.length * 3,
         levelsDone: DUO_LEVELS.filter((L) => ds[L.id]).length, levelsTotal: DUO_LEVELS.length,
       }),
+      contoh: Boolean(TRIAL || CONFIG.demo || CONFIG.showcase),
+      pesan: DUO_LEVELS.map((L) => { const ok = Boolean(ds[L.id]) || ((TRIAL || CONFIG.demo || CONFIG.showcase) && L.num <= 6); return { num: L.num, world: L.world, game: DUO_NAMES[L.type], ok, teks: ok ? fill(duoMsg(L)) : '' }; }), // versi coba: 6 pesan pertama jadi contoh
+      surat: DUO_WORLDS.map((w, wi) => ({ wi, world: w.name, level: letterLevel(wi), open: letterOpen(wi), read: read.includes(wi) })),
       bests: bestScores(),
       names: { pasangan: n.pasangan, pengirim: n.pengirim, pasanganEmoji: c.pasangan.emoji, pengirimEmoji: c.pengirim.emoji },
-      faces: { pasangan: getFace('pasangan'), pengirim: getFace('pengirim') },
+      faces: orang.faces,
     };
   };
-  renderMemories($('#memo-root'), ctx());
-  const fillH2H = () => getH2H().then((all) => renderH2H($('#mem-h2h'), all, { names: getNames(), faces: { pasangan: getFace('pasangan'), pengirim: getFace('pengirim') }, icon: (k) => TYPE_ICON[k] || ONLINE_GAMES[k]?.icon || '🎮', gameName: (k) => TYPE_NAME[k] || ONLINE_GAMES[k]?.name || k })).catch(() => {});
-  fillH2H();
-  if (streakEnabled && getPlayer() && !streakData) { try { streakData = await loadStreak(); renderMemories($('#memo-root'), ctx()); fillH2H(); } catch {} }
+  const alat = { sfx, bagikan, main: () => $('#btn-play').click() };
+  renderKoleksi(root, ctx(), alat);
+  const isiSkor = () => getShared().then((s) => {
+    const riw = s.riw || [], a = { ...orang, emoji: { pasangan: getChars().pasangan.emoji, pengirim: getChars().pengirim.emoji }, bagikan, sfx, icon: (k) => ONLINE_GAMES[k]?.icon || DUO_ICONS[k] || TYPE_ICON[k] || '🎮', gameName: (k) => ONLINE_GAMES[k]?.name || DUO_NAMES[k] || TYPE_NAME[k] || k, mainLagi };
+    renderH2H($('#mem-h2h'), s.h2h || {}, { ...a, bukaGame: (k, g) => bukaGame(k, g, riw, a) }); renderRiwayat($('#mem-riw'), riw, a);
+  }).catch(() => { const el = $('#mem-h2h'); if (el) el.innerHTML = '<p class="kl-kosong">Skornya belum bisa dimuat. Cek internet, terus buka lagi ya.</p>'; });
+  alat.isiSkor = isiSkor; isiSkor();
+  if (streakEnabled && getPlayer() && !streakData) { try { streakData = await loadStreak(hariSelamat()); renderKoleksi(root, ctx(), alat); isiSkor(); } catch {} }
 }
 $('#btn-memo')?.addEventListener('click', () => { sfx('click'); show('memo'); });
+// "Main lagi" dari riwayat skor
+function mainLagi(game, level) {
+  show('online'); if (TRIAL) return;
+  if (level) inviteGame('level', level); else { openFree(); if (game === 'coop') bukaPeta(); else if (game === 'pictio') pilihKategori(); else if (ONLINE_GAMES[game]) inviteGame(game); }
+}
 
 function show(name) {
   if (name === 'map' && !SOLO_ON) name = 'online';
   if (TRIAL && (name === 'online' || name === 'map')) name = 'home'; // coba gratis: nggak ada lobby / peta, semua di halaman utama
   Object.entries(screens).forEach(([k, el]) => el.classList.toggle('active', k === name));
   document.body.classList.toggle('playing', name === 'game');
+  if (name !== 'home') matiinBeranda();
   unzoom();
   if (name === 'map') renderMap();
   if (name === 'home' || name === 'map') refreshStreak();
   if (name === 'home') { updateHero(); if (!CONFIG.demo) renderDaily($('#daily-home')); }
   if (name === 'letter') renderLetter();
   if (name === 'talk') talk.reset();
-  else talk.setSync(false);
+  else { talk.setSync(false); talk.tutup(); }
   if (name === 'online') enterLobby();
   if (name !== 'draw' && drawOpen) draw.close();
   if (name === 'pet') pet.open(); else pet.close();
@@ -435,7 +478,7 @@ $('#btn-pet').addEventListener('click', () => { sfx('click'); show('pet'); });
 
 document.addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]');
-  if (go) { if (go.dataset.letter) letterNo = +go.dataset.letter; sfx('click'); closeModal(); stopGame(); show(go.dataset.go); }
+  if (go) { if (go.dataset.letter) { letterNo = +go.dataset.letter; asalSurat = $('#screen-memo').classList.contains('active') ? 'memo' : 'map'; } sfx('click'); closeModal(); stopGame(); show(go.dataset.go); }
 });
 
 // ---------- Home ----------
@@ -477,7 +520,7 @@ if (CONFIG.showcase) {
   bar.className = 'showcase-bar';
   bar.innerHTML = CONFIG.trialMode ? `
     <a href="/" class="sb-back" aria-label="Balik ke halaman depan">←</a>
-    <span class="sb-txt"><b>Mode coba gratis</b> · lawan bot 🤖</span>
+    <span class="sb-txt"><b>Mode coba gratis</b></span>
     <a class="btn small" href="/bayar" data-buy>Beli ${rp(offerPrice())}</a>` : `
     <a href="/" class="sb-back" aria-label="Balik ke halaman depan">←</a>
     <span class="sb-txt">Contoh: <b>${esc(CONFIG.names.pasangan)} & ${esc(CONFIG.names.pengirim)}</b></span>
@@ -937,7 +980,7 @@ $('#btn-help')?.addEventListener('click', () => {
   if (!type || !hasHowto(type)) { sfx('bad'); owlHint(); return; }
   sfx('click');
   if (!current.online) setPaused(true);
-  showHowto(stageEl, type, howtoOpts(type, hintText, { duo: !!current.online, cta: current.online ? 'Tutup' : 'Lanjut main ▶' })).then(() => { if (!current?.online) setPaused(false); });
+  showHowto(stageEl, type, howtoOpts(type, hintText, { duo: !!(current.online || current.net), adu: current.adu ?? !current.L?.params, cta: current.online ? 'Tutup' : 'Lanjut main ▶' })).then(() => { if (!current?.online) setPaused(false); });
 });
 
 // Foto untuk puzzle/bonus: demo pakai foto upload lokal, game pasangan pakai foto dari CMS
@@ -1074,17 +1117,17 @@ mountOnline({
   startLevel: (id, seed, extra) => { series = null; startOnline('level', seed, id, extra); },
   note: (L) => fill(duoMsg(L)), scope: seriesScope,
   openTalk: () => { show('talk'); talk.setSync(true); },
-  openDraw: (seed) => { show('draw'); drawOpen = true; draw.open(true, seed ?? null); },
+  openDraw: (seed, extra) => { show('draw'); drawOpen = true; draw.open(true, seed ?? null, extra); },
   bot: (levelId, game) => startBot(levelId, game), canBot: (t) => canBot(t),
   openTalkSolo: () => show('talk'),
   letters: () => { const read = lettersRead(); return DUO_WORLDS.map((w, wi) => ({ wi, level: letterLevel(wi), world: w.name, open: letterOpen(wi), read: read.includes(wi) })); },
 });
 
-function onlineParams(game, L) {
+function onlineParams(game, L, tier = 0) {
   // Game "skor dijumlah": pakai setelan game sendirian di level yang sama (lengkap sama karakter & muka)
   const SUM_BASE = { popco: 'pop', catchco: 'catch', stackco: 'stack', throwco: 'throw' };
   if (SUM_BASE[game]) {
-    const k = L?.params.k ?? 0;
+    const k = L?.params.k ?? Math.min(9, 2 + tier); // Main Terus: makin lama makin susah
     return levelParams({ type: SUM_BASE[game], world: Math.min(4, Math.floor(k / 2)), params: trackParams(SUM_BASE[game], k) });
   }
   if (game === 'flyco') game = 'fly';
@@ -1118,7 +1161,7 @@ function startOnline(game, seed, levelId = null, extra = {}) {
   current = { i: -1, token, game: null, online: game, seed };
   const live = () => current?.token === token;
   const ctx = {
-    seed, send: sendNet, on: onNet, params: onlineParams(L ? L.type : game, L), level: L, extra,
+    seed, send: sendNet, on: onNet, params: onlineParams(L ? L.type : game, L, extra?.tier || 0), level: L, extra, game: L ? L.type : game, lv: L ? L.params : duoParams(game, (extra?.tier || 0) * 0.5),
     me: { ...playerLook(m.role, m.name), role: m.role },
     peer: { ...playerLook(p.role, p.name), role: p.role },
   };
@@ -1127,6 +1170,7 @@ function startOnline(game, seed, levelId = null, extra = {}) {
     sfx, celetuk, laju: lajuMusik,
     say: (text, mood) => { if (live()) owlSay(fill(text), mood); },
     streak: () => 0,
+    maju: (k, bintang) => { catat('coop', null, { title: `Level ${k + 1} beres!`, detail: RUMAH[k], bintang }, `${seed}-${k}`); catatHari(); }, // satu rumah di Jalan Pulang beres, gamenya masih lanjut
     finish: (r) => onlineFinish(token, game, r, L),
   };
   const begin = () => { if (!live()) return; owlHint(); mulaiSuara(L ? L.type : game, m.role === 'pasangan' ? {} : { me: 'm', opp: 'f' }); current.game = G.start(stageEl, api, ctx); };
@@ -1155,27 +1199,29 @@ function startOnline(game, seed, levelId = null, extra = {}) {
       waitPeer().then(go);
     } else {
       owlSay('Baca cara mainnya dulu, terus pencet Siap 💞', 'happy', 0);
-      showHowto(stageEl, type, howtoOpts(type, hintText, { duo: true, waitPeer, peerName: p.name })).then(go);
+      showHowto(stageEl, type, howtoOpts(type, hintText, { duo: true, adu: !L, waitPeer, peerName: p.name })).then(go);
     }
   } else if (G.countdown) go();
   else begin();
 }
 
 // Game berdua yang ada menang-kalahnya (masuk papan skor berdua)
-const COMPETE = ['sumo', 'math', 'bomb', 'penalty', 'pillow', 'race', 'fight', 'fly', 'memory', 'tebak'];
-function h2hLine(game, r, seed) {
-  if (!COMPETE.includes(game)) return Promise.resolve('');
-  const me = whoAmI(); if (!me) return Promise.resolve('');
-  const other = me === 'pasangan' ? 'pengirim' : 'pasangan', n = getNames();
-  const iWrite = r.draw ? me === 'pasangan' : r.win;
-  const job = iWrite ? recordH2H(game, r.draw ? 'draw' : 'win', seed) : new Promise((ok) => setTimeout(ok, 1200)).then(getH2H);
-  return job.then((all) => {
-    const g = { pasangan: 0, pengirim: 0, draw: 0, ...(all[game] || {}) };
-    if (!iWrite && g.last !== seed) { if (r.draw) g.draw++; else g[other]++; } // kemenangan lawan belum kesimpen: tampilin dulu
+const COMPETE = ['sumo', 'math', 'bomb', 'penalty', 'pillow', 'race', 'fight', 'fly', 'memory', 'tebak', 'popco', 'catchco', 'stackco', 'throwco', 'odd'];
+// Catat hasilnya ke data bareng (papan skor, riwayat, koin). Balikannya HTML buat kartu hasil: papan skor sepanjang masa + koin yang didapet.
+function catat(game, L, r, id) {
+  const me = whoAmI(); if (!me || (L && !r.win)) return Promise.resolve('');
+  const type = L ? L.type : game, other = me === 'pasangan' ? 'pengirim' : 'pasangan', n = getNames(), duel = L ? Boolean(r.asli) : COMPETE.includes(game), papan = duel && !L;
+  const hasil = r.asli || (r.draw ? 'draw' : r.win ? 'win' : 'lose'), menang = !duel ? null : hasil === 'draw' ? 'draw' : hasil === 'win' ? me : other, iWrite = menang === me || (menang !== other && me === 'pasangan');
+  const job = iWrite ? recordMatch({ id, game: type, menang, judul: r.title, detail: r.skor || r.detail, level: L?.id, nomor: L?.num, bintang: L ? r.stars : r.bintang, papan }) : new Promise((ok) => setTimeout(ok, 1500)).then(getShared);
+  return job.then((s) => {
+    const g = { pasangan: 0, pengirim: 0, draw: 0, ...(s.h2h?.[game] || {}) }, e = (s.riw || []).find((x) => x.i === String(id)), koin = e?.c ? `<p class="koin-dapet">+${e.c} 🪙 <small>buat kalian berdua</small></p>` : '';
+    if (!papan) return koin;
+    if (!iWrite && g.last !== id) { if (hasil === 'draw') g.draw++; else g[other]++; } // kemenangan lawan belum kesimpen: tampilin dulu
     const a = g[me], b = g[other], lead = a > b ? `${n[me]} unggul 👑` : b > a ? `${n[other]} unggul 👑` : 'Imbang! 🤝';
-    return `<div class="h2h-line"><small>Papan skor ${esc(TYPE_NAME[game] || ONLINE_GAMES[game]?.name || game)} sepanjang masa</small><b>${esc(n[me])} <em>${a}</em> – <em>${b}</em> ${esc(n[other])}</b><span>${lead}${g.draw ? ` · seri ${g.draw}x` : ''}</span></div>`;
+    return `<div class="h2h-line"><small>Papan skor ${esc(TYPE_NAME[game] || ONLINE_GAMES[game]?.name || game)} sepanjang masa</small><b>${esc(n[me])} <em>${a}</em> – <em>${b}</em> ${esc(n[other])}</b><span>${lead}${g.draw ? ` · seri ${g.draw}x` : ''}</span></div>${koin}`;
   }).catch(() => '');
 }
+const h2hLine = (game, r, seed) => catat(game, null, r, seed);
 if (window.__lqTest) window.__h2hLine = h2hLine;
 // Target level game seru (buat petunjuk)
 function duoGoal(L) {
@@ -1199,32 +1245,36 @@ function duoResultHtml(L, r, { again, next, home = 'online', extraNote = '' }) {
       ${msg ? `<div class="love-note"><span class="from">💌 dari ${esc(getNames().pengirim)}</span>${esc(msg)}</div>` : ''}
       ${extraNote}
       <div data-h2h></div>
-      ${r.win || r.draw ? shareBtn({ icon: L ? DUO_ICONS[L.type] : r.shareIcon, kicker: L ? `Berdua · ${duoLabel(L)}` : r.kicker || 'Main Berdua', title: r.title || 'Level beres!', stars: L && r.win ? r.stars : null, sub: r.detail, note: msg }) : ''}
+      ${r.win || r.draw ? shareBtn({ tab: 'Hasilnya', jenis: 'skor', label: L ? DUO_NAMES[L.type] : r.game || 'Main berdua', judul: L ? `${duoLabel(L)} beres!` : r.title || 'Beres!', bintang: L && r.win ? r.stars : null, ket: L ? '' : r.detail, pose: 'sorak' }, msg && isiPesan(L)) : ''}
       <div class="modal-actions">
         <button class="btn ghost" data-go="${home}">${L ? 'Peta' : 'Lobby'}</button>
         ${again}
         ${letterNow ? `<button class="btn" data-go="letter" data-letter="${L.world}">Buka surat 💌</button>` : next}
       </div>`;
 }
+// Tebak Gambar kelar 6 ronde: dihitung main bareng juga (streak & misi harian)
+function gambarBeres(r) { catat('pictio', null, { title: `${r.ok} dari ${r.n} ketebak!`, detail: `Kategori ${r.nama}`, bintang: r.stars }, r.id); bump('duoGames'); playedType('pictio'); trackDaily('duo'); trackDaily('duoFree'); trackDaily('type:pictio'); catatHari(); }
+// Hari ini udah main (buat streak) + kabarin pasangan kalau ini yang pertama hari ini
+function catatHari() { recordPlay().then((isNew) => { if (isNew) { refreshStreak(true); if (!pendingPlays()) notifyPlayed(); } }).catch(() => {}); }
 function onlineFinish(token, game, r, L) {
   if (current?.token !== token) return;
-  const h2h = L ? Promise.resolve('') : h2hLine(game, r, current.seed);
+  const h2h = !L && game === 'coop' ? Promise.resolve('') : catat(game, L, r, current.seed); // Jalan Pulang: tiap rumahnya udah dicatat sendiri (maju)
   if (r.win) { sfx('win'); confetti(); } else sfx('lose');
   bump('duoGames'); if (r.win) bump('duoWins');
   playedType((L ? L.type : game).replace(/co$/, ''));
-  trackDaily('duo'); if (r.win && !r.draw && !L) trackDaily('duoWin'); trackDaily(`type:${(L ? L.type : game).replace(/co$/, '')}`);
+  trackDaily('duo'); if (r.win && !r.draw && !L) trackDaily('duoWin'); for (const t of new Set([L ? L.type : game, (L ? L.type : game).replace(/co$/, '')])) trackDaily(`type:${t}`);
   if (L && r.win) trackDaily('duoLevel');
   if (!L) trackDaily('duoFree');
   if (L && r.win && r.stars >= 3) trackDaily('stars3');
   if (L && r.stars) recordDuo(L.id, r.stars);
-  recordPlay().then((isNew) => { if (isNew) { refreshStreak(true); if (!pendingPlays()) notifyPlayed(); } }).catch(() => {});
+  catatHari();
   if (!L && series) { series.h2h = h2h; seriesMatch(r); }
   setTimeout(() => {
     if (current?.token !== token) return;
     stopGame();
     if (!L && series) { seriesSheet(r); return; }
     const next = L && r.win ? nextDuoLevel(L) : null;
-    modal.querySelector('.modal-card').innerHTML = duoResultHtml(L, { ...r, shareIcon: ONLINE_GAMES[game]?.icon, kicker: `Main Berdua · ${ONLINE_GAMES[game]?.name || ''}` }, {
+    modal.querySelector('.modal-card').innerHTML = duoResultHtml(L, { ...r, game: ONLINE_GAMES[game]?.name }, {
       again: L ? `<button class="btn ${next ? 'ghost' : ''}" data-ol-level="${L.id}">Ulangi</button>` : `<button class="btn" data-ol-again="${game}">Main lagi</button>`,
       next: next && duoUnlocked(next) ? `<button class="btn" data-ol-level="${next.id}">Lanjut level ${next.num}</button>` : '',
     });
@@ -1297,8 +1347,8 @@ function seriesFinal(note = '') {
   stopGame();
   show('online'); openFree();
   if (!S.log.length) { closeModal(); if (note) toast(note); return; }
-  const me = myRoleNow(), look = seriesLook(S), t = tally(S), icon = ONLINE_GAMES[S.game]?.icon;
-  const share = S.bot ? '' : shareBtn({ icon, kicker: `${gameNameOf(S.game)} · ${t.n} match`, title: isTeam(S.game) ? finalTitle(S, look, me) : `${t.pasangan} – ${t.pengirim}`, stars: null, sub: isTeam(S.game) ? '' : finalTitle(S, look, me) });
+  const me = myRoleNow(), look = seriesLook(S), t = tally(S);
+  const nm = getNames(), unggul = t.pasangan > t.pengirim ? 'pasangan' : t.pengirim > t.pasangan ? 'pengirim' : null, share = S.bot ? '' : shareBtn(isTeam(S.game) ? { jenis: 'skor', label: gameNameOf(S.game), judul: finalTitle(S, look, me), ket: `${t.n} kali main bareng${lastScores(seriesScope(), me).by[S.game] ? `, ${lastScores(seriesScope(), me).by[S.game].toLowerCase()}` : ''}`, pose: 'sorak' } : { jenis: 'skor', label: gameNameOf(S.game), judul: unggul ? `${nm[unggul]} menang!` : 'Seri!', skor: [t.pasangan, t.pengirim], ket: `${nm.pasangan} lawan ${nm.pengirim}`, pose: unggul ? (unggul === 'pasangan' ? 'menang-f' : 'menang-m') : 'peluk' });
   modal.querySelector('.modal-card').innerHTML = finalHtml(S, look, me, gameNameOf(S.game), { note, share });
   modal.querySelector('.sr').dataset.game = S.game;
   if (S.bot) modal.querySelector('.sr').dataset.bot = '1';
@@ -1360,7 +1410,7 @@ function startBot(levelId, game) {
 function botFinish(token, L, r) {
   const D = L.bot.free ? null : L.bot, trial = Boolean(CONFIG.showcase);
   trackDaily(`type:${(D ? D.type : L.bot.free).replace(/co$/, '')}`);
-  recordPlay().then((isNew) => { if (isNew) { refreshStreak(true); if (!pendingPlays()) notifyPlayed(); } }).catch(() => {});
+  catatHari();
   if (r.win) { sfx('win'); confetti(); owlSay(pick(OWL_WIN), 'happy', 0); } else { sfx('lose'); owlSay(pick(OWL_LOSE), 'sad', 0); }
   if (trial && D && r.win) recordDuo(D.id, r.stars);
   if (!D && series?.bot) seriesMatch(r);
@@ -1383,7 +1433,7 @@ function botFinish(token, L, r) {
     modal.classList.remove('hidden');
   }, 700);
 }
-if (window.__lqTest) Object.assign(window, { __bot: startBot, __startDuo: (id, seed) => startOnline('level', seed, id) });
+if (window.__lqTest) Object.assign(window, { __bot: startBot, __startDuo: (id, seed) => startOnline('level', seed, id), __startFree: (g, seed, extra) => startOnline(g, seed, null, extra) });
 // ---------- Coba gratis: tiap game lawan bot "pasanganmu", maksimal 20 detik ----------
 // how 'solo' = game sendirian yang udah ada lawan botnya; selain itu versi berdua + HP palsu (js/trial-bots.js)
 const TRIAL_NET = {
@@ -1426,7 +1476,7 @@ async function startTrialDuo(g, T) {
   const n = getNames();
   hintText = `${g.name} bareng ${n.pengirim} 💞 (di mode coba, ${n.pengirim} = bot)`;
   const token = {};
-  current = { i: -1, token, game: null, trial: g, L: { type } };
+  current = { i: -1, token, game: null, trial: g, L: { type }, adu: !L };
   current.clock = trialClock(g, token);
   const live = () => current?.token === token;
   const { makeBotNet } = await import('./trial-bots.js');
@@ -1434,7 +1484,7 @@ async function startTrialDuo(g, T) {
   const net = makeBotNet(T.brain, { stage: stageEl, unit: T.unit, status: (t) => { if (live()) current.clock?.status(t); } });
   current.net = net;
   const ctx = {
-    seed: Math.floor(Math.random() * 1e9), send: net.send, on: net.on, params: onlineParams(type, L), level: L, extra: {},
+    seed: Math.floor(Math.random() * 1e9), send: net.send, on: net.on, params: onlineParams(type, L), level: L, extra: {}, game: type, lv: L ? L.params : duoParams(type, 0),
     me: { ...playerLook('pasangan', n.pasangan), role: 'pasangan' },
     peer: { ...playerLook('pengirim', n.pengirim), role: 'pengirim' },
   };
@@ -1449,7 +1499,7 @@ async function startTrialDuo(g, T) {
   const go = () => { if (!live()) return; owlSay('Siap-siap! 💞', 'happy', 0); countdown(token, begin); };
   if (hasHowto(type) && !seenHowto(type)) {
     owlSay('Baca cara mainnya dulu yaa, gampang kok 👇', 'happy', 0);
-    showHowto(stageEl, type, howtoOpts(type, hintText)).then(go);
+    showHowto(stageEl, type, howtoOpts(type, hintText, { duo: true, adu: !L })).then(go);
   } else go();
 }
 function trialClock(g, token) {
@@ -1569,7 +1619,7 @@ function onFinish(token, r) {
 }
 
 function endlessFinish(token, L, r) {
-  recordPlay().then((isNew) => { if (isNew) { refreshStreak(true); if (!pendingPlays()) notifyPlayed(); } }).catch(() => {});
+  catatHari();
   const old = bestScores()[L.type] || 0;
   const record = saveBest(L.type, r.score || 0);
   if (record) { sfx('win'); confetti(); owlSay(fill('{suara}!! Rekor baru! 🏆'), 'happy', 0); } else { sfx('lose'); owlSay(fill(pick(OWL_LOSE)), 'sad', 0); }
@@ -1584,7 +1634,7 @@ function endlessFinish(token, L, r) {
       <div class="score-big">${r.score || 0}<small>${unit}</small></div>
       <h2>${record ? 'Rekor baru! 🎉' : `Rekor kamu ${old} ${unit}`}</h2>
       <p class="detail">${esc(r.detail || '')}${record && old ? ` · rekor lama ${old}` : ''}</p>
-      ${(r.score || 0) > 0 ? shareBtn({ icon: TYPE_ICON[L.type], kicker: `${TYPE_NAME[L.type]} · Mode skor`, title: record ? `Rekor baru: ${r.score} ${unit}!` : `${r.score} ${unit}`, stars: null, sub: r.detail || '' }) : ''}
+      ${(r.score || 0) > 0 ? shareBtn({ jenis: 'skor', label: TYPE_NAME[L.type], judul: record ? `Rekor baru: ${r.score} ${unit}!` : `${r.score} ${unit}`, ket: r.detail || '', pose: 'sorak' }) : ''}
       <div class="modal-actions">
         <button class="btn ghost" data-go="map">🎯 Pilih game</button>
         <button class="btn" data-act="retry">Main lagi 🔁</button>
@@ -1594,20 +1644,16 @@ function endlessFinish(token, L, r) {
 }
 
 let resultL = null;
-// Kartu hasil buat dipamerin: disiapin pas layar hasil muncul, dibikin pas tombolnya dipencet
-let pendingShare = null;
-function shareBtn(o) {
-  const n = getNames(), css = getComputedStyle(document.documentElement);
-  const col = (v, d) => css.getPropertyValue(v).trim() || d;
-  pendingShare = {
-    brand: CONFIG.demo ? 'LOVE QUEST 💞' : `${n.pasangan} & ${n.pengirim}`.toUpperCase(),
-    faces: [getFace('pasangan'), getFace('pengirim')], names: [n.pasangan, n.pengirim],
-    colors: [col('--accent-light', '#ff9cc4'), col('--pink', '#ff6f9f'), col('--pink-deep', '#c2306f')],
-    footer: 'Main bareng di lovequest.id 💞', shareText: `${o.title} 💞 #LoveQuest`, ...o,
-  };
-  return '<button class="share-btn" type="button" data-share>📸 Pamer ke story</button>';
+// Tombol "Bagikan" di layar hasil: isinya disiapin pas layarnya muncul, gambarnya baru dibikin pas tombolnya dipencet (js/share.js)
+const PANAH = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7.5 8 12 3.6 16.5 8M5 12.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5.5"/></svg>';
+function bagikan(isi) {
+  const n = getNames(), c = getChars();
+  return import('./share.js').then((m) => m.lembarBagi(isi, { names: { pasangan: n.pasangan, pengirim: n.pengirim }, faces: { pasangan: getFace('pasangan'), pengirim: getFace('pengirim') }, emoji: { pasangan: c.pasangan.emoji, pengirim: c.pengirim.emoji } }, { toast, sfx })).catch(() => toast('Lagi nggak bisa dibuka, cek internet yaa'));
 }
-document.addEventListener('click', (e) => { if (!e.target.closest('[data-share]') || !pendingShare) return; sfx('click'); shareCard(pendingShare, { toast, sfx }); });
+const isiPesan = (L) => ({ tab: 'Pesannya', jenis: 'pesan', teks: fill(duoMsg(L)), label: `Pesan level ${L.num}`, dari: getNames().pengirim });
+let pendingShare = null;
+function shareBtn(...isi) { pendingShare = isi.filter(Boolean); return `<button class="share-btn" type="button" data-share>${PANAH}Bagikan</button>`; }
+document.addEventListener('click', (e) => { if (!e.target.closest('[data-share]') || !pendingShare) return; sfx('click'); bagikan(pendingShare); });
 function showTrackResult(L, r) {
   const next = r.win ? soloTrack(L.track, L.k + 1) : null;
   const stars = [0, 1, 2].map((k) => `<span class="star ${k < r.stars ? 'on' : ''}" style="animation-delay:${0.25 + k * 0.25}s">★</span>`).join('');
@@ -1617,7 +1663,7 @@ function showTrackResult(L, r) {
     <h2>${r.win ? `${TYPE_NAME[L.type]} level ${L.num} beres!` : 'Yahh, belum berhasil'}</h2>
     ${r.win ? `<div class="stars">${stars}</div>` : ''}
     <p class="detail">${esc(r.detail)}${r.win && !next ? ' · Semua level game ini udah tamat! 🏆' : ''}</p>
-    ${r.win ? shareBtn({ icon: TYPE_ICON[L.type], kicker: `${TYPE_NAME[L.type]} · Level ${L.num}`, title: 'Level beres!', stars: r.stars, sub: r.detail }) : ''}
+    ${r.win ? shareBtn({ jenis: 'skor', label: TYPE_NAME[L.type], judul: `Level ${L.num} beres!`, bintang: r.stars, ket: r.detail, pose: 'sorak' }) : ''}
     <div class="modal-actions">
       <button class="btn ghost" data-go="map">🎯 Pilih game</button>
       <button class="btn ${next ? 'ghost' : ''}" data-act="retry">🔁 Ulangi</button>
@@ -1652,7 +1698,7 @@ function showResult(L, r) {
       <div class="stars">${stars}</div>
       <p class="detail">${esc(r.detail)}</p>
       ${msg ? `<div class="love-note"><span class="from">💌 dari ${esc(getNames().pengirim)}</span>${esc(msg)}</div>` : ''}
-      ${shareBtn({ icon: TYPE_ICON[L.type], kicker: `${levelLabel(L)} · ${TYPE_NAME[L.type]}`, title: isLast ? 'Semua level tamat! 👑' : `${levelLabel(L)} selesai!`, stars: r.stars, sub: r.detail, note: msg || '' })}
+      ${shareBtn({ tab: 'Hasilnya', jenis: 'skor', label: TYPE_NAME[L.type], judul: isLast ? 'Semua level tamat!' : `${levelLabel(L)} beres!`, bintang: r.stars, ket: r.detail, pose: 'sorak' }, msg && { tab: 'Pesannya', jenis: 'pesan', teks: msg, label: `Pesan ${levelLabel(L)}`, dari: getNames().pengirim })}
       <div class="modal-actions">
         <button class="btn ghost" data-go="map">🗺️ Peta</button>
         <button class="btn ghost" data-act="retry">🔁 Ulangi</button>
@@ -1698,6 +1744,7 @@ modal.addEventListener('click', (e) => {
 function closeModal() { modal.classList.add('hidden'); }
 
 // ---------- Surat ----------
+$('#letter-share')?.addEventListener('click', () => { sfx('click'); bagikan({ jenis: 'surat', teks: fill(letterOf(letterNo)), buat: getNames().pasangan, dari: getNames().pengirim, label: CONFIG.showcase || CONFIG.demo ? 'Surat rahasia' : `Surat ${letterNo + 1} dari ${DUO_WORLDS.length}` }); });
 function renderLetter() {
   const wi = letterNo, no = $('#letter-no');
   no.hidden = Boolean(CONFIG.demo || CONFIG.showcase);
@@ -1709,6 +1756,7 @@ function renderLetter() {
     .join('');
   $('#letter-from').textContent = getNames().pengirim;
   $('#letter-photo').src = photoFor(null);
+  const balik = $('#letter-back'); if (balik) { balik.dataset.go = asalSurat; balik.textContent = asalSurat === 'memo' ? 'Ke koleksi' : 'Ke peta'; }
   $('#letter-caption').textContent = fill('{pasangan} & {pengirim} 💖');
   setTimeout(() => { confetti(140); sfx('win'); }, 300);
 }
@@ -1750,8 +1798,9 @@ function streakCard() {
   return `<div class="streak-card st ${d.litToday ? 'lit' : ''}">
     <div class="st-top"><span class="st-fire" aria-hidden="true">🔥</span><b>${d.count}</b><span class="st-lb">hari streak</span>
       <span class="st-who">${['pasangan', 'pengirim'].map((p) => `<i class="${d.today[p] ? 'ok' : ''}">${esc(NAME[p])}${d.today[p] ? ' ✓' : ''}</i>`).join('')}</span></div>
-    <div class="st-week">${d.week.map((w, i) => `<span class="${w.pasangan && w.pengirim ? 'both' : w.pasangan || w.pengirim ? 'one' : ''} ${i === 6 ? 'now' : ''}"><i></i><small>${i === 6 ? 'Ini' : dayName(w.day)}</small></span>`).join('')}</div>
+    <div class="st-week">${d.week.map((w, i) => `<span class="${w.pasangan && w.pengirim ? 'both' : w.beku ? 'beku' : w.pasangan || w.pengirim ? 'one' : ''} ${i === 6 ? 'now' : ''}"><i></i><small>${i === 6 ? 'Ini' : dayName(w.day)}</small></span>`).join('')}</div>
     <p class="streak-msg">${streakMessage(me, d)}</p>
+    ${barisSaver(saver, null)}
     ${!CONFIG.demo && (d.offline || pendingPlays()) ? '<p class="push-note">Lagi offline. Main hari ini udah kecatat, nanti kekirim sendiri pas online</p>' : ''}
     ${pushRow()}
   </div>`;
@@ -1762,6 +1811,8 @@ function renderStreak() {
     slot.hidden = !streakEnabled;
     if (streakEnabled) slot.innerHTML = streakCard();
   }
+  const darurat = $('#hm-selamat'), putus = getPlayer() && saver && streakData?.putus; // streak baru putus: tawarin nyelamatin di paling atas
+  if (darurat) { darurat.hidden = !putus; darurat.innerHTML = putus ? barisSaver(saver, putus) : ''; }
   const days = $('#hm-days'), first = streakData?.firstDay;
   if (days && first) { const n = Math.floor((Date.now() - new Date(`${first}T00:00:00+07:00`)) / 864e5) + 1; if (n > 0) days.textContent = `Hari ke-${n} main bareng`; }
   // di peta cukup pil kecil (kartu lengkapnya ada di beranda)
@@ -1782,13 +1833,16 @@ function toast(text) {
   toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
 }
 
+let saver = null; // Penyelamat Streak: { gratis, cadangan, hari, koin }
+initSaver({ sfx, toast, confetti, modal: (html) => { modal.querySelector('.modal-card').innerHTML = html; modal.classList.remove('hidden'); }, tutup: () => closeModal(), putus: () => streakData?.putus || null, segarkan: () => refreshStreak() });
 async function refreshStreak(justPlayed = false) {
   if (!streakEnabled) return;
   renderStreak();
   if (!getPlayer()) return;
   const before = streakData;
   try {
-    streakData = await loadStreak();
+    saver = await getSaver().catch(() => saver);
+    streakData = await loadStreak(saver?.hari || hariSelamat());
     streakError = false;
   } catch {
     streakError = true;

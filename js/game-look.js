@@ -9,16 +9,22 @@ export const GAME_COLOR = {
 };
 export const GAME_SUB = {
   bomb: 'Taruh bom, kabur, menang!', coop: 'Api & air, kerja sama', sumo: 'Dorong lawan keluar matras', math: 'Adu cepet ngitung', balloon: 'Terbang bareng, harus kompak',
-  race: 'Balapan motor', fight: 'Duel gelut', penalty: 'Tendang & jaga gawang', pillow: 'Lempar-lemparan bantal', cook: 'Masak & sajiin pesanan',
+  race: 'Balapan gokart', fight: 'Duel gelut', penalty: 'Tendang & jaga gawang', pillow: 'Lempar-lemparan bantal', cook: 'Masak & sajiin pesanan',
   fly: 'Tap buat terbang', runner: 'Lompatin rintangan', stack: 'Susun setinggi-tingginya', catch: 'Tangkap yang jatuh', timing: 'Tap pas di zona',
   simon: 'Ingat urutannya', memory: 'Cari kartu kembar', pop: 'Tap secepatnya', puzzle: 'Susun foto kalian', odd: 'Cari yang beda',
   throw: 'Lempar ke target', maze: 'Cari jalan keluar', quiz: 'Jawab soal tentang kalian',
   flyco: 'Terbang bareng', tebak: 'Seberapa kenal?', samaan: 'Jawaban kalian sama?', memoryco: 'Buka kartu gantian', simonco: 'Ingat urutan bareng',
-  popco: 'Skor dijumlah', catchco: 'Skor dijumlah', stackco: 'Skor dijumlah', throwco: 'Skor dijumlah',
+  popco: 'Tap paling banyak menang', catchco: 'Tangkap yang jatuh', stackco: 'Kue siapa paling tinggi', throwco: 'Lempar ke target',
   pictio: 'Gambar, pasangan nebak', draw: 'Gambar di udara', talk: 'Kartu obrolan',
 };
 const PALETTE = ['#ff5c8a', '#6c74ff', '#2fb3e6', '#ff9f1c', '#22b573', '#a66bff'];
 export const gameColor = (id) => GAME_COLOR[id] || PALETTE[[...String(id)].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
+
+// Sampul tiap game (img/g): difoto dari dunia 3D game-nya sendiri, karakternya polos biar cocok buat semua pasangan
+const SAMPUL = new Set(['balloon', 'bomb', 'catchco', 'cook', 'coop', 'fight', 'fly', 'math', 'memory', 'odd', 'penalty', 'pictio', 'pillow', 'popco', 'puzzle', 'race', 'samaan', 'simonco', 'stackco', 'sumo', 'talk', 'tebak', 'throwco']);
+const SAMA = { flyco: 'fly', memoryco: 'memory', pop: 'popco', catch: 'catchco', stack: 'stackco', throw: 'throwco', simon: 'simonco', draw: 'pictio' };
+/** gambar sampul game; kalau belum ada sampulnya: pakai emoji cadangannya */
+export const sampul = (id, cadangan = '', segera = false) => { const k = SAMA[id] || id; return SAMPUL.has(k) ? `<img class="smp" src="/img/g/${k}.webp" alt="" width="480" height="360" ${segera ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" draggable="false">` : cadangan; };
 
 // attr = atribut data-* buat tombolnya (yang dipakai click handler)
 export function gameTile({ id, attr, icon, name, sub, tag, disabled }) {

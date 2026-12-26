@@ -10,6 +10,8 @@ const METRIC = {
   coop: { val: (r) => r.levels, fmt: (v) => `${v} level` },
   puzzle: { val: (r) => r.secs, fmt: (v) => `${v} detik`, low: true },
   tebak: { val: (r) => r.score, fmt: (v) => `${v} cocok` },
+  samaan: { val: (r) => r.score, fmt: (v) => `${v} samaan` },
+  simonco: { val: (r) => r.len, fmt: (v) => `${v} nada` },
 };
 export const isTeam = (game) => Boolean(METRIC[game]);
 const other = (role) => (role === 'pasangan' ? 'pengirim' : 'pasangan');

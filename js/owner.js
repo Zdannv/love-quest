@@ -141,7 +141,7 @@ function renderSettings() {
       <div class="grid3"><label>Jam layanan<input name="hours" value="${esc(c.hours || '')}"></label><label>Instagram<input name="instagram" value="${esc(c.instagram || '')}" placeholder="@lovequest.id"></label><label>TikTok<input name="tiktok" value="${esc(c.tiktok || '')}" placeholder="@lovequest.id"></label></div>
       <button class="btn small-btn">Simpan kontak</button></form>
     <form class="set-group" data-set="announcement"><h4>📢 Pengumuman</h4>
-      <label>Teks (kosongin buat matiin)<input name="text" maxlength="140" value="${esc(a.text || '')}" placeholder="contoh: Fitur baru: menu Kenangan! 🏆"></label>
+      <label>Teks (kosongin buat matiin)<input name="text" maxlength="140" value="${esc(a.text || '')}" placeholder="contoh: Fitur baru: menu Koleksi! 🏆"></label>
       <div class="grid2"><label>Tampil di<select name="where"><option value="both" ${a.where === 'both' ? 'selected' : ''}>Landing & game</option><option value="landing" ${a.where === 'landing' ? 'selected' : ''}>Landing aja</option><option value="game" ${a.where === 'game' ? 'selected' : ''}>Game pasangan aja</option></select></label><label>Sampai (opsional, WIB)<input type="datetime-local" name="until" value="${a.until ? wibInput(new Date(a.until)) : ''}"></label></div>
       <button class="btn small-btn">Simpan pengumuman</button></form>
     <form class="set-group" data-set="testimonials"><h4>💬 Testimoni</h4>

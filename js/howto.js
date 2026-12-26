@@ -24,7 +24,7 @@ export const HOWTO = {
   fight: { goal: 'Kalahin lawannya', steps: [S('btn', 'Tombol kiri buat jalan, kanan buat pukul / tendang', 'A D · J pukul · K tendang', 'A D jalan, J pukul, K tendang'), S('hold', 'Tahan 🛡️ buat nangkis', 'L / ↓', 'Tahan L buat nangkis'), S('star', 'Bar kuning penuh? Pencet 💖 buat jurus!', 'Spasi', 'Bar kuning penuh? Tekan Spasi buat jurus!')] },
   penalty: { goal: 'Cetak gol & tepis tendangan', steps: [S('flick', 'Nendang: tarik dari bola ke arah gawang'), S('ok', 'Tarik makin jauh = bola makin tinggi'), S('tap', 'Jaga gawang: tap kotak buat lompat ke situ')] },
   pillow: { goal: 'Lempar bantal ke lawan', steps: [S('stick', 'Geser joystick buat jalan', 'W A S D', 'Jalan pakai W A S D / panah'), S('btn', 'Pencet Lempar, bantalnya otomatis ngarah ke lawan', 'Spasi', 'Lempar bantal (otomatis ngarah) · K buat ngebut'), S('ok', 'Sembunyi di balik kasur & sofa')] },
-  cook: { goal: 'Sajiin pesanan pelanggan', steps: [S('stick', 'Geser joystick buat jalan', 'W A S D', 'Jalan pakai W A S D / panah'), S('btn', 'Pencet ✋ buat ambil / taruh bahan', 'Spasi', 'Ambil / taruh bahan · tahan K buat motong'), S('ok', 'Potong / masak, terus antar ke 🛎️ SAJI. Ikutin panah 👇')] },
+  cook: { goal: 'Sajiin pesanan pelanggan', steps: [S('stick', 'Geser joystick buat jalan', 'W A S D', 'Jalan pakai W A S D / panah'), S('btn', 'Pencet ✋ buat ambil / taruh', 'Spasi', 'Ambil / taruh · tahan K buat motong'), S('ok', 'Taruh piring di meja, isi bahannya, terus antar ke 🛎️ SAJI')] },
   bomb: { goal: 'Ledakin lawan pakai bom', steps: [S('stick', 'Geser joystick buat jalan', 'W A S D', 'Jalan pakai W A S D / panah'), S('btn', 'Pencet 💣 buat taruh bom, terus kabur! Bom bisa kamu lewatin', 'Spasi', 'Taruh bom, terus kabur! Bom bisa kamu lewatin'), S('star', 'Peti spesial: 🧨 ledakin 1 baris · ❄️ bekuin lawan · 🛡️ perisai · 🎁 power-up')] },
   balloon: { goal: 'Terbangin balon sejauh-jauhnya', steps: [S('hold', 'Tahan 🔥 kiri & kanan bareng = balon naik lurus', 'A + D / Spasi', 'Tahan A & D (atau Spasi) = naik lurus'), S('swap', 'Cuma satu yang nyala = balonnya miring & geser'), S('no', 'Hindari ⛈️ awan petir & 🐦 burung, ambil 💖')] },
   sumo: { goal: 'Dorong lawan keluar dari matras', steps: [S('stick', 'Geser joystick buat jalan (licin, ada momentumnya!)', 'W A S D', 'Jalan pakai W A S D / panah'), S('btn', 'Pencet 💥 Seruduk buat dorong kenceng', 'Spasi', 'Seruduk buat dorong kenceng'), S('star', 'Matrasnya mengecil! Ambil 🍔 biar berat, 🌶️ biar seruduk tanpa jeda')] },
@@ -36,11 +36,23 @@ const DUO = {
   balloon: { goal: 'Terbang bareng, harus kompak!', steps: [S('hold', 'Kamu pegang SATU pembakar 🔥 (kiri atau kanan)', 'Spasi'), S('heart', 'Nyalain bareng pasanganmu = naik lurus. Sendiri = miring'), S('no', 'Hindari ⛈️ & 🐦, makin jauh makin cepet')] },
   math: { goal: 'Duluan jawab bener = dapet poin', steps: [S('eye', 'Soalnya sama di HP kalian berdua'), S('tap', 'Tap jawaban yang bener secepetnya'), S('no', 'Salah = nggak bisa jawab soal itu lagi. 10 soal, makin susah!')] },
   coop: { goal: 'Bawa dua-duanya sampai rumah', steps: [S('btn', '◀ ▶ jalan, ⬆️ lompat', 'A D · W / Spasi', 'A D jalan, W / Spasi lompat'), S('heart', 'Kamu gerakin karaktermu, pasanganmu gerakin punyanya'), S('ok', 'Injek tombol buat bukain jalan pasanganmu')] },
+  cook: { goal: 'Satu motong, satu masak, saji bareng', steps: [S('stick', 'Joystick buat jalan, tombol Ambil buat ambil & taruh', 'W A S D · Spasi', 'W A S D jalan, Spasi ambil & taruh'), S('heart', 'Taruh piring di meja, isi bareng: satu motong, satu masak'), S('clock', 'Lengkap? Antar ke 🛎️ SAJI sampai targetnya kekejar, sebelum waktunya habis')] },
+  fly: { goal: 'Terbang lebih jauh dari dia', steps: [S('tap', 'Tap buat naik, lepas buat turun', 'Spasi / ↑', 'Tekan buat naik, lepas buat turun'), S('heart', 'Jatuh duluan? Kamu nonton dia & bisa kirim semangat'), S('star', 'Lewat 5 tiang lagi setelah dia jatuh = menang')] },
+  flyco: { goal: 'Kumpulin tiang berdua', steps: [S('tap', 'Tap buat naik, lepas buat turun', 'Spasi / ↑', 'Tekan buat naik, lepas buat turun'), S('heart', 'Tiang yang kalian lewatin dijumlah'), S('ok', 'Ada yang jatuh? Yang satunya lanjutin buat berdua')] },
+  race: { goal: 'Duluan nyampe finish', steps: [S('hold', 'Tahan jari di layar = ngebut', '↑ / Spasi', 'Tahan buat ngebut'), S('swipe', 'Geser kiri-kanan buat nyetir', '← →', 'Nyetir kiri-kanan, hindari mobil'), S('heart', 'Jalannya sama persis di HP kalian berdua')] },
+  puzzle: { goal: 'Susun foto kalian bareng-bareng', steps: [S('tap2', 'Tap 2 kepingan buat tukar tempat'), S('heart', 'Papannya satu, kalian mindahin barengan'), S('hold', 'Tahan tombol 👀 buat intip fotonya')] },
+  simon: { goal: 'Ingat urutannya, ulang gantian', steps: [S('eye', 'Perhatiin urutan tombol yang nyala'), S('swap', 'Ngulangnya gantian: satu kamu, satu dia'), S('no', 'Nyawanya berdua, salah 3x selesai')] },
+  odd: { goal: 'Cari satu yang beda', steps: [S('eye', 'Gambarnya sama di HP kalian berdua'), S('tap', 'Tap yang beda sendiri secepetnya'), S('no', 'Salah tap = rugi waktu')] },
   memory: { goal: 'Kumpulin pasangan kartu terbanyak', steps: [S('tap2', 'Giliranmu: tap 2 kartu'), S('ok', 'Kembar = dapet poin & jalan lagi'), S('heart', 'Nggak kembar = gantian pasanganmu')] },
 };
+// Main bareng yang skornya sendiri-sendiri: di level dijumlah, di Main Terus diadu
+const SKOR = ['popco', 'catchco', 'stackco', 'throwco'];
+const skorDuo = (type, adu) => { const H = HOWTO[base(type)]; return { goal: H.goal, steps: [...H.steps.slice(0, 2), S('heart', adu ? 'Skor kalian diadu, paling banyak menang' : 'Skor kalian dijumlah, kejar targetnya bareng')] }; };
 const base = (t) => (HOWTO[t] ? t : t.replace(/co$/, ''));
 export const hasHowto = (type) => Boolean(HOWTO[base(type)]);
-const KEY = (type) => `lq-howto-${base(type)}`;
+// Cara mainnya berubah banyak → naikin angkanya biar kartunya muncul sekali lagi
+const BARU = { cook: 3 };
+const KEY = (type) => `lq-howto-${base(type)}${BARU[base(type)] || ''}`;
 export const seenHowto = (type) => { try { return Boolean(localStorage.getItem(KEY(type))); } catch { return true; } };
 
 const ICON = { ok: '✅', no: '🚫', star: '⭐', clock: '⏱️', eye: '👀', heart: '💞', swap: '🔄' };
@@ -56,7 +68,7 @@ const word = (t, desk) => (desk ? t.replace(/\bTap\b/g, 'Klik').replace(/\btap\b
 
 // Tampilkan kartu. opts: { name, icon, color, mission, duo, waitPeer } → Promise selesai pas pemain pencet tombol
 export function showHowto(stage, type, opts = {}) {
-  const H = (opts.duo && DUO[base(type)]) || HOWTO[base(type)];
+  const H = opts.duo && SKOR.includes(type) ? skorDuo(type, opts.adu) : (opts.duo && (DUO[type] || DUO[base(type)])) || HOWTO[base(type)];
   if (!H) return Promise.resolve();
   const desk = isDesktop();
   const el = document.createElement('div');

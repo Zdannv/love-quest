@@ -1,5 +1,5 @@
-// Halaman Kenangan: lencana yang kebuka sendiri + linimasa kecil. Semua dihitung dari data yang udah ada di HP
-// (progres level, streak, main berdua, Deep Talk, peliharaan, rekor), jadi nggak nambah kuota server.
+// Halaman Koleksi: semua pesan & surat yang udah kebuka (bisa dibaca lagi), lencana, dan papan skor berdua.
+// Semua dihitung dari data yang udah ada di HP (progres level, streak, main berdua, Deep Talk, peliharaan, rekor), jadi nggak nambah kuota server.
 import { esc } from './util.js';
 import { getStats } from './stats.js';
 
@@ -32,68 +32,72 @@ function badges(c) {
 }
 
 const fmtDay = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+const IKON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7.5 8 12 3.6 16.5 8M5 12.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5.5"/></svg>';
 
 // Papan skor berdua: total menang tiap orang + per game (data dari server, diisi belakangan)
 // all = { sumo: { pasangan, pengirim, draw }, ... } · names/faces/icons/gameName dari main.js
-export function renderH2H(el, all, { names, faces, icon, gameName }) {
+export function renderH2H(el, all, { names, faces, icon, gameName, bagikan, sfx, bukaGame }) {
   if (!el) return;
   const games = Object.entries(all).filter(([, g]) => g.pasangan + g.pengirim + g.draw > 0).sort((a, b) => (b[1].pasangan + b[1].pengirim) - (a[1].pasangan + a[1].pengirim));
   const A = games.reduce((s, [, g]) => s + g.pasangan, 0), Bn = games.reduce((s, [, g]) => s + g.pengirim, 0), D = games.reduce((s, [, g]) => s + g.draw, 0);
   const ava = (r) => `<span class="h2h-ava ${(r === 'pasangan' ? A > Bn : Bn > A) ? 'lead' : ''}">${faces[r] ? `<img src="${esc(faces[r])}" alt="">` : '💖'}</span>`;
-  el.hidden = false;
   el.innerHTML = `
-    <h3 class="mem-h">Papan skor berdua 🏆</h3>
     <div class="h2h-top">
-      <div class="h2h-side">${ava('pasangan')}<b>${esc(names.pasangan)}</b><em>${A}</em></div>
-      <div class="h2h-mid"><small>menang</small><b>VS</b>${D ? `<small>seri ${D}</small>` : ''}</div>
-      <div class="h2h-side">${ava('pengirim')}<b>${esc(names.pengirim)}</b><em>${Bn}</em></div>
+      <div class="h2h-side">${ava('pasangan')}<em>${A}</em><b>${esc(names.pasangan)}</b></div>
+      <div class="h2h-mid"><b>${!games.length ? 'VS' : A === Bn ? 'Imbang' : 'Unggul'}</b>${!games.length ? '' : `<small>${A === Bn ? (D ? `seri ${D}x` : 'sama kuat') : `${Math.abs(A - Bn)} kemenangan`}</small>`}</div>
+      <div class="h2h-side">${ava('pengirim')}<em>${Bn}</em><b>${esc(names.pengirim)}</b></div>
     </div>
     ${games.length ? `<div class="h2h-list">${games.map(([k, g]) => {
       const tot = Math.max(1, g.pasangan + g.pengirim);
-      return `<div class="h2h-row"><span class="h2h-gi">${icon(k)}</span><span class="h2h-gn">${esc(gameName(k))}</span>
-        <span class="h2h-bar"><i style="width:${(g.pasangan / tot) * 100}%"></i></span><span class="h2h-sc">${g.pasangan}–${g.pengirim}</span></div>`;
-    }).join('')}</div>` : '<p class="mem-empty">Belum ada duel. Main Sumo, Adu Hitung, atau Bom Cinta berdua, nanti skornya kecatat di sini 😆</p>'}`;
+      return `<button type="button" class="h2h-row" data-h2h-game="${esc(k)}"><span class="h2h-gi">${icon(k)}</span><span class="h2h-gn">${esc(gameName(k))}</span>
+        <span class="h2h-bar"><i style="width:${(g.pasangan / tot) * 100}%"></i></span><span class="h2h-sc">${g.pasangan} – ${g.pengirim}</span></button>`;
+    }).join('')}</div><button type="button" class="btn kl-bagi" data-h2h-bagi>${IKON}Bagikan papan skor</button>` : '<p class="kl-kosong">Belum ada duel. Main bareng dulu, nanti skornya kecatat di sini.</p>'}`;
+  el.querySelectorAll('[data-h2h-game]').forEach((b) => b.addEventListener('click', () => { sfx?.('pop'); bukaGame?.(b.dataset.h2hGame, all[b.dataset.h2hGame]); }));
+  el.querySelector('[data-h2h-bagi]')?.addEventListener('click', () => { sfx?.('click'); bagikan({ jenis: 'papan', judul: A === Bn ? 'Imbang terus!' : `${A > Bn ? names.pasangan : names.pengirim} unggul!`, skor: [A, Bn], pose: A === Bn ? 'peluk' : A > Bn ? 'menang-f' : 'menang-m', game: games.map(([k, g]) => ({ nama: gameName(k), a: g.pasangan, b: g.pengirim })) }); });
 }
 
-export function renderMemories(root, c) {
-  const B = badges(c), got = B.filter((b) => b.ok).length, st = getStats();
+let tab = 'pesan';
+export function renderKoleksi(root, c, alat) {
+  const { sfx, bagikan, main } = alat;
+  const B = badges(c), got = B.filter((b) => b.ok), st = getStats(), P = c.pesan, buka = P.filter((p) => p.ok), S = c.surat, sb = S.filter((s) => s.open);
   const first = [c.streak.firstDay, st.first].filter(Boolean).sort()[0];
-  const daysSince = first ? Math.max(1, Math.round((Date.now() - new Date(`${first}T00:00:00+07:00`)) / 864e5) + 1) : 1;
-  const face = (src, em) => (src ? `<img src="${esc(src)}" alt="">` : `<span>${em}</span>`);
-  // linimasa: pencapaian yang udah kebuka, terbaru di atas (urut tingkat kesulitan)
-  const tl = [
-    first && { ic: '🎁', t: 'Pertama buka Love Quest', d: fmtDay(first) },
-    c.levelsDone && { ic: '🗺️', t: `${c.levelsDone} level petualangan selesai`, d: `${c.stars} bintang terkumpul` },
-    c.streak.bothDays && { ic: '🔥', t: `${c.streak.bothDays} hari main berdua`, d: `streak terpanjang ${c.streak.longest} hari` },
-    st.duoGames && { ic: '💞', t: `${st.duoGames} game dimainin berdua`, d: `${st.duoWins} kali menang` },
-    st.talkCards && { ic: '💬', t: `${st.talkCards} kartu Deep Talk dibuka`, d: 'obrolan dari hati ke hati' },
-    st.pet?.kind && { ic: '🐾', t: `${esc(st.pet.name || 'Peliharaan')} udah level ${st.pet.lvl || 1}`, d: 'dirawat berdua' },
+  const hari = first ? Math.max(1, Math.floor((Date.now() - new Date(`${first}T00:00:00+07:00`)) / 864e5) + 1) : 1;
+  const TAB = [['pesan', '💬', 'Pesan', buka.length, P.length], ['surat', '💌', 'Surat', sb.length, S.length], ['lencana', '🏅', 'Lencana', got.length, B.length], ['skor', '🏆', 'Skor', st.duoGames, null]];
+  const isiPesan = () => {
+    if (!buka.length) return `<div class="kl-awal"><span aria-hidden="true">💬</span><b>Belum ada pesan yang kebuka</b><p>Tiap level yang kalian beresin ngebuka satu pesan dari ${esc(c.names.pengirim)}.</p><button type="button" class="btn" data-kl-main>Main level 1</button></div>`;
+    return c.worlds.map((w, wi) => {
+      const di = P.filter((p) => p.world === wi), ok = di.filter((p) => p.ok), sisa = di.length - ok.length; if (!ok.length) return '';
+      return `<h3 class="kl-h">${esc(w.name)}<small>${ok.length}/${di.length}</small></h3><div class="kl-pesan">${ok.map((p) => `<button type="button" class="kl-note" data-kl-pesan="${p.num}" style="--c:${['#fff1b8', '#ffdbe7', '#dff0ff', '#e6dcff', '#d9f5e2'][p.num % 5]};--r:${[-1.4, 1.1, -0.6, 1.6, 0.4][p.num % 5]}deg"><small>Level ${p.num}</small><span>${esc(p.teks)}</span></button>`).join('')}${sisa ? `<div class="kl-sisa"><b>${sisa} pesan lagi</b><small>nunggu di dunia ini</small></div>` : ''}</div>`;
+    }).join('') + (c.contoh ? '<button type="button" class="btn kl-lanjut" data-paket>Tulis pesan versi kalian</button>' : c.duoDone < c.duoTotal ? '<button type="button" class="btn kl-lanjut" data-kl-main>Buka pesan berikutnya</button>' : '');
+  };
+  const isiSurat = () => `<div class="kl-surat">${S.map((s) => (s.open ? `<button type="button" class="kl-amplop ${s.read ? '' : 'baru'}" data-go="letter" data-letter="${s.wi}"><i aria-hidden="true"></i><b>Surat ${s.wi + 1}</b><small>${s.read ? esc(s.world) : 'Belum dibaca'}</small></button>` : `<div class="kl-amplop kunci"><i aria-hidden="true"></i><b>Surat ${s.wi + 1}</b><small>Beresin level ${s.level}</small></div>`)).join('')}</div>`;
+  const isiLencana = () => [...new Set(B.map((b) => b.group))].map((g) => `<h3 class="kl-h">${g}<small>${B.filter((b) => b.group === g && b.ok).length}/${B.filter((b) => b.group === g).length}</small></h3><div class="kl-lencana">${B.map((b, i) => [b, i]).filter(([b]) => b.group === g).map(([b, i]) => `<${b.ok ? `button type="button" data-kl-lencana="${i}"` : 'div'} class="kl-l ${b.ok ? 'ok' : ''}"><i>${b.icon}</i><b>${esc(b.title)}</b><small>${esc(b.desc)}</small>${b.ok ? '' : `<span class="kl-bar"><u style="width:${Math.round((b.cur / b.goal) * 100)}%"></u></span><em>${b.cur}/${b.goal}</em>`}</${b.ok ? 'button' : 'div'}>`).join('')}</div>`).join('');
+  const jalan = [
+    first && ['🎁', 'Pertama buka Love Quest', fmtDay(first)], c.levelsDone && ['🗺️', `${c.levelsDone} level petualangan`, `${c.stars} bintang kekumpul`], c.streak.bothDays && ['🔥', `${c.streak.bothDays} hari main berdua`, `streak terpanjang ${c.streak.longest} hari`],
+    st.duoGames && ['🎮', `${st.duoGames} game dimainin berdua`, `${st.duoWins} kali menang`], st.talkCards && ['💬', `${st.talkCards} kartu Deep Talk`, 'udah dibuka'], st.pet?.kind && ['🐾', `${esc(st.pet.name || 'Peliharaan')} level ${st.pet.lvl || 1}`, 'dirawat berdua'],
   ].filter(Boolean);
-  const groups = [...new Set(B.map((b) => b.group))];
+  const isiSkor = () => `<section class="h2h-board" id="mem-h2h"><p class="kl-kosong">Lagi ngambil skor…</p></section><h3 class="kl-h">Riwayat main</h3><div class="rw-list" id="mem-riw"></div>${jalan.length ? `<h3 class="kl-h">Perjalanan kalian</h3><ol class="kl-jalan">${jalan.map(([i, t, d]) => `<li><span aria-hidden="true">${i}</span><div><b>${t}</b><small>${d}</small></div></li>`).join('')}</ol>` : ''}`;
   root.innerHTML = `
-    <div class="mem-hero">
-      <div class="mem-faces">${face(c.faces.pasangan, c.names.pasanganEmoji)}<b>💖</b>${face(c.faces.pengirim, c.names.pengirimEmoji)}</div>
-      <small>${esc(c.names.pasangan)} &amp; ${esc(c.names.pengirim)}</small>
-      <div class="mem-day">Hari ke-<b>${daysSince}</b></div>
-      <p>main Love Quest bareng</p>
-      <div class="mem-strip">
-        <div><b>${got}</b><small>/ ${B.length} lencana</small></div>
-        <div><b>${c.stars}</b><small>bintang</small></div>
-        <div><b>${c.streak.longest}</b><small>streak terlama</small></div>
-      </div>
-    </div>
-    <div class="mem-prog"><i style="width:${Math.round((got / B.length) * 100)}%"></i></div>
-    <section class="h2h-board" id="mem-h2h" hidden></section>
-    ${groups.map((g) => `
-      <h3 class="mem-h">${g}</h3>
-      <div class="mem-grid">${B.filter((b) => b.group === g).map((b) => `
-        <div class="badge ${b.ok ? 'ok' : ''}">
-          <span class="bd-ic">${b.icon}</span>
-          <b>${esc(b.title)}</b>
-          <small>${esc(b.desc)}</small>
-          ${b.ok ? '<em>✓ kebuka</em>' : `<span class="bd-bar"><i style="width:${Math.round((b.cur / b.goal) * 100)}%"></i></span><em class="lk">${b.cur}/${b.goal}</em>`}
-        </div>`).join('')}</div>`).join('')}
-    <h3 class="mem-h">Perjalanan kita</h3>
-    ${tl.length ? `<ol class="mem-tl">${tl.map((x) => `<li><span>${x.ic}</span><div><b>${x.t}</b><small>${x.d}</small></div></li>`).join('')}</ol>` : '<p class="mem-empty">Mainin satu level dulu, nanti perjalanan kalian muncul di sini 💖</p>'}
-    <p class="mem-tip">📸 Screenshot halaman ini terus pamerin ke story, tag pasanganmu!</p>`;
+    <div class="kl-hero"><div><b>Hari ke-${hari}</b><small>${esc(c.names.pasangan)} &amp; ${esc(c.names.pengirim)}</small></div><span class="kl-foto" id="kl-foto" aria-hidden="true"></span></div>
+    <div class="kl-tab" role="tablist">${TAB.map(([id, ic, t, n, m]) => `<button type="button" role="tab" data-kl-tab="${id}"><i aria-hidden="true">${ic}</i><b>${t}</b><small>${n}${m ? `/${m}` : ' game'}</small></button>`).join('')}</div>
+    <div class="kl-isi" id="kl-isi"></div>`;
+  const pasang = () => { root.querySelectorAll('[data-kl-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.klTab === tab)); const isi = root.querySelector('#kl-isi'); isi.innerHTML = { pesan: isiPesan, surat: isiSurat, lencana: isiLencana, skor: isiSkor }[tab](); isi.dataset.tab = tab; if (tab === 'skor') alat.isiSkor?.(); };
+  pasang();
+  import('./layar3d.js').then((L) => L.foto('peluk', 700, 560)).then((f) => { const h = root.querySelector('#kl-foto'); if (!h) return; if (f) { const k = document.createElement('canvas'); k.width = f.width; k.height = f.height; k.getContext('2d').drawImage(f, 0, 0); h.replaceChildren(k); } else h.innerHTML = ['pasangan', 'pengirim'].map((r) => (c.faces[r] ? `<img src="${esc(c.faces[r])}" alt="">` : `<u>${c.names[`${r}Emoji`]}</u>`)).join(''); }).catch(() => {});
+  root.onclick = (e) => {
+    const t = e.target.closest('[data-kl-tab]'), p = e.target.closest('[data-kl-pesan]'), l = e.target.closest('[data-kl-lencana]');
+    if (t && t.dataset.klTab !== tab) { sfx('click'); tab = t.dataset.klTab; pasang(); } else if (e.target.closest('[data-kl-main]')) main();
+    else if (p) { sfx('pop'); bacaPesan(buka, buka.findIndex((x) => x.num === +p.dataset.klPesan), c.names.pengirim, { sfx, bagikan }); }
+    else if (l) { sfx('pop'); const b = B[+l.dataset.klLencana]; bagikan({ jenis: 'lencana', icon: b.icon, judul: b.title, ket: b.desc, pose: 'sorak' }); }
+  };
+}
+
+// Pesan yang udah kebuka dibaca lagi: bisa digeser ke pesan sebelum / sesudahnya & dibagiin
+function bacaPesan(daftar, i, dari, { sfx, bagikan }) {
+  const el = document.createElement('div'); el.className = 'kl-ov'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); document.body.appendChild(el);
+  const tutup = () => { el.classList.remove('show'); document.removeEventListener('keydown', kunci); setTimeout(() => el.remove(), 220); }, kunci = (e) => { if (e.key === 'Escape') tutup(); else if (e.key === 'ArrowLeft') geser(-1); else if (e.key === 'ArrowRight') geser(1); }, geser = (d) => { const n = i + d; if (n < 0 || n >= daftar.length) return; i = n; sfx('flip'); isi(); };
+  const isi = () => { const p = daftar[i]; el.innerHTML = `<div class="kl-baca" style="--c:${['#fff1b8', '#ffdbe7', '#dff0ff', '#e6dcff', '#d9f5e2'][p.num % 5]}"><small>Level ${p.num} · ${esc(p.game)}</small><p>${esc(p.teks)}</p><em>dari ${esc(dari)}</em></div>
+    <div class="kl-aksi"><button type="button" data-d="-1" aria-label="Pesan sebelumnya" ${i ? '' : 'disabled'}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button><button type="button" class="btn" data-bagi>${IKON}Bagikan</button><button type="button" data-d="1" aria-label="Pesan berikutnya" ${i < daftar.length - 1 ? '' : 'disabled'}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></button></div><button type="button" class="kl-tutup">Tutup</button>`; };
+  isi(); setTimeout(() => el.classList.add('show'), 20); document.addEventListener('keydown', kunci);
+  el.addEventListener('click', (e) => { const d = e.target.closest('[data-d]'); if (d) geser(+d.dataset.d); else if (e.target.closest('[data-bagi]')) { sfx('click'); const p = daftar[i]; tutup(); bagikan({ jenis: 'pesan', teks: p.teks, label: `Pesan level ${p.num}`, dari }); } else if (e.target === el || e.target.closest('.kl-tutup')) { sfx('click'); tutup(); } });
 }

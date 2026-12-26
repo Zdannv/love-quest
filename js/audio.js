@@ -121,7 +121,7 @@ const player = createPlayer(
 let musicHold = false; // lagi ada video yang diputar → lagu latar diem dulu
 
 // Lagu khusus tiap game (audio/lagu/*.mp3, daftar di js/lagu-data.js). Selama game, lagu pilihan pasangan istirahat dulu.
-const GM = 0.8, SAMA = { tebak: 'quiz', flyco: 'fly', memoryco: 'memory', simonco: 'simon', popco: 'pop', catchco: 'catch', stackco: 'stack', throwco: 'throw' };
+const GM = 0.8, SAMA = { pictio: 'quiz', tebak: 'quiz', flyco: 'fly', memoryco: 'memory', simonco: 'simon', popco: 'pop', catchco: 'catch', stackco: 'stack', throwco: 'throw' };
 let gameGain = null, game = null; // game = { id, buf, src, mulai, posisi }
 const simpan = new Map();
 const muatLagu = (id) => { if (!simpan.has(id)) { simpan.set(id, fetch(`/audio/lagu/${id}.mp3?v=${VERSI}`).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); })); simpan.get(id).catch(() => simpan.delete(id)); if (simpan.size > 4) simpan.delete(simpan.keys().next().value); } return simpan.get(id); };

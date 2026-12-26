@@ -82,24 +82,76 @@ async function save(s) {
 }
 
 const WHO = () => whoAmI() || 'pasangan';
+// ---------- Data bareng selain peliharaannya: riwayat skor, koin dari main game, penyelamat streak ----------
+// Selalu ambil yang terbaru → ubah → simpan, terus dicek lagi sebentar kemudian: kalau HP satunya nyimpen barengan & punya kita ketimpa,
+// ditulis ulang. Jadi fn harus aman dipanggil dua kali (balikin false kalau udah kecatat).
+const pakaiHP = SIM || !url || !CONFIG.slug;
+async function baca() {
+  if (pakaiHP) { try { return decay(JSON.parse(localStorage.getItem(LOCAL)) || fresh()); } catch { return fresh(); } }
+  return decay((await rpc('pet_get', {})) || fresh());
+}
+async function tulis(s) {
+  if (s.riw && JSON.stringify(s).length > 17000) s.riw = s.riw.slice(0, 12); // batas server 20.000 huruf
+  if (!pakaiHP && (await rpc('pet_save', { p_state: s })) === false) throw new Error('nggak kesimpen');
+  try { localStorage.setItem(LOCAL, JSON.stringify(s)); } catch {}
+}
+let antre = Promise.resolve();
+function ubah(fn, ada) {
+  const kerja = antre.then(async () => { const s = await baca(); if (fn(s) === false) return { s, ok: false }; await tulis(s); return { s, ok: true }; });
+  antre = kerja.catch(() => {});
+  if (!pakaiHP) kerja.then(({ ok }) => { if (ok) setTimeout(() => { antre = antre.then(async () => { const s = await baca(); if (!ada(s) && fn(s) !== false) await tulis(s); }).catch(() => {}); }, 1500 + Math.random() * 900); }).catch(() => {});
+  return kerja;
+}
 // Koin dari tantangan harian (masuk ke dompet bareng). Sekalian nyatet berapa misi hari ini yang udah beres per orang,
 // biar HP pasangan bisa nampilin "Dia udah 2/3 hari ini".
-export async function grantCoins(n, { done } = {}) {
-  const s = await load();
-  s.coins = (s.coins || 0) + n;
-  if (done != null) { if (s.dq?.d !== today()) s.dq = { d: today() }; s.dq[WHO()] = done; }
-  await save(s);
+export function grantCoins(n, { done } = {}) {
+  const w = WHO(), d = today(), udah = (s) => s.dq?.d === d && (s.dq[w] || 0) >= done;
+  return ubah((s) => {
+    if (done != null) { if (udah(s)) return false; if (s.dq?.d !== d) s.dq = { d }; s.dq[w] = done; }
+    s.coins = (s.coins || 0) + n;
+  }, (s) => done == null || udah(s));
 }
-// Papan skor berdua (disimpen di data bareng). Yang nulis cuma HP pemenang (seri: HP "pasangan"), biar nggak dobel.
-// nonce = seed pertandingan, biar HP yang kalah tau kemenangan lawan udah kecatat apa belum.
-export async function recordH2H(game, result, nonce) {
-  const s = await load();
-  s.h2h ||= {};
-  const g = (s.h2h[game] ||= { pasangan: 0, pengirim: 0, draw: 0 });
-  if (result === 'draw') g.draw++; else g[WHO()]++;
-  g.last = nonce; g.at = Date.now();
-  await save(s);
-  return s.h2h;
+// Hasil main berdua: papan skor (duel), riwayat, & koin. Yang nulis cuma satu HP (pemenang; seri / satu tim: HP "pasangan"), biar nggak dobel.
+// id = nomor pertandingan (sama di dua HP), biar HP satunya tau udah kecatat apa belum.
+export const KOIN_MAIN = 3, KOIN_LEVEL = 5, KOIN_MAKS = 40; // koin dari main game: maks segini sehari
+const RIWAYAT = 40, SAKU = { pasangan: 'f', pengirim: 'm', draw: 'd' };
+export async function recordMatch({ id, game, menang = null, judul = '', detail = '', level = null, nomor = 0, bintang = 0, papan = false }) {
+  const i = String(id), d = today(), t = Math.round(Date.now() / 1000), ada = (s) => (s.riw || []).some((e) => e.i === i);
+  const { s } = await ubah((s) => {
+    if (ada(s)) return false;
+    if (papan && menang) { const g = ((s.h2h ||= {})[game] ||= { pasangan: 0, pengirim: 0, draw: 0 }); g[menang]++; g.last = id; g.at = Date.now(); }
+    if (s.mn?.d !== d) s.mn = { d, n: 0 };
+    const c = Math.max(0, Math.min(level ? KOIN_LEVEL : KOIN_MAIN, KOIN_MAKS - s.mn.n)); s.mn.n += c; s.coins = (s.coins || 0) + c;
+    const e = { i, g: game, w: SAKU[menang] || 0, o: SAKU[WHO()], t }; if (!e.w && judul) e.j = judul.slice(0, 60); if (detail) e.d = detail.slice(0, 90); if (level) { e.l = level; e.n = nomor; } if (bintang) e.b = bintang; if (c) e.c = c;
+    s.riw = [e, ...(s.riw || [])].slice(0, RIWAYAT);
+  }, ada);
+  return s;
+}
+export const getShared = () => baca();
+
+// ---------- Penyelamat streak (tampilannya di js/penyelamat.js) ----------
+export const HARGA_SAVER = 120, MAKS_SAVER = 3;
+const bulan = () => today().slice(0, 7), KEY_SV = `lq-sv-${CONFIG.slug || CONFIG.showcase || 'demo'}`;
+const saverOf = (s) => ({ gratis: s.sv?.pakai !== bulan(), cadangan: s.sv?.n || 0, hari: Array.isArray(s.sv?.hari) ? s.sv.hari : [], koin: s.coins || 0 });
+export async function getSaver() { const v = saverOf(await baca()); try { localStorage.setItem(KEY_SV, JSON.stringify(v.hari)); } catch {} return v; }
+export const hariSelamat = () => { try { return JSON.parse(localStorage.getItem(KEY_SV)) || []; } catch { return []; } }; // buat pas offline
+export async function pakaiSaver(hari) {
+  const { ok } = await ubah((s) => {
+    const sv = (s.sv ||= {}), v = saverOf(s), baru = hari.filter((d) => !v.hari.includes(d)); let perlu = baru.length;
+    if (!perlu || (v.gratis ? 1 : 0) + v.cadangan < perlu) return false;
+    if (v.gratis) { sv.pakai = bulan(); perlu--; } // yang gratis dipakai duluan
+    sv.n = v.cadangan - perlu; sv.hari = [...v.hari, ...baru].sort().slice(-60);
+  }, (s) => hari.every((d) => s.sv?.hari?.includes(d)));
+  return ok;
+}
+export async function beliSaver() {
+  const id = Math.random().toString(36).slice(2, 8), ada = (s) => (s.sv?.bl || []).includes(id);
+  const { ok } = await ubah((s) => {
+    const n = s.sv?.n || 0; if (ada(s) || n >= MAKS_SAVER || (s.coins || 0) < HARGA_SAVER) return false;
+    s.coins -= HARGA_SAVER; s.sv = { ...s.sv, n: n + 1, bl: [...(s.sv?.bl || []), id].slice(-4) };
+  }, ada);
+  if (ok) document.dispatchEvent(new Event('lq-koin'));
+  return ok;
 }
 export async function getH2H() { const s = await load(); return s.h2h || {}; }
 export async function partnerDaily(role) { const s = await load(); return s.dq?.d === today() ? s.dq[role] || 0 : 0; }
@@ -436,6 +488,7 @@ export function initPet({ sfx, toast }) {
   });
 
   function tutup() { cleanup(); mode = null; coba = null; pickKind = null; render(); }
+  document.addEventListener('lq-koin', async () => { if (!st || !document.querySelector('#screen-pet.active')) return; st = await load(); render(); }); // koinnya kepakai di luar toko (Penyelamat Streak)
   root.addEventListener('submit', (e) => {
     e.preventDefault(); if (busy) return;
     const v = $('#pet-nama')?.value.trim().slice(0, 16) || ''; document.activeElement?.blur?.();

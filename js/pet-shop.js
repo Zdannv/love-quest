@@ -40,7 +40,7 @@ export function upgradeShop(s, lvl) {
 }
 export const rugHex = (s) => (RUGS.find((r) => r.id === s.rug) || RUGS[0]).hex;
 
-export const shopTabs = (tab) => `<div class="shop-tabs"><button data-shoptab="acc" class="${tab === 'acc' ? 'on' : ''}">Aksesoris</button><button data-shoptab="rug" class="${tab === 'rug' ? 'on' : ''}">Karpet</button></div>`;
+export const shopTabs = (tab) => `<div class="shop-tabs"><button data-shoptab="acc" class="${tab === 'acc' ? 'on' : ''}">Aksesoris</button><button data-shoptab="rug" class="${tab === 'rug' ? 'on' : ''}">Karpet</button><button type="button" data-sv="buka">Streak</button></div>`;
 // coba = barang yang lagi dicobain { t: 'acc' | 'rug', id }
 export function shopHTML(s, lvl, tab, trial = false, coba = null) {
   const item = (it, kind, i) => {

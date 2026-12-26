@@ -2,8 +2,8 @@
 // Pakai "aku/kamu" biar bisa dibaca siapa aja yang narik kartunya.
 export const TALK_CATS = {
   ringan: { name: 'Ringan', icon: '☀️', color: '#ffb547' },
-  kenangan: { name: 'Kenangan', icon: '📸', color: '#ff7eb0' },
-  deep: { name: 'Deep Talk', icon: '🌙', color: '#8a5cff' },
+  kenangan: { name: 'Cerita Kita', icon: '📸', color: '#ff7eb0' },
+  deep: { name: 'Dari Hati', icon: '🌙', color: '#8a5cff' },
   masadepan: { name: 'Masa Depan', icon: '🏡', color: '#3cc4a0' },
   receh: { name: 'Receh & Gombal', icon: '😆', color: '#4aa8f0' },
   custom: { name: 'Dari {pengirim}', icon: '💌', color: '#e8558f' },

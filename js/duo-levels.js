@@ -45,7 +45,7 @@ export function duoParams(type, d) {
     case 'popco': case 'catchco': case 'stackco': case 'throwco': return { k: Math.round(d * 2), mult: 1.6 };
     // Game seru: tier = tingkat dunia; game bareng punya target
     case 'balloon': return { tier: clamp(Math.round(d * 2), 0, 9), goal: Math.round(150 + d * 110) };
-    case 'cook': return { tier: clamp(Math.round(d * 2), 0, 9), goal: Math.round(4 + d * 1.6) };
+    case 'cook': return { tier: clamp(Math.round(d * 2), 0, 9), goal: Math.round(4 + d * 1.6), time: 75 + Math.round(4 + d * 1.6) * 25 };
     case 'coop': return { tier: clamp(Math.round(d * 2), 0, 9), level: clamp(Math.round(d * 2), 0, 9) };
     default: return isAction(type) ? { tier: clamp(Math.round(d * 2), 0, 9) } : {};
   }
@@ -71,10 +71,10 @@ Object.assign(DUO_NAMES, { balloon: 'Balon Berdua', sumo: 'Sumo Gemoy', cook: 'M
 Object.assign(DUO_ICONS, { balloon: '🎈', sumo: '🤼', cook: '🧑‍🍳', math: '🧮', pillow: '🛏️', coop: '🏠', bomb: '💣', penalty: '⚽', race: '🏍️', fight: '🥊' });
 Object.assign(DUO_DESC, {
   balloon: 'Satu pegang 🔥 kiri, satu kanan. Terbang sampai target!', sumo: 'Duel seruduk! Siapa pun yang menang, levelnya beres',
-  cook: 'Masak bareng, kejar target pesanan', math: 'Adu cepet ngitung, yang kalah tetep dapet bintang',
+  cook: 'Satu motong, satu masak, kejar target sebelum waktu habis', math: 'Adu cepet ngitung, yang kalah tetep dapet bintang',
   pillow: 'Perang bantal! Yang menang dapet ⭐⭐⭐', coop: 'Api & air kerja sama sampai pintu rumah',
   bomb: 'Duel bom! Yang menang dapet ⭐⭐⭐', penalty: 'Gantian nendang & jaga gawang',
-  race: 'Balapan motor ke finish', fight: 'Duel langsung, muka kalian jadi petarungnya',
+  race: 'Balapan gokart ke finish', fight: 'Duel langsung, muka kalian jadi petarungnya',
 });
 export const TRACK_LEN = 10;
 

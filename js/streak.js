@@ -47,31 +47,36 @@ function rpc(name, body) {
 }
 
 // ---------- Hitung streak dari daftar {player, day} ----------
-function summarize(rows) {
+// hari = hari yang diselamatin pakai Penyelamat Streak: streaknya nyambung, tapi harinya nggak ikut dihitung
+export function summarize(rows, hari = []) {
   const t = today();
   const byDay = new Map();
   for (const { player, day } of rows) {
     if (!byDay.has(day)) byDay.set(day, new Set());
     byDay.get(day).add(player);
   }
-  const both = (d) => PLAYERS.every((p) => byDay.get(d)?.has(p));
+  const both = (d) => PLAYERS.every((p) => byDay.get(d)?.has(p)), sel = new Set(hari), aman = (d) => both(d) || sel.has(d);
   // Kalau hari ini belum lengkap, streak masih hidup dari kemarin
   let count = 0;
   let d = both(t) ? t : shiftDay(t, -1);
-  while (both(d)) { count++; d = shiftDay(d, -1); }
+  while (aman(d)) { if (both(d)) count++; d = shiftDay(d, -1); }
+  // Baru aja putus? (bolongnya maks 3 hari & masih anget) → bisa diselamatin
+  const bolong = []; let putus = null;
+  while (!aman(d) && bolong.length < 4) { bolong.push(d); d = shiftDay(d, -1); }
+  if (bolong.length < 4 && bolong[0] >= shiftDay(t, -3)) { let lama = 0; while (aman(d)) { if (both(d)) lama++; d = shiftDay(d, -1); } if (lama > 1) putus = { hari: bolong, lama, jadi: lama + count }; }
   const week = [];
   for (let i = 6; i >= 0; i--) {
     const day = shiftDay(t, -i);
-    week.push({ day, pasangan: !!byDay.get(day)?.has('pasangan'), pengirim: !!byDay.get(day)?.has('pengirim') });
+    week.push({ day, pasangan: !!byDay.get(day)?.has('pasangan'), pengirim: !!byDay.get(day)?.has('pengirim'), beku: sel.has(day) });
   }
-  // buat halaman Kenangan: total hari dua-duanya main, streak terpanjang, hari pertama main
+  // buat halaman Koleksi: total hari dua-duanya main, streak terpanjang, hari pertama main
   const days = [...byDay.keys()].sort();
   const bothDays = days.filter(both);
   let longest = 0, run = 0, prev = null;
-  for (const dd of bothDays) { run = prev && shiftDay(prev, 1) === dd ? run + 1 : 1; longest = Math.max(longest, run); prev = dd; }
+  for (const dd of bothDays) { let x = prev && shiftDay(prev, 1); while (x && x < dd && sel.has(x)) x = shiftDay(x, 1); run = x === dd ? run + 1 : 1; longest = Math.max(longest, run); prev = dd; }
   return {
     bothDays: bothDays.length, longest: Math.max(longest, count), firstDay: days[0] || null,
-    count,
+    count, putus,
     litToday: both(t),
     today: { pasangan: !!byDay.get(t)?.has('pasangan'), pengirim: !!byDay.get(t)?.has('pengirim') },
     week,
@@ -144,8 +149,8 @@ export async function recordPlay() {
   return true;
 }
 
-export async function loadStreak() {
-  if (SIM) return summarize(demoRows());
+export async function loadStreak(hari = []) {
+  if (SIM) return summarize(demoRows(), hari);
   let rows;
   let offline = false;
   try {
@@ -157,7 +162,7 @@ export async function loadStreak() {
     offline = true;
   }
   // Main yang belum terkirim tetap dihitung di tampilan
-  return { ...summarize([...rows, ...readJSON(QUEUE_KEY(), [])]), offline };
+  return { ...summarize([...rows, ...readJSON(QUEUE_KEY(), [])], hari), offline };
 }
 
 // Kabari pasangan lewat notifikasi (edge function). Gagal pun nggak apa-apa.
