@@ -1,8 +1,13 @@
-// Perang Bantal: arena kamar dilihat dari atas. Joystick buat jalan, 🛏️ lempar bantal (otomatis ngarah ke lawan),
-// 💨 ngehindar cepat. Kasur & sofa bisa dipakai sembunyi. 5 nyawa, siapa yang habis duluan kalah.
+// Perang Bantal: arena kamar. Joystick buat jalan, tombol Lempar buat lempar bantal (otomatis ngarah ke lawan),
+// Hindar buat ngebut sebentar. Kasur & sofa bisa dipakai sembunyi. 5 nyawa, siapa yang habis duluan kalah.
 // Sendiri (p.endless): lawan bot yang makin jago tiap ronde, skor = menang beruntun.
+// Tampilannya 3D (pillow3d.js); kalau HP-nya nggak bisa 3D, digambar 2D dari atas (draw() di bawah). Aturannya sama persis.
 // Berdua (p.duel): tiap HP ngatur dirinya sendiri; HP yang kena lemparan yang mutusin "kena" (biar ngehindar terasa adil).
-import { drawEmoji, drawFace, loadImage, keyHint } from '../util.js';
+import { drawEmoji, drawFace, loadImage, keyHint, esc } from '../util.js';
+import { load3D, three } from '../game3d.js';
+import { pillowView } from './pillow3d.js';
+
+export const prepare = load3D; // game-loader nunggu ini dulu
 
 const AW = 1000, AH = 1100, R = 56, PR = 30, SPEED = 430, PSPEED = 950, ROUND = 60, LIVES = 5;
 // Rintangan simetris (diputar 180° tetap sama), biar dua HP bisa lihat dirinya di bawah
@@ -24,20 +29,16 @@ export function startPillow(stage, p, api) {
   const view = document.createElement('div');
   view.className = 'fight-view';
   wrap.appendChild(view);
-  const canvas = document.createElement('canvas');
-  canvas.className = 'catch-canvas';
-  view.appendChild(canvas);
-  const ctx = canvas.getContext('2d');
-  const ROOM = Object.fromEntries(['bed', 'sofa', 'plant', 'rug'].map((n) => [n, loadImage(`/img/room/${n}.webp`)]));
   const pad = document.createElement('div');
   pad.className = 'fight-pad pw-pad';
-  pad.innerHTML = `<div class="pw-stick"><span></span></div><div class="fp-act"><button data-k="dash" data-label="Hindar" aria-label="Hindar">💨</button><button data-k="throw" data-label="Lempar" class="pw-throw" aria-label="Lempar">🛏️</button></div>`;
+  pad.innerHTML = `<div class="pw-stick"><span></span></div><div class="fp-act"><button type="button" data-k="dash" class="pwx-b pwx-dash"><i class="pwx-cd"></i><img src="/img/fx/1f4a8.webp" alt=""><b>Hindar</b></button><button type="button" data-k="throw" class="pwx-b pw-throw"><img src="/img/game/bantal.webp" alt=""><b>Lempar</b><span class="pwx-ammo"><i></i><i></i><i></i></span></button></div>`;
   wrap.appendChild(pad);
   keyHint(wrap, [['W A S D / ←↑↓→', 'jalan'], ['Spasi / J', 'lempar bantal'], ['K / Shift', 'ngebut']]);
   const knob = pad.querySelector('.pw-stick span');
 
-  let W = 0, H = 0, sc = 1, ox = 0, oy = 0;
+  let W = 0, H = 0, sc = 1, ox = 0, oy = 0, V = null, canvas = null, ctx = null, ROOM = null;
   function resize() {
+    if (V) { const b = wrap.getBoundingClientRect(), low = Math.min(...[...wrap.querySelectorAll('.pw-stick, .pw-throw, .kb-hint')].filter((e) => e.offsetHeight).map((e) => e.getBoundingClientRect().top), b.bottom); V.pad.top = hud.offsetHeight + 12; V.pad.bottom = b.bottom - low + 4; V.resize(); return; }
     const r = view.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = r.width; H = r.height;
@@ -46,13 +47,22 @@ export function startPillow(stage, p, api) {
     sc = Math.min((W - 12) / AW, (H - 44) / AH); // arena muat penuh di layar
     ox = (W - AW * sc) / 2; oy = 40 + (H - 44 - AH * sc) / 2;
   }
-  resize();
 
   const duel = p.duel || null;
   const flip = duel && duel.role === 'pengirim'; // HP kedua: arenanya diputar biar dirinya tetap di bawah
   const canon = (x, y) => (flip ? [AW - x, AH - y] : [x, y]);
   const me = player(AW / 2, AH - 120, loadImage(p.face), p.emoji || '😊', p.name || 'Kamu', '#ff8fb7');
   const opp = player(AW / 2, 120, loadImage(p.oppFace), p.oppEmoji || '😈', p.oppName || 'Lawan', '#9fb4ff');
+  // nyawa, muka, dan waktu di atas
+  const hud = document.createElement('div');
+  hud.className = 'pwx-hud';
+  const card = (a, cls) => `<div class="pwx-p ${cls}"><i class="pwx-av">${a.img ? `<img src="${esc(a.img.src)}" alt="">` : a.emoji}</i><span><b>${esc(a.name)}</b><em>${'<i></i>'.repeat(LIVES)}</em></span></div>`;
+  hud.innerHTML = `${card(me, 'me')}<div class="pwx-time"><b>${ROUND}</b></div>${card(opp, 'opp')}<div class="pwx-ban" hidden><b></b><small></small></div>`;
+  wrap.appendChild(hud);
+  const $h = (q) => hud.querySelector(q), hearts = { me: [...hud.querySelectorAll('.me em i')], opp: [...hud.querySelectorAll('.opp em i')] }, timeEl = $h('.pwx-time'), ban = $h('.pwx-ban'), pips = [...pad.querySelectorAll('.pwx-ammo i')], thrB = pad.querySelector('.pw-throw'), dashB = pad.querySelector('.pwx-dash');
+  try { if (three()) { V = pillowView(view, { AW, AH, BLOCKS, me, opp, look: { me: { face: p.face, emoji: me.emoji, toon: p.toon }, opp: { face: p.oppFace, emoji: opp.emoji, toon: p.oppToon } } }); wrap.classList.add('pwx'); } } catch (e) { console.warn('3D nggak bisa, pakai 2D', e); V = null; }
+  if (!V) { canvas = document.createElement('canvas'); canvas.className = 'catch-canvas'; view.appendChild(canvas); ctx = canvas.getContext('2d'); ROOM = Object.fromEntries(['bed', 'sofa', 'plant', 'rug'].map((n) => [n, loadImage(`/img/room/${n}.webp`)])); }
+  resize();
   let pillows = [], feathers = [], floats = [];
   // Berdua: makin lama lemparan makin kenceng (sampai 1,45x di akhir ronde)
   const rush = () => (duel ? 1 + 0.45 * Math.min(1, Math.max(0, (ROUND - time) / ROUND)) : 1);
@@ -89,6 +99,7 @@ export function startPillow(stage, p, api) {
   window.addEventListener('keydown', onKey);
   window.addEventListener('keyup', onKey);
   window.addEventListener('resize', resize);
+  const ro = window.ResizeObserver ? new ResizeObserver(() => resize()) : null; ro?.observe(wrap); ro?.observe(pad);
 
   // ---- Aksi ----
   function throwAt(a, b, lead = 0) {
@@ -98,12 +109,14 @@ export function startPillow(stage, p, api) {
     const d = Math.hypot(tx - a.x, ty - a.y) || 1;
     const pl = { id: `${a === me ? 'm' : 'o'}${seq++}`, x: a.x, y: a.y, vx: ((tx - a.x) / d) * PSPEED * rush(), vy: ((ty - a.y) / d) * PSPEED * rush(), owner: a === me ? 'me' : 'opp', life: 1.4, rot: 0 };
     pillows.push(pl);
-    api.sfx('whoosh');
+    V?.throwBy(a === me ? 'me' : 'opp');
+    api.sfx('whoosh'); if (a === me) api.celetuk?.('lempar', 'me', 0.4);
     if (duel && a === me) { const [cx, cy] = canon(pl.x, pl.y); duel.send('pthrow', { id: pl.id, x: Math.round(cx), y: Math.round(cy), vx: Math.round(flip ? -pl.vx : pl.vx), vy: Math.round(flip ? -pl.vy : pl.vy) }); }
   }
   function dash(a) {
     if (state !== 'fight' || a.dashCd > 0 || a.stun > 0) return;
     a.dash = 0.2; a.dashCd = 1.6;
+    V?.dash(a === me ? 'me' : 'opp');
     if (a === me) api.sfx('pop');
   }
   function hitBy(a, pl) {
@@ -111,9 +124,10 @@ export function startPillow(stage, p, api) {
     a.inv = 0.7; a.stun = 0.22;
     const d = Math.hypot(pl.vx, pl.vy) || 1;
     a.vx += (pl.vx / d) * 500; a.vy += (pl.vy / d) * 500;
+    V?.hit(a === me ? 'me' : 'opp', pl);
     for (let i = 0; i < 6; i++) feathers.push({ x: a.x, y: a.y, vx: (Math.random() - 0.5) * 420, vy: (Math.random() - 0.5) * 420, life: 0.8, r: Math.random() * 6 });
     floats.push({ x: a.x, y: a.y - 70, text: 'Pukk! 🪶', life: 1 });
-    api.sfx('poof');
+    api.sfx('poof'); const kena = a === me ? 'me' : 'opp'; pl.hit = true; api.celetuk?.('kena', kena); api.celetuk?.('jahil', kena === 'me' ? 'opp' : 'me', 0.25, 650);
   }
 
   // ---- Online ----
@@ -127,8 +141,8 @@ export function startPillow(stage, p, api) {
   }
   if (duel) {
     offs.push(duel.on('pstate', (d) => { const [x, y] = canon(d.x, d.y); opp.tx = x; opp.ty = y; opp.hp = d.hp; opp.ammo = d.am; }));
-    offs.push(duel.on('pthrow', (d) => { const [x, y] = canon(d.x, d.y); pillows.push({ id: d.id, x, y, vx: flip ? -d.vx : d.vx, vy: flip ? -d.vy : d.vy, owner: 'opp', life: 1.4, rot: 0 }); api.sfx('flip'); }));
-    offs.push(duel.on('phit', (d) => { const pl = pillows.find((q) => q.id === d.id); if (pl) { pl.life = 0; for (let i = 0; i < 6; i++) feathers.push({ x: pl.x, y: pl.y, vx: (Math.random() - 0.5) * 420, vy: (Math.random() - 0.5) * 420, life: 0.8, r: Math.random() * 6 }); } api.sfx('good'); }));
+    offs.push(duel.on('pthrow', (d) => { const [x, y] = canon(d.x, d.y); pillows.push({ id: d.id, x, y, vx: flip ? -d.vx : d.vx, vy: flip ? -d.vy : d.vy, owner: 'opp', life: 1.4, rot: 0 }); V?.throwBy('opp'); api.sfx('flip'); }));
+    offs.push(duel.on('phit', (d) => { const pl = pillows.find((q) => q.id === d.id); api.celetuk?.('kena', 'opp'); if (pl) { pl.life = 0; pl.hit = true; V?.hit('opp', pl); for (let i = 0; i < 6; i++) feathers.push({ x: pl.x, y: pl.y, vx: (Math.random() - 0.5) * 420, vy: (Math.random() - 0.5) * 420, life: 0.8, r: Math.random() * 6 }); } api.sfx('good'); }));
   }
 
   // ---- Gerak & tabrakan ----
@@ -178,10 +192,10 @@ export function startPillow(stage, p, api) {
     feathers = feathers.filter((f) => f.life > 0);
     for (const f of floats) { f.y -= 60 * dt; f.life -= dt; }
     floats = floats.filter((f) => f.life > 0);
-    if (state === 'intro') { if (stateT > 1.4) { state = 'fight'; stateT = 0; } return; }
+    if (state === 'intro') { if (stateT > 1.4) { state = 'fight'; stateT = 0; goT = 0.7; } return; }
     if (state === 'over') { if (stateT > 1.8) nextRound(); return; }
     time = Math.max(0, time - dt);
-    if (duel && !rushSaid && time < ROUND / 2) { rushSaid = true; api.say('💨 Setengah ronde! Bantalnya makin kenceng', 'happy'); }
+    if (duel && !rushSaid && time < ROUND / 2) { rushSaid = true; api.laju?.(1.12); api.say('Setengah ronde! Bantalnya makin kenceng', 'happy'); }
     let mx = stick.x + ((keys.ArrowRight || keys.d) ? 1 : 0) - ((keys.ArrowLeft || keys.a) ? 1 : 0);
     let my = stick.y + ((keys.ArrowDown || keys.s) ? 1 : 0) - ((keys.ArrowUp || keys.w) ? 1 : 0);
     move(me, mx, my, dt);
@@ -191,6 +205,7 @@ export function startPillow(stage, p, api) {
       pl.x += pl.vx * dt; pl.y += pl.vy * dt; pl.life -= dt; pl.rot += dt * 9;
       if (blocked(pl.x, pl.y, PR * 0.6) || pl.x < -40 || pl.x > AW + 40 || pl.y < -40 || pl.y > AH + 40) { pl.life = 0; continue; }
       const target = pl.owner === 'me' ? opp : me;
+      { const q = Math.hypot(pl.x - target.x, pl.y - target.y); pl.near = Math.min(pl.near ?? 999, q); if (!pl.lolos && q > pl.near + 45 && pl.near < R + PR + 75) { pl.lolos = true; if (!pl.hit && target.inv <= 0) api.celetuk?.('hindar', pl.owner === 'me' ? 'opp' : 'me', pl.owner === 'me' ? 0.45 : 1); } } // nyaris kena tapi lolos
       if (Math.hypot(pl.x - target.x, pl.y - target.y) < R + PR) {
         if (duel && pl.owner === 'me') continue; // HP lawan yang mutusin kena atau nggak
         if (target.inv > 0) continue;
@@ -203,7 +218,7 @@ export function startPillow(stage, p, api) {
     sendState(false);
     if (me.hp <= 0 || opp.hp <= 0 || time <= 0) {
       roundResult = { won: me.hp > opp.hp, draw: me.hp === opp.hp };
-      state = 'over'; stateT = 0;
+      state = 'over'; stateT = 0; V?.over(roundResult);
       sendState(true);
       api.sfx(roundResult.won ? 'win' : roundResult.draw ? 'pop' : 'lose');
     }
@@ -215,9 +230,10 @@ export function startPillow(stage, p, api) {
       level++;
       Object.assign(me, player(AW / 2, AH - 120, me.img, me.emoji, me.name, me.ring));
       Object.assign(opp, player(AW / 2, 120, opp.img, opp.emoji, opp.name, opp.ring));
-      pillows = []; time = ROUND; state = 'intro'; stateT = 0; rushSaid = false;
+      V?.reset();
+      pillows = []; time = ROUND; state = 'intro'; stateT = 0; rushSaid = false; api.laju?.(1);
       api.sfx('go');
-      api.say(won ? `Menang! 🛏️ Lawan ke-${wins + 1} lebih lincah, awas {pasangan}!` : 'Seri! Lanjut ronde berikutnya 😤', 'happy');
+      api.say(won ? `Menang! Lawan ke-${wins + 1} lebih lincah, awas {pasangan}!` : 'Seri! Lanjut ronde berikutnya 😤', 'happy');
       return;
     }
     end();
@@ -241,13 +257,6 @@ export function startPillow(stage, p, api) {
     ctx.fillStyle = '#fff'; ctx.strokeStyle = '#ff9fc2'; ctx.lineWidth = Math.max(1.5, 3 * sc * s);
     ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(-w / 2, -h / 2, w, h, h * 0.45); else ctx.rect(-w / 2, -h / 2, w, h); ctx.fill(); ctx.stroke();
     ctx.restore();
-  }
-  function banner(text, sub) {
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = `700 ${Math.round(38 * Math.min(1.3, W / 380))}px Fredoka, sans-serif`;
-    ctx.lineWidth = 7; ctx.strokeStyle = '#fff'; ctx.fillStyle = '#e8558f';
-    ctx.strokeText(text, W / 2, H * 0.45); ctx.fillText(text, W / 2, H * 0.45);
-    if (sub) { ctx.font = '600 17px Fredoka, sans-serif'; ctx.lineWidth = 5; ctx.strokeText(sub, W / 2, H * 0.45 + 34); ctx.fillStyle = '#8a3f6e'; ctx.fillText(sub, W / 2, H * 0.45 + 34); }
   }
   function draw() {
     ctx.clearRect(0, 0, W, H);
@@ -285,16 +294,18 @@ export function startPillow(stage, p, api) {
     ctx.font = '700 18px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.fillStyle = '#c2306f';
     for (const f of floats) { ctx.globalAlpha = Math.max(0, f.life); ctx.strokeText(f.text, X(f.x), Y(f.y)); ctx.fillText(f.text, X(f.x), Y(f.y)); }
     ctx.globalAlpha = 1;
-    // HUD: nyawa & waktu
-    const hearts = (a) => '❤️'.repeat(Math.max(0, a.hp)) + '🤍'.repeat(LIVES - Math.max(0, a.hp));
-    ctx.font = '600 14px Fredoka, sans-serif'; ctx.textBaseline = 'middle';
-    ctx.save(); ctx.translate(16, 16); drawFace(ctx, opp.img, 0, 0, 11, opp.emoji, opp.ring); ctx.restore();
-    ctx.textAlign = 'left'; ctx.fillStyle = '#5a2a52'; ctx.fillText(hearts(opp), 32, 17);
-    ctx.textAlign = 'right'; ctx.font = '700 22px Fredoka, sans-serif'; ctx.fillStyle = '#c2306f'; ctx.fillText(Math.ceil(time), W - 12, 18);
-    if (state === 'intro') banner(p.endless ? `Ronde ${wins + 1}` : 'Siap…', 'Perang bantal! 🛏️');
-    if (state === 'over' && roundResult) banner(roundResult.draw ? 'Seri!' : roundResult.won ? 'Menang! 🏆' : 'Kalah 🥲');
-    pad.querySelector('.pw-throw').style.opacity = me.ammo > 0 ? 1 : 0.45;
-    const s = p.endless ? `🛏️ Menang ${wins} · 🏆 ${Math.max(p.best || 0, wins)} · ${hearts(me)}` : `${hearts(me)} · bantal ${me.ammo}/3`;
+  }
+  // ---- HUD (dipakai 3D & 2D) ----
+  const seen = { me: LIVES, opp: LIVES }; let lastT = '', lastBan = '', goT = 0;
+  function drawHud(dt) {
+    for (const k of ['me', 'opp']) { const hp = Math.max(0, (k === 'me' ? me : opp).hp); if (hp === seen[k]) continue; hearts[k].forEach((h, i) => { h.className = i < hp ? '' : i < seen[k] ? 'off pop' : 'off'; }); seen[k] = hp; }
+    const t = String(Math.ceil(time)); if (t !== lastT) { lastT = t; timeEl.firstChild.textContent = t; timeEl.classList.toggle('low', time <= 10 && state === 'fight'); }
+    pips.forEach((e, i) => { const on = i < me.ammo; e.style.setProperty('--f', on ? 1 : i === me.ammo ? Math.min(1, me.reload).toFixed(2) : 0); });
+    thrB.classList.toggle('empty', me.ammo < 1); dashB.style.setProperty('--cd', Math.max(0, me.dashCd / 1.6).toFixed(3)); dashB.classList.toggle('wait', me.dashCd > 0);
+    goT = Math.max(0, goT - dt);
+    const [b, sub] = state === 'intro' ? [p.endless ? `Ronde ${wins + 1}` : 'Siap…', 'Perang bantal!'] : state === 'over' && roundResult ? [roundResult.draw ? 'Seri!' : roundResult.won ? 'Menang!' : 'Kalah…', roundResult.draw ? 'Sama kuatnya' : me.hp > 0 && opp.hp > 0 ? 'Waktunya habis' : roundResult.won ? `${opp.name} tumbang` : 'Kamu tumbang'] : goT > 0 ? ['Mulai!', ''] : ['', ''];
+    if (b !== lastBan) { lastBan = b; ban.hidden = !b; if (b) { ban.children[0].textContent = b; ban.children[1].textContent = sub; ban.className = `pwx-ban ${state}`; ban.style.animation = 'none'; void ban.offsetWidth; ban.style.animation = ''; } }
+    const s = p.endless ? `Menang ${wins} · Rekor ${Math.max(p.best || 0, wins)}` : 'Nyawa habis duluan = kalah';
     if (s !== lastStats) { api.setStats(s); lastStats = s; }
   }
 
@@ -303,18 +314,18 @@ export function startPillow(stage, p, api) {
     const dt = Math.min(0.04, (now - last) / 1000);
     last = now;
     if (!done) update(dt);
-    draw();
+    if (V) V.frame(dt, { pillows, state, stateT }); else draw();
+    drawHud(dt);
   }
-  if (window.__lqTest) window.__pillow = { me, opp };
+  if (window.__lqTest) window.__pillow = { me, opp, view: V };
   raf = requestAnimationFrame(loop);
-  api.say('Joystick buat jalan · 🛏️ lempar bantal (otomatis ngarah) · 💨 ngehindar. Sembunyi di balik kasur & sofa!', 'happy');
 
   function end() {
     if (done) return;
     done = true;
-    if (p.endless) { api.finish({ win: true, score: wins, detail: `Menang ${wins} ronde beruntun 🛏️` }); return; }
+    if (p.endless) { api.finish({ win: true, score: wins, detail: `Menang ${wins} ronde beruntun` }); return; }
     const { won, draw } = roundResult || { won: me.hp > opp.hp, draw: me.hp === opp.hp };
-    if (!duel) { api.finish({ win: won, stars: won ? (me.hp >= 4 ? 3 : me.hp >= 2 ? 2 : 1) : 0, detail: won ? `Menang perang bantal, sisa nyawa ${me.hp} 🛏️` : `${opp.name} lebih lincah, coba lagi! 🪶` }); return; }
+    if (!duel) { api.finish({ win: won, stars: won ? (me.hp >= 4 ? 3 : me.hp >= 2 ? 2 : 1) : 0, detail: won ? `Menang perang bantal, sisa nyawa ${me.hp}` : `${opp.name} lebih lincah, coba lagi!` }); return; }
     api.finish({ win: won, draw, myHp: me.hp, oppHp: opp.hp });
   }
 
@@ -322,10 +333,12 @@ export function startPillow(stage, p, api) {
     destroy() {
       done = true;
       cancelAnimationFrame(raf);
+      V?.destroy(); ban.hidden = true;
       offs.forEach((f) => f());
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
       window.removeEventListener('resize', resize);
+      ro?.disconnect();
     },
   };
 }

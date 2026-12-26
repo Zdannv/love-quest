@@ -5,6 +5,11 @@
 // Berdua (p.duel): dua koki di dapur yang sama. HP "pasangan" yang ngatur isi dapur & pesanan (host),
 // HP satunya ngirim posisi & aksi kokinya, lalu nerima keadaan dapur ±10x per detik.
 import { drawEmoji, drawFace, loadImage, keyHint } from '../util.js';
+import { load3D, three } from '../game3d.js';
+import { jenis, petunjuk } from '../dunia3d.js';
+import { cookView } from './cook3d.js';
+
+export const prepare = load3D; // game-loader nunggu ini dulu
 
 const MAP = [
   '#TLDRN#',
@@ -59,14 +64,16 @@ export function startCook(stage, p, api) {
   const ctx = canvas.getContext('2d');
   const pad = document.createElement('div');
   pad.className = 'fight-pad pw-pad';
-  pad.innerHTML = `<div class="pw-stick"><span></span></div><button data-k="book" data-label="Resep" class="ck-book" aria-label="Buku resep">📖</button><div class="fp-act"><button data-k="chop" data-label="Potong" class="ck-chop" aria-label="Potong">🔪</button><button data-k="use" data-label="Ambil/Taruh" class="ck-use" aria-label="Ambil / taruh">✋</button></div>`;
+  pad.innerHTML = `<div class="pw-stick"><span></span></div><div class="fp-act"><button data-k="book" class="ck-buku" aria-label="Buku resep">Resep</button><button data-k="chop" class="ck-chop pwx-b" aria-label="Potong"><img src="/img/fx/1f52a.webp" alt=""><b>Potong</b></button><button data-k="use" class="ck-use pwx-b pw-throw" aria-label="Ambil / taruh"><img src="/img/fx/270b.webp" alt=""><b>Ambil</b></button></div>`;
   wrap.appendChild(pad);
   keyHint(wrap, [['W A S D / ←↑↓→', 'jalan'], ['Spasi / J', 'ambil & taruh'], ['K', 'tahan buat motong'], ['R', 'buku resep']]);
   const knob = pad.querySelector('.pw-stick span');
 
   let W = 0, H = 0, T = 40, ox = 0, oy = 0;
   const ORD_H = 78;
+  let V = null, tipEl = null, ord = null, pesan = '', pesanT = 0;
   function resize() {
+    if (V) { V.resize(wrap, ord); return; }
     const r = view.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = r.width; H = r.height;
@@ -100,14 +107,14 @@ export function startCook(stage, p, api) {
     const fb = (t) => { if (id === myId) say(t); else if (duel) duel.send('ckmsg', { m: t }); };
     if (CRATE[kind]) { if (!h) { c.hold = { k: CRATE[kind], s: 'raw' }; api.sfx('click'); } return; }
     if (kind === 'P') { if (!h) { c.hold = { k: 'plate', items: [] }; api.sfx('click'); } return; }
-    if (kind === 'X') { if (h?.k === 'plate') h.items = []; else c.hold = null; api.sfx('bad'); return; }
+    if (kind === 'X') { if (h?.k === 'plate') h.items = []; else c.hold = null; api.sfx('bad'); api.celetuk?.('salah', id === myId ? 'me' : 'opp', 0.4); return; }
     if (kind === 'W') {
       // Antar bahan yang udah jadi satu-satu; pesanan kelar begitu semua bahannya udah dianter
       if (!h || h.k === 'plate') { fb('Bawa bahan yang udah jadi ke sini 🛎️'); return; }
-      if (!final(h)) { fb(CHOP.includes(h.k) ? `${E[h.k]} dipotong dulu di talenan 🔪` : `${E[h.k]} dimasak dulu di kompor 🔥`); api.sfx('bad'); return; }
+      if (!final(h)) { fb(CHOP.includes(h.k) ? `${E[h.k]} dipotong dulu di talenan 🔪` : `${E[h.k]} dimasak dulu di kompor 🔥`); api.sfx('bad'); api.celetuk?.('salah', id === myId ? 'me' : 'opp'); return; }
       const key = `${h.k}:${h.s}`;
       const o = [...orders].sort((a, b) => a.left - b.left).find((x) => RECIPES[x.r].need.filter((n) => n === key).length > x.got.filter((n) => n === key).length);
-      if (!o) { fb(`Belum ada yang pesen ${E[h.k]} 🤔`); api.sfx('bad'); return; }
+      if (!o) { fb(`Belum ada yang pesen ${E[h.k]} 🤔`); api.sfx('bad'); api.celetuk?.('salah', id === myId ? 'me' : 'opp'); return; }
       o.got.push(key); c.hold = null;
       if (o.got.length >= RECIPES[o.r].need.length) {
         orders = orders.filter((x) => x !== o); served++;
@@ -151,11 +158,11 @@ export function startCook(stage, p, api) {
       const tl = tiles[y][x]; if (!tl.obj) continue;
       tl.n += dt;
       if (tl.obj.s === 'raw' && tl.n >= COOK_T) { tl.obj.s = 'masak'; api.sfx('good'); }
-      if (tl.obj.s === 'masak' && tl.n >= COOK_T + BURN_T) { tl.obj.s = 'gosong'; api.sfx('bad'); floats.push({ x: x + 0.5, y, t: 'Gosong! 🔥', color: '#444', life: 1.6 }); }
+      if (tl.obj.s === 'masak' && tl.n >= COOK_T + BURN_T) { tl.obj.s = 'gosong'; api.sfx('bad'); api.celetuk?.('gosong', 'me'); floats.push({ x: x + 0.5, y, t: 'Gosong! 🔥', color: '#444', life: 1.6 }); }
     }
     for (const o of orders) o.left -= dt;
     const gone = orders.filter((o) => o.left <= 0);
-    if (gone.length) { orders = orders.filter((o) => o.left > 0); miss += gone.length; api.sfx('bad'); api.streak(false); floats.push({ x: 3.5, y: 1, t: 'Pelanggan kabur 🥲', color: '#ff4d6d', life: 1.8 }); }
+    if (gone.length) { orders = orders.filter((o) => o.left > 0); miss += gone.length; api.sfx('bad'); api.celetuk?.('salah', 'me'); api.streak(false); floats.push({ x: 3.5, y: 1, t: 'Pelanggan kabur 🥲', color: '#ff4d6d', life: 1.8 }); }
     if (clock >= nextOrder && orders.length < 4) {
       // awal-awal cuma menu 2 bahan (salad & steak), baru nambah yang 3 bahan
       const keys = served < 3 ? ['salad', 'steak'] : Object.keys(RECIPES);
@@ -336,7 +343,31 @@ export function startCook(stage, p, api) {
     if (duel) { const d = Math.hypot(me.x - other.x, me.y - other.y); if (d < 0.62 && d > 0) { const k = (0.62 - d) / d; const px = me.x + (me.x - other.x) * k, py = me.y + (me.y - other.y) * k; if (free(px, py)) { me.x = px; me.y = py; } } }
   }
 
-  // ---- Gambar ----
+  // ---- 3D: pesanan jadi kartu di atas, petunjuk jadi pil di bawah dapur ----
+  try {
+    if (three()) {
+      const kn = jenis(p.toon || (myId === 'f' ? 'f' : 'm'), p.oppToon || (myId === 'f' ? 'm' : 'f')), look = { [myId]: { kind: kn.me, face: p.face, emoji: p.emoji } }; if (duel) look[otherId] = { kind: kn.opp, face: p.oppFace, emoji: p.oppEmoji };
+      V = cookView(view, { MAP, chefs, look }); canvas.remove(); wrap.classList.add('pwx'); ord = document.createElement('div'); ord.className = 'pwx-ord'; view.insertBefore(ord, book); tipEl = petunjuk(wrap); tipEl.el.classList.add('ck3'); resize();
+    }
+  } catch (e) { console.warn('3D nggak bisa, pakai 2D', e); V = null; if (!canvas.isConnected) view.prepend(canvas); }
+  let ordKey = '';
+  const useB = pad.querySelector('.ck-use b');
+  function draw3D(dt) {
+    const key = orders.map((o) => `${o.id}:${o.got.length}`).join('|') || '-';
+    if (key !== ordKey) {
+      const baru = new Set(ordKey.split('|').map((k) => k.split(':')[0])); ordKey = key;
+      ord.innerHTML = orders.length ? orders.map((o) => { const R = RECIPES[o.r], got = [...o.got]; return `<div class="ord${baru.has(String(o.id)) ? '' : ' baru'}" data-id="${o.id}"><b><i>${R.em}</i>${R.name}</b><span>${R.need.map((n) => { const [k, s] = n.split(':'), i = got.indexOf(n); if (i >= 0) got.splice(i, 1); return `<u class="${i >= 0 ? 'ok' : ''}">${E[k]}<s>${i >= 0 ? '✅' : s === 'masak' ? '🔥' : s === 'potong' ? '🔪' : ''}</s></u>`; }).join('')}</span><em></em></div>`; }).join('') : '<div class="ord kosong">Nunggu pelanggan…</div>';
+    }
+    for (const o of orders) { const el = ord.querySelector(`[data-id="${o.id}"]`); if (el) { el.style.setProperty('--v', Math.max(0, o.left / (o.max || 60)).toFixed(3)); el.classList.toggle('mepet', o.left < 15); } }
+    for (const f of floats) if (!f.lihat) { f.lihat = true; const s = f.t.replace(/[^\p{L}\p{N}\p{P}+ ]/gu, '').trim(); if (f.color === '#2fbf71') { V.pesta(f.x, f.y); V.kata(s || 'Sip!', f.x, f.y, '#2f9e63'); } else { pesan = f.t; pesanT = 1.7; } }
+    const tg = target(me); V.frame(dt, { tiles, chefs, over, CHOP_N, COOK_T, tuju: over ? null : tip.tile, hadap: tg });
+    pesanT -= dt; tipEl.tulis(over ? '' : pesanT > 0 ? pesan : tip.text, pesanT > 0 ? 'ck3 kaget' : 'ck3');
+    const papanIni = tg && MAP[tg[1]][tg[0]] === 'B'; pad.querySelector('.ck-chop').classList.toggle('redup', !papanIni); const lb = me.hold ? 'Taruh' : 'Ambil'; if (useB.textContent !== lb) useB.textContent = lb;
+    const s = `Kesaji ${served}${p.goal ? `/${p.goal}` : ''} · ${'❤️'.repeat(Math.max(0, MAX_MISS - miss))}${'🤍'.repeat(Math.min(MAX_MISS, miss))}${!duel && !p.goal ? ` · 🏆 ${Math.max(p.best || 0, served)}` : ''}`;
+    if (s !== lastStats) { api.setStats(s); lastStats = s; }
+  }
+
+  // ---- Gambar (cadangan 2D) ----
   const X = (x) => ox + x * T, Y = (y) => oy + y * T;
   function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
   function drawItem(it, cx, cy, size) {
@@ -477,11 +508,11 @@ export function startCook(stage, p, api) {
     floats = floats.filter((f) => f.life > 0);
     if (duel && now - lastPos > 110) { lastPos = now; duel.send('ckp', { x: +me.x.toFixed(2), y: +me.y.toFixed(2), fx: +me.fx.toFixed(2), fy: +me.fy.toFixed(2) }); }
     snap(false);
-    draw();
+    if (V) draw3D(dt); else draw();
   }
-  if (window.__lqTest) window.__cook = { chefs, tiles, me, act, guide, closeBook: () => book.querySelector('.ck-go').click(), get orders() { return orders; }, get served() { return served; } };
+  if (window.__lqTest) window.__cook = { chefs, tiles, me, act, guide, stick, closeBook: () => book.querySelector('.ck-go').click(), get orders() { return orders; }, get served() { return served; } };
   raf = requestAnimationFrame(loop);
-  api.say(duel
+  if (!V) api.say(duel
     ? `Masak bareng ${p.oppName}! Ikutin panah 👇 & petunjuk hijau di bawah dapur. 📖 buat lihat resep.`
     : 'Ikutin panah 👇 & petunjuk hijau di bawah dapur ya! 📖 buat lihat resep lagi.', 'happy');
 
@@ -495,7 +526,7 @@ export function startCook(stage, p, api) {
   return {
     destroy() {
       done = true; over = true;
-      cancelAnimationFrame(raf);
+      cancelAnimationFrame(raf); V?.destroy(); tipEl?.tulis();
       offs.forEach((f) => f());
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);

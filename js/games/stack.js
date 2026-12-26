@@ -2,6 +2,11 @@
 // Pas banget (perfect) = lebarnya balik sedikit. Meleset total = nyawa berkurang.
 import { setupCanvas, drawEmoji } from '../util.js';
 import { makeFx, outlined, roundRect } from '../scene.js';
+import { load3D } from '../game3d.js';
+import { panggung, kalian } from '../dunia3d.js';
+import { stackView } from './stack3d.js';
+
+export const prepare = load3D; // game-loader nunggu ini dulu
 
 // tiap lapis: [bolu, sisi gelap bolu, krim]
 const COLORS = [['#ffc1d8', '#f59bbd', '#fff'], ['#ffe3a1', '#f2c56b', '#fff8e6'], ['#c4ebff', '#93cdf0', '#fff'], ['#d6c8ff', '#b09cf0', '#fff'], ['#c2f2d8', '#8fdcb4', '#fff'], ['#ffd2b5', '#f5ab82', '#fff6ee'], ['#b98a6a', '#93684c', '#ffe9d6']];
@@ -12,7 +17,8 @@ export function startStack(stage, p, api) {
   const { canvas, ctx, size, dispose } = setupCanvas(stage);
   const layerH = () => 36 * size.k;
   const fx = makeFx();
-  let clock = 0, bump = 0;
+  let clock = 0, bump = 0, menang = false;
+  const K0 = kalian(), P3 = panggung(stage, canvas, true, (view) => stackView(view, { a: K0.f, b: K0.m })), V = P3?.V; // 3D; kanvasnya tetap dipakai buat ukuran & sentuhan
   const baseW = () => size.W * 0.62;
 
   let layers = [];   // { x, w, color } dari bawah ke atas (x = kiri)
@@ -42,7 +48,7 @@ export function startStack(stage, p, api) {
       lives--;
       api.sfx('bad');
       api.streak(false);
-      api.say('Yahh meleset 😵 hati-hati yaa', 'sad');
+      V?.meleset(); if (!V) api.say('Yahh meleset 😵 hati-hati yaa', 'sad');
       falling.push({ x: moving.x, y: 0, w: moving.w, vy: 0, color: moving.color, level: placed() + 1 });
       if (lives <= 0) { end(false); return; }
       spawn();
@@ -56,7 +62,7 @@ export function startStack(stage, p, api) {
       perfects++;
       api.sfx('gold');
       fx.burst(size.W / 2, yOf(placed() + 1) + layerH() / 2, { n: 26, colors: ['#ffd166', '#fff2a8', '#ff8fb7', '#fff'], speed: 260 });
-      floats.push({ text: 'Perfect! ✨', life: 1, level: placed() + 1 });
+      V?.pas(placed() + 1); floats.push({ text: 'Perfect! ✨', life: 1, level: placed() + 1 });
     } else {
       api.sfx('pop');
       fx.burst(moving.x < top.x ? top.x : right, yOf(placed() + 1) + layerH() / 2, { n: 8, colors: [moving.color[0], '#fff'], speed: 120, size: 4 });
@@ -64,7 +70,7 @@ export function startStack(stage, p, api) {
       if (moving.x < top.x) falling.push({ x: moving.x, y: 0, w: top.x - moving.x, vy: 0, color: moving.color, level: placed() + 1 });
       else falling.push({ x: right, y: 0, w: moving.x + moving.w - right, vy: 0, color: moving.color, level: placed() + 1 });
     }
-    layers.push({ x, w, color: moving.color });
+    layers.push({ x, w, color: moving.color }); V?.taruh((x + w / 2 - size.W / 2) / (44 * size.k), placed());
     bump = 1;
     api.streak(perfect);
     if (placed() >= p.target) { moving = null; end(true); return; }
@@ -140,7 +146,12 @@ export function startStack(stage, p, api) {
     roundRect(ctx, W / 2 - 16 * k, py + 8 * k, 32 * k, 9 * k, 4 * k); ctx.fill();
   }
 
-  function draw() {
+  function draw(dt) {
+    if (!V) return draw2D();
+    V.frame(dt, { k: size.k, W: size.W, H: size.H, layers, moving, falling, camera, selesai: done, menang }); P3.tip.tulis(placed() === 0 && moving && !done ? 'Tap pas kuenya sejajar' : '');
+    const n3 = `${'❤️'.repeat(Math.max(0, lives))}${'🤍'.repeat(p.lives - Math.max(0, lives))}`, s = p.endless ? `Skor ${placed()} · 🏆 ${Math.max(p.best || 0, placed())} · ${n3}` : `${placed()}${p.target < 999 ? `/${p.target}` : ''} tingkat · ${n3}`; if (s !== lastStats) { api.setStats(s); lastStats = s; }
+  }
+  function draw2D() {
     const { W, H, k } = size;
     ctx.clearRect(0, 0, W, H);
     drawRoom();
@@ -176,12 +187,12 @@ export function startStack(stage, p, api) {
     const dt = Math.min(0.04, (now - last) / 1000);
     last = now;
     if (!done) update(dt);
-    draw();
+    draw(dt);
   }
 
   function end(win) {
     if (done) return;
-    done = true;
+    done = true; menang = win || Boolean(p.endless);
     const stars = !win ? 0 : Math.max(1, Math.min(3, lives + (perfects >= 3 ? 1 : 0) - (p.lives - 3)));
     if (p.endless) { api.finish({ win: true, score: placed(), detail: `Kuenya ${placed()} tingkat (${perfects} perfect)` }); return; }
     api.finish({ win, stars, score: placed(), detail: win ? `Kue ${p.target} tingkat jadi! (${perfects} perfect)` : `Kuenya jadi ${placed()} tingkat` });
@@ -192,7 +203,7 @@ export function startStack(stage, p, api) {
   if (window.__lqTest) window.__stack = { drop, size, get moving() { return moving; }, get top() { return layers[layers.length - 1]; } };
   return {
     destroy() {
-      done = true;
+      done = true; V?.destroy(); P3?.tip.tulis();
       cancelAnimationFrame(raf);
       window.removeEventListener('keydown', onKey);
       dispose();

@@ -3,6 +3,11 @@
 import { setupCanvas, drawEmoji, drawFace, loadImage, rand, pick } from '../util.js';
 import { drawToon, toonLoad } from '../toon.js';
 import { drawSky, drawGround, makeFx, outlined, shadow } from '../scene.js';
+import { load3D } from '../game3d.js';
+import { panggung } from '../dunia3d.js';
+import { runnerView } from './runner3d.js';
+
+export const prepare = load3D; // game-loader nunggu ini dulu
 
 export function startRunner(stage, p, api) {
   const { canvas, ctx, size, dispose } = setupCanvas(stage);
@@ -10,7 +15,8 @@ export function startRunner(stage, p, api) {
   const groundY = () => size.H * 0.78;
   const R = () => 26 * size.k; // jari-jari pelari (buat hitung tabrakan)
   const toon = p.toon || 'f';
-  toonLoad(toon);
+  const P3 = panggung(stage, canvas, true, (view) => runnerView(view, { look: { face: p.face, emoji: p.emoji, toon } })), V = P3?.V; // 3D; kanvasnya tetap dipakai buat ukuran & sentuhan
+  if (!V) toonLoad(toon);
   const fx = makeFx();
   let stepT = 0, landT = 1;
 
@@ -29,7 +35,7 @@ export function startRunner(stage, p, api) {
       runner.onGround = false;
       runner.jumps++;
       fx.burst(rx(), groundY() + runner.y, { n: 6, colors: ['#fff', '#e9d8c4'], speed: 90, size: 4, gravity: 200, life: 0.4, up: 0.1 });
-      api.sfx('flip');
+      api.sfx('flip'); V?.lompat();
     }
   }
   const onTap = (e) => { e.preventDefault(); jump(); };
@@ -47,8 +53,8 @@ export function startRunner(stage, p, api) {
     fx.burst(rx(), groundY() + runner.y - R(), { n: 14, colors: ['#ff4d6d', '#ffd166', '#fff'] });
     api.sfx('bad');
     api.streak(false);
-    api.say('Aduh kesandung 😵', 'sad');
-    floats.push({ x: rx(), y: groundY() + runner.y - 60, text: 'Aduh!', color: '#ff4d6d', life: 1 });
+    V?.hit(); if (!V) api.say('Aww kesandung 😵', 'sad');
+    floats.push({ x: rx(), y: groundY() + runner.y - 60, text: 'Aww!', color: '#ff4d6d', life: 1 });
     if (lives <= 0) end(false);
   }
 
@@ -82,7 +88,7 @@ export function startRunner(stage, p, api) {
       o.x -= speed() * dt;
       const oy = groundY() - o.size / 2;
       if (Math.abs(o.x - rx()) < (o.size * 0.4 + r * 0.6) && Math.abs(oy - ry) < (o.size * 0.4 + r * 0.6)) hit();
-      if (!o.passed && o.x < rx() - r) { o.passed = true; api.streak(true); }
+      if (!o.passed && o.x < rx() - r) { o.passed = true; api.streak(true); if (hurtT <= 0) api.celetuk?.('hindar', 'me', 0.3); }
     }
     for (const h of hearts) {
       h.x -= speed() * dt;
@@ -91,6 +97,7 @@ export function startRunner(stage, p, api) {
         collected++;
         api.sfx('good');
         fx.burst(h.x, h.y, { n: 10, colors: ['#ff5c93', '#ffb3cf', '#fff'], speed: 140 });
+        V?.ambil((h.x - rx()) / (53 * size.k), (groundY() - h.y) / (53 * size.k));
         floats.push({ x: h.x, y: h.y - 20, text: '+💖', color: '#ff5c93', life: 1 });
       }
     }
@@ -104,7 +111,13 @@ export function startRunner(stage, p, api) {
     if (left <= 0) end(true);
   }
 
-  function draw() {
+  let menang = false;
+  function draw(dt) {
+    if (V) { V.frame(dt, { k: size.k, rx: rx(), gy: groundY(), scroll, y: runner.y, vy: runner.vy, hurt: hurtT, obstacles, hearts, done, menang, cepat: speed() / (260 * size.k) }); P3.tip.tulis(t < 2.2 && !done ? 'Tap buat lompat, bisa dua kali' : ''); } else draw2D();
+    const nyawa = `${'❤️'.repeat(Math.max(0, lives))}${'🤍'.repeat(p.lives - Math.max(0, lives))}`, s = p.endless ? `${Math.floor(t)} dtk · Rekor ${Math.max(p.best || 0, Math.floor(t))} · 💖 ${collected} · ${nyawa}` : `⏱ ${Math.max(0, Math.ceil(p.time - t))}s · 💖 ${collected} · ${nyawa}`;
+    if (s !== lastStats) { api.setStats(s); lastStats = s; }
+  }
+  function draw2D() {
     const { W, H, k } = size;
     ctx.clearRect(0, 0, W, H);
     ctx.textAlign = 'center';
@@ -140,8 +153,6 @@ export function startRunner(stage, p, api) {
       outlined(ctx, 'Tap buat lompat! (bisa 2x) 👆', W / 2, H * 0.3, 21 * k);
     }
 
-    const s = p.endless ? `🏃 ${Math.floor(t)} dtk · 🏆 ${Math.max(p.best || 0, Math.floor(t))} · 💖 ${collected} · ${'❤️'.repeat(Math.max(0, lives))}${'🤍'.repeat(p.lives - Math.max(0, lives))}` : `⏱ ${Math.max(0, Math.ceil(p.time - t))}s · 💖 ${collected} · ${'❤️'.repeat(Math.max(0, lives))}${'🤍'.repeat(p.lives - Math.max(0, lives))}`;
-    if (s !== lastStats) { api.setStats(s); lastStats = s; }
   }
 
   function loop(now) {
@@ -149,13 +160,13 @@ export function startRunner(stage, p, api) {
     const dt = Math.min(0.04, (now - last) / 1000);
     last = now;
     if (!done) update(dt);
-    draw();
+    draw(dt);
   }
   raf = requestAnimationFrame(loop);
 
   function end(win) {
     if (done) return;
-    done = true;
+    done = true; menang = win || Boolean(p.endless);
     const stars = win ? Math.max(1, lives - (p.lives - 3)) : 0;
     if (p.endless) { api.finish({ win: true, score: Math.floor(t), detail: `Bertahan ${Math.floor(t)} detik, dapet ${collected} 💖` }); return; }
     api.finish({ win, stars, detail: win ? `Berhasil lari ${p.time} detik, dapet ${collected} 💖` : 'Kebanyakan kesandung 🥺' });
@@ -166,7 +177,7 @@ export function startRunner(stage, p, api) {
       done = true;
       cancelAnimationFrame(raf);
       window.removeEventListener('keydown', onKey);
-      dispose();
+      V?.destroy(); P3?.tip.tulis(); dispose();
     },
   };
 }

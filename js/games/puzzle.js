@@ -17,7 +17,7 @@ export function startPuzzle(stage, p, api) {
       <div class="puzzle-board" style="--n:${n}"><span class="puzzle-caption">${p.caption || ''}</span></div>
       <div class="puzzle-prog"><i></i></div>
     </div>
-    <div class="puzzle-tip">Tap 2 kepingan buat nukar, atau <b>geser</b> kepingan ke tempatnya</div>
+    <div class="puzzle-tip">Tap 2 kepingan buat nukar, atau <b>geser</b></div>
     <img class="puzzle-peek" src="${p.image}" alt="">
     <button class="btn ghost puzzle-peek-btn">👀 Intip foto</button>`;
   stage.appendChild(wrap);

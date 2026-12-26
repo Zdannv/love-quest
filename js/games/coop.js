@@ -5,6 +5,11 @@
 import { drawEmoji, loadImage, keyHint } from '../util.js';
 import { drawToon, toonLoad } from '../toon.js';
 import { drawSky, makeFx } from '../scene.js';
+import { load3D, three } from '../game3d.js';
+import { papan } from '../dunia3d.js';
+import { coopView } from './coop3d.js';
+
+export const prepare = load3D; // game-loader nunggu ini dulu
 
 // # tembok · L lava · A air · G lendir · P/Q lahir api/air · F/D pintu api/air · f/w permata · o tombol→gerbang g · p tombol→lift m · T pegas
 // Urutan dari gampang: jalan → kolam → gerbang → pegas → lift → lendir → gabungan.
@@ -52,7 +57,9 @@ export function startCoop(stage, p, api) {
 
   let W = 0, H = 0, T = 30, ox = 0, oy = 0;
   let lvIdx = p.level || 0, map, COLS, ROWS;
+  let V = null, HUD = null, tipT = 0;
   function resize() {
+    if (V) { V.resize(wrap, HUD.el); return; }
     const r = view.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = r.width; H = r.height; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -62,7 +69,7 @@ export function startCoop(stage, p, api) {
   // Fall (pasangan) = 💧 Air, Aidan (pengirim) = 🔥 Api
   const waterLook = { img: loadImage(p.waterFace), emoji: p.waterEmoji || '💧', toon: p.waterToon || 'f', name: p.waterName || 'Air' };
   const fireLook = { img: loadImage(p.fireFace), emoji: p.fireEmoji || '🔥', toon: p.fireToon || 'm', name: p.fireName || 'Api' };
-  toonLoad(waterLook.toon, fireLook.toon);
+  if (!three()) toonLoad(waterLook.toon, fireLook.toon);
   const mine = duel ? (duel.role === 'pasangan' ? 'water' : 'fire') : (p.start || 'water');
   let active = mine;
   // Tombol ganti: nunjukin muka karakter yang bakal dikontrol
@@ -86,7 +93,7 @@ export function startCoop(stage, p, api) {
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (map[y][x] === 'f' || map[y][x] === 'w') gems.push({ x, y, kind: map[y][x] === 'f' ? 'fire' : 'water', got: false });
     liftY = 0; gates = 0; state = 'play'; stateT = 0; springs = {}; introT = 0;
     resize();
-    api.say(TIPS[i] || TIPS[0], 'happy');
+    if (V) { V.muat(COOP_LEVELS[i]); tipT = 2.3; } else api.say(TIPS[i] || TIPS[0], 'happy');
   }
   const tile = (x, y) => (x < 0 || y < 0 || x >= COLS || y >= ROWS ? '#' : map[y][x]);
   const pressed = (btn) => Object.values(chars).some((c) => { const cx = Math.floor(c.x + CW / 2), cy = Math.floor(c.y + CH - 0.05); return tile(cx, cy) === btn; });
@@ -121,7 +128,8 @@ export function startCoop(stage, p, api) {
     // kolam & pintu & permata
     const fx = Math.floor(c.x + CW / 2), under = tile(fx, Math.floor(c.y + CH + 0.05));
     if (c.ground && under === 'T') { // pegas: mental tinggi
-      c.x = fx + 0.5 - CW / 2; c.vy = -JUMP * SPRING; c.ground = false; // ditengahin dulu biar nggak kebentur pinggiran springs[`${fx},${Math.floor(c.y + CH + 0.05)}`] = performance.now(); api.sfx('boing');
+      c.x = fx + 0.5 - CW / 2; c.vy = -JUMP * SPRING; c.ground = false; // ditengahin dulu biar nggak kebentur pinggiran
+      springs[`${fx},${Math.floor(c.y + CH + 0.05)}`] = performance.now(); api.sfx('boing');
       parts.burst((fx + 0.5) * T + ox, Y(c.y + CH), { n: 6, colors: ['#ff6b8b', '#ffd166', '#fff'], speed: 120, size: 3, life: 0.45 });
     }
     if (c.ground && (under === 'G' || (c.kind === 'fire' && under === 'A') || (c.kind === 'water' && under === 'L'))) return die(c);
@@ -133,12 +141,13 @@ export function startCoop(stage, p, api) {
     }
     if (c.y > ROWS) die(c);
   }
+  let mati = '';
   function die(c, remote) {
     if (state !== 'play') return;
     deaths++;
     api.sfx('bad'); api.streak(false);
     msg = `${c.kind === 'fire' ? '🔥' : '💧'} ${c.name} jatuh ${c.kind === 'fire' ? 'ke air' : 'ke lava'}… ulang yuk!`;
-    state = 'dead'; stateT = 0;
+    state = 'dead'; stateT = 0; mati = c.kind; V?.jatuh(c.kind);
     if (duel && !remote) duel.send('jdie', { l: lvIdx });
   }
 
@@ -200,7 +209,18 @@ export function startCoop(stage, p, api) {
   const POOL = { L: ['#ff7a2f', '#ffb347'], A: ['#3b9cff', '#8fd3ff'], G: ['#52c41a', '#a6f07a'] };
   const parts = makeFx();
   const hash = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
-  function draw() {
+  const teksStats = () => (duel ? `Level ${lvIdx + 1} · kamu ${mine === 'fire' ? '🔥 Api' : '💧 Air'}` : `Level ${lvIdx + 1} · lagi gerakin ${active === 'fire' ? '🔥 ' + fireLook.name : '💧 ' + waterLook.name}`);
+  function draw(dt) {
+    if (!V) return draw2D();
+    let atas = 0; for (let y = 1; y < ROWS && !atas; y++) if (map[y].slice(1, -1).some((c) => c !== '.')) atas = ROWS - y; // baris paling atas yang ada isinya
+    V.frame(dt, { chars, gems, gates, liftY, springs, state, mati, active, duel, atas: Math.min(ROWS - 1, atas + 2.6), tekan: { o: pressed('o'), p: pressed('p') } });
+    for (const k of ['fire', 'water']) HUD.bulat(k === mine ? 'kiri' : 'kanan', gems.filter((g) => g.kind === k && g.got).map(() => 1));
+    HUD.waktu(`${lvIdx + 1}`); const got = gems.filter((g) => g.got).length;
+    if (state === 'play' && introT < 2) HUD.tulis(`Level ${lvIdx + 1}`, NAMES[lvIdx], 'atas'); else if (state === 'clear') HUD.tulis('Sampai rumah!', `Permata ${got}/${gems.length}`, 'atas'); else if (state === 'dead') HUD.tulis('Aww!', String(msg).replace(/^\S+ /, ''), 'atas'); else HUD.tulis();
+    if (tipT > 0 && (tipT -= dt) <= 0 && state === 'play') api.say(TIPS[lvIdx] || TIPS[0], 'happy');
+    const s = teksStats(); if (s !== lastStats) { api.setStats(s); lastStats = s; }
+  }
+  function draw2D() {
     ctx.clearRect(0, 0, W, H);
     const tm = performance.now() / 1000, look = LOOK[lvIdx % LOOK.length], [bk1, bk2, dim] = BRICK[look];
     drawSky(ctx, W, H, Y(ROWS) - T * 2, (chars.water.x + chars.fire.x) * T * 0.15, tm, look, Math.max(0.7, T / 30));
@@ -319,7 +339,7 @@ export function startCoop(stage, p, api) {
     const banner = (t, sub, y = H * 0.42, a = 1) => { ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.font = `700 ${Math.round(Math.min(34, W / 11))}px Fredoka, sans-serif`; ctx.lineWidth = 7; ctx.strokeStyle = '#fff'; ctx.fillStyle = '#e8558f'; ctx.strokeText(t, W / 2, y); ctx.fillText(t, W / 2, y); if (sub) { ctx.font = '600 15px Fredoka, sans-serif'; ctx.lineWidth = 5; ctx.strokeText(sub, W / 2, y + 30); ctx.fillStyle = '#8a3f6e'; ctx.fillText(sub, W / 2, y + 30); } ctx.globalAlpha = 1; };
     if (state === 'play' && introT < 2.2) banner(`Level ${lvIdx + 1}`, NAMES[lvIdx], H * 0.3 - Math.max(0, 0.3 - introT) * 60, Math.min(1, introT * 4, (2.2 - introT) * 2.5));
     if (state === 'clear') banner('Sampai rumah! 🏠', `Level ${lvIdx + 1} selesai · 💎 ${got}/${gems.length}`);
-    if (state === 'dead' && msg) banner('Aduh! 😵', msg);
+    if (state === 'dead' && msg) banner('Aww! 😵', msg);
     const s = duel ? `🏠 Level ${lvIdx + 1} · kamu ${mine === 'fire' ? '🔥 Api' : '💧 Air'}` : `🏠 Level ${lvIdx + 1} · lagi gerakin ${active === 'fire' ? '🔥 ' + fireLook.name : '💧 ' + waterLook.name}`;
     if (s !== lastStats) { api.setStats(s); lastStats = s; }
   }
@@ -329,10 +349,17 @@ export function startCoop(stage, p, api) {
     const dt = Math.min(0.033, (now - last) / 1000); last = now;
     if (!done) update(dt);
     parts.step(dt);
-    draw();
+    draw(dt);
   }
+  try {
+    if (three()) {
+      const lk = (l, face) => ({ face, emoji: l.emoji, toon: l.toon }), A = { water: { ...waterLook, img: { src: p.waterFace } }, fire: { ...fireLook, img: { src: p.fireFace } } };
+      V = coopView(view, { rows: COOP_LEVELS[lvIdx], gaya: LOOK[lvIdx % LOOK.length], looks: { water: lk(waterLook, p.waterFace), fire: lk(fireLook, p.fireFace) } }); canvas.remove(); wrap.classList.add('pwx');
+      HUD = papan(wrap, { kiri: { ...A[mine], aku: true }, kanan: A[mine === 'fire' ? 'water' : 'fire'], jenis: 'bulat', n: 1, tengah: `${lvIdx + 1}` });
+    }
+  } catch (e) { console.warn('3D nggak bisa, pakai 2D', e); V = null; if (!canvas.isConnected) view.appendChild(canvas); toonLoad(waterLook.toon, fireLook.toon); }
   load(lvIdx);
-  if (window.__lqTest) window.__coop = { get chars() { return chars; }, get gems() { return gems; }, get state() { return state; }, get gates() { return gates; }, get liftY() { return liftY; } };
+  if (window.__lqTest) window.__coop = { get chars() { return chars; }, get gems() { return gems; }, get state() { return state; }, get gates() { return gates; }, get liftY() { return liftY; }, hold, press };
   raf = requestAnimationFrame(loop);
 
   function end() {
@@ -345,7 +372,7 @@ export function startCoop(stage, p, api) {
 
   return {
     destroy() {
-      done = true; cancelAnimationFrame(raf); offs.forEach((f) => f());
+      done = true; cancelAnimationFrame(raf); V?.destroy(); if (HUD) HUD.ban.hidden = true; offs.forEach((f) => f());
       window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); window.removeEventListener('resize', resize);
     },
   };

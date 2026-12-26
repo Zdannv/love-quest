@@ -2,6 +2,11 @@
 // Kena target sejumlah `target` sebelum lemparan habis.
 import { setupCanvas, drawEmoji, drawFace, loadImage, pick } from '../util.js';
 import { drawSky, drawGround, makeFx, outlined, shadow } from '../scene.js';
+import { load3D } from '../game3d.js';
+import { panggung, kalian } from '../dunia3d.js';
+import { throwView } from './throw3d.js';
+
+export const prepare = load3D; // game-loader nunggu ini dulu
 
 const HIT_LINES = ['Kena! 😘', 'Tepat sasaran 💘', 'Aww kena hati 🥰', 'Mantap! 💖'];
 
@@ -18,6 +23,8 @@ export function startThrow(stage, p, api) {
   const fx = makeFx();
   let recoil = 0;
 
+  const K0 = kalian(), P3 = panggung(stage, canvas, true, (view) => throwView(view, { aku: p.toon === 'm' ? K0.m : K0.f, dia: { ...(p.toon === 'm' ? K0.f : K0.m), face: p.face, emoji: p.emoji } })), V = P3?.V; let sisaEl = null, menang = false; // 3D; kanvasnya tetap dipakai buat ukuran & sentuhan
+  if (V) { sisaEl = document.createElement('div'); sisaEl.className = 'pwx-sisa'; sisaEl.innerHTML = '<i></i>'.repeat(p.throws); P3.wrap.appendChild(sisaEl); }
   function throwHeart() {
     if (done || thrown >= p.throws) return;
     thrown++;
@@ -53,12 +60,12 @@ export function startThrow(stage, p, api) {
           fx.burst(target.x, targetY(), { n: 20, colors: ['#ff5c93', '#ffd3e4', '#ffd166', '#fff'], speed: 230 });
           api.sfx('good');
           api.streak(true);
-          floats.push({ x: target.x, y: targetY() - R() - 10, text: pick(HIT_LINES), color: '#ff5c93', life: 1 });
+          V?.kena(pick(['Kena!', 'Aww!', 'Mantap!', 'Tepat!'])); floats.push({ x: target.x, y: targetY() - R() - 10, text: pick(HIT_LINES), color: '#ff5c93', life: 1 });
           if (hits >= p.target) end(true);
         } else {
           api.sfx('pop');
           api.streak(false);
-          floats.push({ x: h.x, y: targetY(), text: 'Meleset 🙈', color: '#a0678a', life: 1 });
+          V?.meleset((h.x - size.W / 2) / (size.W / 2)); floats.push({ x: h.x, y: targetY(), text: 'Meleset 🙈', color: '#a0678a', life: 1 });
         }
       }
     }
@@ -69,7 +76,13 @@ export function startThrow(stage, p, api) {
     if (!done && thrown >= p.throws && hearts.length === 0 && hits < p.target) end(false);
   }
 
-  function draw() {
+  function draw(dt) {
+    if (!V) return draw2D();
+    V.frame(dt, { W: size.W, tx: (target.x - size.W / 2) / (size.W / 2), arah: target.dir, hearts, dari: launchY(), ke: targetY(), lempar: recoil, sisa: p.throws - thrown, selesai: done, menang });
+    [...sisaEl.children].forEach((e, i) => e.classList.toggle('off', i >= p.throws - thrown)); P3.tip.tulis(t < 2.2 && !thrown ? 'Tap buat lempar hati' : '');
+    const s = `Kena ${hits}${p.target < 999 ? `/${p.target}` : ''} · Sisa ${p.throws - thrown}`; if (s !== lastStats) { api.setStats(s); lastStats = s; }
+  }
+  function draw2D() {
     const { W, H, k } = size;
     ctx.clearRect(0, 0, W, H);
     ctx.textAlign = 'center';
@@ -134,13 +147,13 @@ export function startThrow(stage, p, api) {
     const dt = Math.min(0.04, (now - last) / 1000);
     last = now;
     if (!done) update(dt);
-    draw();
+    draw(dt);
   }
   raf = requestAnimationFrame(loop);
 
   function end(win) {
     if (done) return;
-    done = true;
+    done = true; menang = win;
     const spare = p.throws - thrown;
     const stars = !win ? 0 : spare >= 3 ? 3 : spare >= 1 ? 2 : 1;
     api.finish({ win, stars, score: hits, detail: win ? `Kena ${hits} kali, sisa ${spare} lemparan` : `Kena ${hits} dari ${p.target}` });
@@ -149,7 +162,7 @@ export function startThrow(stage, p, api) {
   if (window.__lqTest) window.__throw = { target, throwHeart, size, launchY, targetY, R };
   return {
     destroy() {
-      done = true;
+      done = true; V?.destroy(); P3?.tip.tulis();
       cancelAnimationFrame(raf);
       window.removeEventListener('keydown', onKey);
       dispose();

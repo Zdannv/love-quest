@@ -1,0 +1,138 @@
+/* Game 3D (js/game3d.js): kanvas sepenuh layar game, papan nyawa & tombol melayang di atasnya.
+   Awalan kelasnya pwx- biar nggak nabrak kelas lain. Warnanya ikut tema (var --pink dkk). */
+.g3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.fight-wrap.pwx { justify-content: flex-end; }
+.pwx > .fight-view { position: absolute; inset: 0; }
+.pwx > .fight-pad, .pwx > .kb-hint { position: relative; z-index: 2; }
+#screen-game:has(.pwx) .hud { position: relative; z-index: 4; }
+
+#screen-game { --hati: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M12 21.5C5 16.6 1 12.7 1 7.6 1 3.9 3.8 1 7.3 1c1.900 0 3.600.9 4.700 2.400C13.100 1.900 14.800 1 16.700 1 20.200 1 23 3.900 23 7.600c0 5.100-4 9-11 13.900z'/%3E%3C/svg%3E"); }
+/* Papan atas: muka, nama, nyawa, waktu */
+.pwx-hud { position: absolute; left: 10px; right: 10px; top: 4px; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; pointer-events: none; }
+.pwx-p { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 4px 12px 4px 4px; border-radius: 999px; background: rgba(255, 255, 255, .94); box-shadow: 0 3px 0 rgba(var(--sh), .22); }
+.pwx-p.opp { flex-direction: row-reverse; padding: 4px 4px 4px 12px; text-align: right; }
+.pwx-av { flex: none; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-style: normal; font-size: 22px; background: var(--t3); box-shadow: 0 0 0 2.5px var(--pc, var(--pink)); }
+.pwx-av img { width: 100%; height: 100%; object-fit: cover; }
+.pwx-p.opp { --pc: #6db0f7; }
+.pwx-p span { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.pwx-p b { font-size: 13px; line-height: 1.15; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pwx-p em { display: flex; gap: 2px; }
+.pwx-p.opp em { flex-direction: row-reverse; }
+.pwx-p em i { width: 15px; height: 14px; background: #ff4f74; -webkit-mask: var(--hati) center / contain no-repeat; mask: var(--hati) center / contain no-repeat; }
+.pwx-p em i.off { background: #d9d0ea; }
+.pwx-p em i.pop { animation: pwxHati .5s ease-out; }
+@keyframes pwxHati { 0% { transform: scale(1.7); background: #ff4f74; } 40% { transform: scale(.6) rotate(-14deg); } 100% { transform: none; } }
+.pwx-time { min-width: 48px; height: 44px; padding: 0 8px; border-radius: 16px; display: grid; place-items: center; background: var(--pink-deep); box-shadow: 0 3px 0 rgba(var(--sh), .4); color: #fff; }
+.pwx-time b { font-size: 22px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.pwx-time.low { background: #f0466b; animation: pwxLow .5s ease-in-out infinite alternate; }
+@keyframes pwxLow { to { transform: scale(1.1); } }
+
+/* Tulisan gede: Ronde 1, Mulai!, Menang! */
+.pwx-ban { position: absolute; left: 0; right: 0; top: min(26vh, 220px); text-align: center; animation: pwxBan .45s cubic-bezier(.2, 1.7, .4, 1); }
+.pwx-ban[hidden] { display: none; }
+.pwx-ban.over, .pwx-ban.atas { top: 62px; }
+#screen-game:has(.pwx) { background: var(--g3bg, var(--t3)); }
+.pwx-ban b { display: block; font-size: min(60px, 15.5vw); line-height: 1; font-weight: 700; color: #fff; -webkit-text-stroke: 12px var(--pink-deep); paint-order: stroke fill; }
+.pwx-ban small { display: inline-block; margin-top: 10px; padding: 5px 16px; border-radius: 999px; font-size: 16px; font-weight: 700; color: var(--pink-deep); background: #fff; }
+.pwx-ban small:empty { display: none; }
+@keyframes pwxBan { from { transform: scale(.4); opacity: 0; } }
+
+/* Tombol bawah */
+.pwx .fight-pad { padding: 34px 16px max(18px, env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent, rgba(var(--sh), .3)); }
+.pwx .pw-stick, .pw-pad:has(.pwx-b) .pw-stick { background: rgba(255, 255, 255, .5); border: 4px solid rgba(255, 255, 255, .95); box-shadow: 0 5px 0 rgba(var(--sh), .25); }
+.pw-pad:has(.pwx-b) .pw-stick span { background: linear-gradient(180deg, var(--accent-light), var(--pink)); box-shadow: 0 5px 0 var(--pink-deep); }
+.pw-pad:has(.pwx-b) .fp-act { align-items: flex-end; gap: 12px; }
+.fight-pad .fp-act button.pwx-b { position: relative; width: min(82px, 20vw); height: min(82px, 20vw); display: grid; justify-items: center; align-content: center; gap: 0; border: 4px solid #fff; background: #fff; box-shadow: 0 6px 0 rgba(var(--sh), .4); font-family: inherit; color: var(--pink-deep); overflow: visible; }
+.fight-pad .fp-act button.pwx-b.pw-throw { width: min(108px, 26.5vw); height: min(108px, 26.5vw); background: linear-gradient(180deg, var(--accent-light), var(--pink)); box-shadow: 0 7px 0 var(--pink-deep); color: #fff; }
+.pwx-b img { width: 58%; height: auto; display: block; pointer-events: none; }
+.pwx-b.pw-throw img { width: 62%; margin-top: -4px; }
+.pwx-b b { font-size: 13px; font-weight: 700; line-height: 1; margin-top: 1px; }
+.pwx-b.pw-throw b { font-size: 16px; }
+.fight-pad .fp-act button.pwx-b.on { transform: translateY(5px) scale(.96); background: #fff; box-shadow: 0 1px 0 rgba(var(--sh), .4); }
+.fight-pad .fp-act button.pwx-b.pw-throw.on { background: linear-gradient(180deg, var(--accent-light), var(--pink)); box-shadow: 0 2px 0 var(--pink-deep); }
+.pwx-b.pw-throw.empty img { opacity: .4; }
+.pwx-ammo { position: absolute; left: 50%; top: -13px; transform: translateX(-50%); display: flex; gap: 4px; padding: 5px 7px; border-radius: 999px; background: #fff; box-shadow: 0 2px 0 rgba(var(--sh), .3); }
+.pwx-ammo i { width: 15px; height: 10px; border-radius: 4px; background: linear-gradient(90deg, #ffb62e calc(var(--f, 1) * 100%), #e4dcf3 0); }
+.pwx-cd { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(var(--sh), .34) calc(var(--cd, 0) * 360deg), transparent 0); z-index: 1; }
+.pwx-dash.wait img, .pwx-dash.wait b { opacity: .55; }
+@media (max-width: 350px) { .pwx-p { padding-right: 8px; gap: 5px; } .pwx-p.opp { padding-left: 8px; } .pwx-av { width: 30px; height: 30px; } .pwx-p em i { width: 12px; height: 11px; } }
+@media (max-height: 700px) { .pwx .fight-pad { padding-top: 20px; padding-bottom: 12px; } .pwx .pw-stick { width: 116px; height: 116px; } .pwx .fight-pad .fp-act button.pwx-b { width: 66px; height: 66px; } .pwx .fight-pad .fp-act button.pwx-b.pw-throw { width: 92px; height: 92px; } }
+.pwx > .kb-hint { margin: 0 auto 12px; padding: 9px 16px; border-radius: 18px; background: rgba(255, 255, 255, .92); box-shadow: 0 3px 0 rgba(var(--sh), .25); }
+#screen-game .pwx > .kb-hint { color: var(--ink); }
+/* di mode coba udah ada hitungan sendiri: jangan ada dua jam */
+body.is-trial .pwx-time b { font-size: 0; } body.is-trial .pwx-time b::before { content: "VS"; font-size: 18px; }
+
+/* Papan versi lain: darah + jurus, dan bulatan skor (js/dunia3d.js papan) */
+.pwx-p.dia { --pc: #6db0f7; } .pwx-p.aku { --pc: var(--pink); }
+.pwx-p em.bar { display: grid; gap: 3px; margin-top: 2px; }
+.pwx-p em.bar u, .pwx-p em.bar s { display: block; height: 10px; border-radius: 9px; text-decoration: none; background: linear-gradient(90deg, #ff6b86, #ff4f74) left / calc(var(--hp, 1) * 100%) 100% no-repeat #e6ddf5; transition: background-size .25s; }
+.pwx-p em.bar s { height: 5px; background: linear-gradient(90deg, #b99af2, var(--pink)) left / calc(var(--jr, 0) * 100%) 100% no-repeat #e6ddf5; }
+.pwx-p.opp em.bar u, .pwx-p.opp em.bar s { background-position: right; }
+.pwx-p em.bar.kritis u { animation: pwxLow .4s ease-in-out infinite alternate; }
+.pwx-p em.bar.penuh s { background-image: linear-gradient(90deg, #ffd166, #ffb020); }
+.pwx-p.guncang { animation: pwxGuncang .3s; }
+@keyframes pwxGuncang { 25% { transform: translateX(-4px) rotate(-1deg); } 60% { transform: translateX(4px) rotate(1deg); } }
+.pwx-p em.bulat i { width: 13px; height: 13px; border-radius: 50%; background: #e0d6f2; -webkit-mask: none; mask: none; }
+.pwx-p em.bulat i.ya { background: #35c27a; animation: pwxHati .5s ease-out; } .pwx-p em.bulat i.no { background: #ff5c78; }
+/* Pesan pendek di layar */
+.pwx-tip { position: absolute; left: 16px; right: 16px; bottom: var(--tip, 24%); margin: 0 auto; width: fit-content; z-index: 3; padding: 9px 18px; border-radius: 999px; background: rgba(255, 255, 255, .95); box-shadow: 0 4px 0 rgba(var(--sh), .25); color: var(--pink-deep); font-weight: 700; font-size: 16px; line-height: 1.25; text-align: center; pointer-events: none; animation: pwxBan .35s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+.pwx-tip[hidden] { display: none; }
+/* Pesan dari api.say ngumpet dulu pas ada tulisan gede, biar nggak numpuk */
+#screen-game:has(.pwx-ban:not([hidden])) .say-pill { opacity: 0; }
+#screen-game:has(.pwx, .l3d) .say-pill { width: max-content; } #screen-game:has(.pwx, .l3d) .say-pill span { -webkit-line-clamp: 4; }
+/* Game yang hitungannya pakai piksel kanvas: kanvasnya tetap ada (nangkep sentuhan) tapi bening, gambarnya di panggung 3D bawahnya */
+.pwx > canvas.catch-canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; z-index: 1; }
+/* Balapan: garis perjalanan & kecepatan */
+.pwx-jalur { position: absolute; left: 26px; right: 26px; top: 16px; height: 12px; border-radius: 9px; background: rgba(255, 255, 255, .9); box-shadow: 0 3px 0 rgba(var(--sh), .22); z-index: 3; pointer-events: none; }
+.pwx-jalur u { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--p, 0) * 100%); border-radius: 9px; background: linear-gradient(90deg, var(--accent-light), var(--pink)); }
+.pwx-jalur i { position: absolute; top: 50%; left: calc(var(--p, 0) * 100%); width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%; overflow: hidden; background: #fff; box-shadow: 0 0 0 3px var(--pink), 0 3px 6px rgba(var(--sh), .4); display: grid; place-items: center; font-style: normal; font-size: 18px; }
+.pwx-jalur i.dia { box-shadow: 0 0 0 3px #6db0f7, 0 3px 6px rgba(var(--sh), .4); }
+.pwx-jalur i img { width: 100%; height: 100%; object-fit: cover; }
+.pwx-kmh { position: absolute; left: 14px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 3; min-width: 84px; padding: 8px 14px 9px; border-radius: 20px; background: rgba(255, 255, 255, .94); box-shadow: 0 4px 0 rgba(var(--sh), .25); color: var(--pink-deep); font-weight: 700; font-size: 28px; line-height: 1; text-align: center; pointer-events: none; font-variant-numeric: tabular-nums; }
+.pwx-kmh small { display: block; font-size: 12px; color: var(--ink); opacity: .7; margin-top: 2px; }
+/* Papan isi bebas (bom: jumlah bom, jauh ledakan, lari) */
+.pwx-p em.isi { font-style: normal; font-size: 13px; font-weight: 700; color: var(--ink); gap: 4px; align-items: center; white-space: nowrap; } .pwx-p em.isi u { text-decoration: none; } .pwx-p em.isi u.mati { opacity: .3; filter: grayscale(1); }
+/* Masak: kartu pesanan */
+.pwx-ord { min-height: 88px; align-items: flex-start; position: absolute; left: 8px; right: 8px; top: 6px; display: flex; gap: 7px; z-index: 3; pointer-events: none; }
+.pwx-ord .ord { flex: 0 1 124px; min-width: 0; padding: 7px 8px 9px; border-radius: 18px; background: #fff; box-shadow: 0 4px 0 rgba(var(--sh), .2); display: grid; gap: 5px; color: var(--ink); }
+.pwx-ord .ord.kosong { flex: none; padding: 10px 16px; font-weight: 700; font-size: 14px; color: var(--pink-deep); }
+.pwx-ord .ord.baru { animation: pwxBan .45s cubic-bezier(.2, 1.7, .4, 1); } .pwx-ord .ord.mepet { box-shadow: 0 0 0 3px #ff5c78, 0 4px 0 rgba(var(--sh), .2); }
+.pwx-ord .ord b { display: flex; align-items: center; gap: 4px; font-size: 13px; line-height: 1.05; font-weight: 700; } .pwx-ord .ord b i { font-style: normal; font-size: 24px; line-height: 1; flex-shrink: 0; }
+.pwx-ord .ord span { display: flex; gap: 5px; } .pwx-ord .ord u { position: relative; text-decoration: none; font-size: 22px; line-height: 1; } .pwx-ord .ord u s { position: absolute; right: -4px; bottom: -4px; text-decoration: none; font-size: 13px; line-height: 1; } .pwx-ord .ord u.ok { opacity: .5; } .pwx-ord .ord u.ok s { opacity: 1; }
+.pwx-ord .ord em { height: 6px; border-radius: 6px; background: linear-gradient(90deg, #ffb020, #35c27a) left / calc(var(--v, 1) * 100%) 100% no-repeat #ece5f8; }
+.pwx-tip.ck3 { bottom: calc(max(22px, env(safe-area-inset-bottom)) + 158px); font-size: 14px; } .pwx-tip.kaget { color: #d2386c; }
+.fight-pad .fp-act button.ck-buku { width: auto; height: 44px; padding: 0 14px; border-radius: 999px; font-family: inherit; font-size: 14px; font-weight: 700; color: var(--pink-deep); background: #fff; border: 0; box-shadow: 0 4px 0 rgba(var(--sh), .3); position: absolute; right: 0; bottom: calc(100% + 8px); }
+.pwx .fight-pad .fp-act { position: relative; } .pwx .pw-stick { flex-shrink: 0; } .pwx .fight-pad:has(.ck-buku) .fp-act .ck-buku { right: auto; left: -6px; }
+.pwx-b.redup img { opacity: .4; }
+#screen-game[data-game="penalty"] .pwx { --tip: 6%; }
+/* Lempar Hati: sisa lemparan */
+.pwx-sisa { position: absolute; left: 0; right: 0; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 3; display: flex; justify-content: center; gap: 5px; pointer-events: none; } .pwx-sisa i { width: 24px; height: 22px; background: #ff5c86; -webkit-mask: var(--hati) center / contain no-repeat; mask: var(--hati) center / contain no-repeat; transition: background .2s, transform .2s; } .pwx-sisa i.off { background: rgba(255, 255, 255, .45); transform: scale(.8); }
+#screen-game .pwx .fight-pad button[data-label]::after { color: #fff; text-shadow: 0 1px 3px rgba(var(--sh), .6); }
+#screen-game[data-game="runner"] .pwx { --tip: 9%; } .pwx .bl-pad { justify-content: space-between; } .pwx .bl-mid { display: none; } .pwx .bl-burn { border: 4px solid #fff !important; box-shadow: 0 6px 0 rgba(var(--sh), .35) !important; }
+/* Tap si Imut: tombol bening di atas lubang 3D */
+.pop3 .pop-grid { position: absolute; inset: 0; width: auto; max-width: none; margin: 0; padding: 0; background: none !important; box-shadow: none !important; border-radius: 0; display: block; z-index: 1; }
+.pop3 .hole { position: absolute; aspect-ratio: auto; overflow: visible; border-radius: 0; animation: none !important; } .pop3 .hole::before, .pop3 .hole::after { display: none; }
+.pop3 .critter { position: absolute; inset: 0; width: 100%; height: 100%; transform: none !important; transition: none; opacity: 0; filter: none !important; }
+/* Panggung 3D di belakang game kartu & soal (js/latar3d.js) */
+.l3d { position: absolute; inset: 0; z-index: 0; animation: l3dMasuk .35s ease-out; } @keyframes l3dMasuk { from { opacity: 0; } }
+#stage:has(> .l3d) > :not(.l3d):not(.countdown):not(.say-pill) { position: relative; z-index: 1; }
+#screen-game:has(.l3d) { background: var(--g3bg, var(--t3)); } #screen-game:has(.l3d) .hud { position: relative; z-index: 4; } #screen-game:has(.l3d) .kb-hint { display: none; }
+@media (min-height: 640px) { #stage:has(> .l3d):not(:has(> .l3d-konser)) { padding-bottom: min(150px, 17vh); } }
+#screen-game:has(.l3d) .puzzle-tip { color: var(--pink-deep); background: rgba(255, 255, 255, .92); border-radius: 999px; padding: 6px 14px; }
+#screen-game:has(.l3d) .mt-msg:not(:empty) { justify-self: center; background: rgba(255, 255, 255, .95); border-radius: 999px; padding: 6px 16px; }
+.l3d-kelas ~ .mt-wrap .mt-card { background: #3f8f74; border: 8px solid #e2ae7a; box-shadow: 0 7px 0 #b97f4c, 0 18px 30px -12px rgba(60, 40, 20, .5); }
+.l3d-kelas ~ .mt-wrap .mt-q { color: #fff; } .l3d-kelas ~ .mt-wrap .mt-lvl { color: #ffe9a0; font-size: 14px; } .l3d-kelas ~ .mt-wrap .mt-bar { background: rgba(255, 255, 255, .25); } .l3d-kelas ~ .mt-wrap .mt-bar i { background: linear-gradient(90deg, #ffd166, #fff2b0); }
+.l3d-kelas ~ .mt-wrap .mt-opt:not(.good):not(.bad) { box-shadow: 0 6px 0 var(--pink), 0 14px 20px -8px rgba(60, 40, 90, .4); color: var(--pink-deep); }
+#screen-game:has(.l3d) .say-pill { top: auto; bottom: max(14px, env(safe-area-inset-bottom)); max-width: min(72%, 320px); }
+/* Ingat Urutan: tombolnya bening, ditaruh pas di atas tombol 3D */
+#stage:has(> .l3d-konser) > .simon-wrap { position: absolute !important; inset: 0; width: auto; max-width: none; display: block; }
+.l3d-konser ~ .simon-wrap .simon-grid { position: absolute; inset: 0; width: auto; max-width: none; padding: 0; background: none; box-shadow: none; border-radius: 0; display: block; }
+.l3d-konser ~ .simon-wrap .simon-pad { position: absolute; opacity: 0 !important; transform: none !important; animation: none !important; }
+.l3d-konser ~ .simon-wrap :is(.simon-status, .ol-turn) { position: absolute; z-index: 2; left: 16px; right: 16px; top: 14px; margin: 0 auto; width: fit-content; }
+/* Panah Cinta: adegan 3D satu layar penuh, bar & tombolnya di bawah */
+.timing-wrap.pwx { position: absolute; inset: 0; width: 100%; max-width: none; justify-content: flex-end; gap: 16px; padding: 0 18px max(26px, env(safe-area-inset-bottom)); } .timing-wrap.pwx .fight-view { position: absolute; inset: 0; } .timing-wrap.pwx .timing-bar, .timing-wrap.pwx .timing-btn { z-index: 2; max-width: 420px; } .timing-wrap.pwx .timing-bar { height: 62px; box-shadow: 0 6px 0 rgba(var(--sh), .35); overflow: visible; } .timing-wrap.pwx .timing-needle { width: 9px; margin-left: -4.5px; top: -12px; bottom: -12px; border-radius: 6px; box-shadow: 0 0 0 3px #fff, 0 3px 6px rgba(var(--sh), .5); background: var(--pink-deep); }
+/* HP sempit: tombol Ganti di Jalan Pulang jadi tumpuk biar Lompat nggak kepotong */
+@media (max-width: 389px) { .fight-pad .fp-act .cp-swap { flex-direction: column; justify-content: center; gap: 1px; padding: 0 9px; font-size: 11px; } .fight-pad .fp-act .cp-swap img:not(.fx) { width: 32px; height: 32px; border-width: 2px; } }
+/* layar pendek (HP dimiringin): pilihan kuis jadi dua kolom */
+@media (max-height: 480px) { .quiz-card { padding: 26px 14px 14px; margin-top: 20px; } .quiz-badge { width: 44px; height: 44px; top: -22px; font-size: 22px; } .quiz-q { font-size: 18px; margin: 4px 0 10px; } .quiz-opts { grid-template-columns: 1fr 1fr; gap: 8px; } }
+@media (max-height: 639px) { #screen-game:has(.l3d) .say-pill { top: 64px; bottom: auto; } }

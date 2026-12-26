@@ -2,7 +2,12 @@
 // Geser jari kiri-kanan buat belok, tahan layar buat ngegas lebih kencang. Salip mobil mepet = bonus.
 // Sendiri (p.endless): 3 nyawa, skor = jarak (meter). Berdua (p.race): jalan & lalu lintas sama (p.rng),
 // nggak ada nyawa (nabrak cuma melambat), yang duluan nyampe finish menang. Motor pasangan ikut kelihatan.
-import { drawEmoji, drawFace, loadImage } from '../util.js';
+import { drawEmoji, drawFace, loadImage, esc } from '../util.js';
+import { load3D } from '../game3d.js';
+import { panggung } from '../dunia3d.js';
+import { raceView } from './race3d.js';
+
+export const prepare = load3D; // game-loader nunggu ini dulu
 
 // Mobil 3D tampak belakang & gokart pemain (Kenney Car Kit, CC0: img/race/LICENSE.txt)
 const CAR_NAMES = ['sedan', 'suv', 'taxi', 'police', 'van', 'delivery', 'hatchback-sports', 'truck'];
@@ -48,6 +53,10 @@ export function startRace(stage, p, api) {
   const bends = []; for (let i = 0; i < 400; i++) bends.push(rnd(-1, 1) * (i < 2 ? 0 : 1));
   const curveAt = (z) => { const i = Math.max(0, z / 220); const a = Math.floor(i), f = i - a; const s = f * f * (3 - 2 * f); return (bends[a % 400] * (1 - s) + bends[(a + 1) % 400] * s) * 0.0016; };
 
+  // 3D: sentuhan ditangkep `kena` (panggungnya), kanvas 2D cuma cadangan
+  const P3 = panggung(stage, canvas, false, (view) => raceView(view, { RW, curveAt, player, CAR_W, look: { face: p.face, emoji: p.rider, toon: p.toon, sign: p.signFace || p.face, oppFace: race?.face, oppEmoji: race?.emoji, oppToon: p.oppToon } })), V = P3?.V, kena = P3 ? P3.view : canvas; let jalurEl = null, kmhEl = null;
+  if (V) { const av = (u, e, c) => `<i class="${c}">${u ? `<img src="${esc(u)}" alt="">` : e || '😊'}</i>`; if (finish) { jalurEl = document.createElement('div'); jalurEl.className = 'pwx-jalur'; jalurEl.innerHTML = `<u></u>${race ? av(race.face, race.emoji, 'dia') : ''}${av(p.face, p.rider, 'aku')}`; P3.wrap.appendChild(jalurEl); } kmhEl = document.createElement('div'); kmhEl.className = 'pwx-kmh'; kmhEl.innerHTML = '<b>0</b><small>km/jam</small>'; P3.wrap.appendChild(kmhEl); }
+
   function spawn() {
     while (nextCar < player.z + DRAW + 40) {
       const lane = [-0.66, 0, 0.66][Math.floor(rng() * 3)];
@@ -70,16 +79,16 @@ export function startRace(stage, p, api) {
   }
 
   // ---- Kontrol ----
-  const toX = (cx) => { const r = canvas.getBoundingClientRect(); return Math.max(-1, Math.min(1, ((cx - r.left) / r.width - 0.5) * 2.4)); };
-  const onDown = (e) => { e.preventDefault(); holding = true; started = true; player.tx = toX(e.clientX); try { canvas.setPointerCapture(e.pointerId); } catch {} };
+  const toX = (cx) => { const r = kena.getBoundingClientRect(); return Math.max(-1, Math.min(1, ((cx - r.left) / r.width - 0.5) * 2.4)); };
+  const onDown = (e) => { e.preventDefault(); holding = true; started = true; player.tx = toX(e.clientX); try { kena.setPointerCapture(e.pointerId); } catch {} };
   const onMove = (e) => { if (holding) player.tx = toX(e.clientX); };
   const onUp = () => { holding = false; };
   const keys = {};
   const onKey = (e) => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', ' '].includes(e.key)) { e.preventDefault(); keys[e.key] = e.type === 'keydown'; started = true; } };
-  canvas.addEventListener('pointerdown', onDown);
-  canvas.addEventListener('pointermove', onMove);
-  canvas.addEventListener('pointerup', onUp);
-  canvas.addEventListener('pointercancel', onUp);
+  kena.addEventListener('pointerdown', onDown);
+  kena.addEventListener('pointermove', onMove);
+  kena.addEventListener('pointerup', onUp);
+  kena.addEventListener('pointercancel', onUp);
   window.addEventListener('keydown', onKey);
   window.addEventListener('keyup', onKey);
   window.addEventListener('resize', resize);
@@ -93,10 +102,10 @@ export function startRace(stage, p, api) {
     player.speed *= 0.35;
     api.sfx('crash');
     api.streak(false);
-    addFloat('Brakk! 💥', '#ff4d6d');
+    addFloat('Brakk! 💥', '#ff4d6d'); V?.tabrak();
     if (race) return; // berdua: cuma melambat
     lives--;
-    api.say(lives > 0 ? 'Aduh nabrak 😵 hati-hati {pasangan}!' : 'Yahh motornya mogok 🥲', 'sad');
+    api.say(lives > 0 ? 'Aww nabrak 😵 hati-hati {pasangan}!' : 'Yahh motornya mogok 🥲', 'sad');
     if (lives <= 0) end(false);
   }
 
@@ -129,11 +138,11 @@ export function startRace(stage, p, api) {
       if (!c.hit && dz > -1.4 && dz < 1.9 && Math.abs(c.x - player.x) * RW < ((CAR_W + KART_W) / 2) * 0.86) crash(c);
       if (!c.passed && dz < -1.2) {
         c.passed = true;
-        if (!c.hit && Math.abs(c.x - player.x) * RW < 3.0) { nearMiss++; bonus += 25; api.sfx('pop'); api.streak(true); addFloat('Mepet! +25 😎', '#ff9f1c'); }
+        if (!c.hit && Math.abs(c.x - player.x) * RW < 3.0) { nearMiss++; bonus += 25; api.sfx('pop'); api.streak(true); addFloat('Mepet! +25 😎', '#ff9f1c'); V?.bonus('Mepet!', '#e07a1f'); }
       }
     }
     for (const h of hearts) {
-      if (!h.got && Math.abs(h.z - player.z) < 2 && Math.abs(h.x - player.x) < 0.4) { h.got = true; collected++; bonus += 20; api.sfx('good'); addFloat('+💖', '#ff5c93'); }
+      if (!h.got && Math.abs(h.z - player.z) < 2 && Math.abs(h.x - player.x) < 0.4) { h.got = true; collected++; bonus += 20; api.sfx('good'); addFloat('+💖', '#ff5c93'); V?.ambil(); }
     }
     cars = cars.filter((c) => c.z > player.z - 8);
     hearts = hearts.filter((h) => !h.got && h.z > player.z - 4);
@@ -217,7 +226,18 @@ export function startRace(stage, p, api) {
     ctx.restore();
     return h;
   }
-  function draw() {
+  function draw(dt) {
+    if (V) {
+      const gh = race?.ghost(); V.frame(dt, { cars, hearts, signs, ghost: gh, started, gas: holding || keys.ArrowUp || keys[' '], hurt: hurtT, finish, selesai: done });
+      const kmh = String(Math.round(player.speed * 3.6)); if (kmhEl.firstChild.textContent !== kmh) kmhEl.firstChild.textContent = started ? kmh : '0';
+      if (jalurEl) { const q = Math.min(1, player.z / finish).toFixed(4); jalurEl.firstChild.style.setProperty('--p', q); jalurEl.querySelector('.aku').style.setProperty('--p', q); if (gh) jalurEl.querySelector('.dia').style.setProperty('--p', Math.min(1, gh.z / finish).toFixed(4)); }
+      P3.tip.tulis(started ? '' : 'Tahan buat ngegas, geser buat belok');
+    } else draw2D();
+    const meters = Math.floor(player.z), hearts3 = `${'❤️'.repeat(Math.max(0, lives))}${'🤍'.repeat((p.lives || 3) - Math.max(0, lives))}`;
+    const s = race ? `Kamu ${meters} m · ${race.name} ${Math.floor(race.ghost()?.z ?? 0)} m / ${finish} m` : p.goal ? `${meters}/${p.goal} m · ${hearts3}` : `Skor ${score()} · Rekor ${Math.max(p.best || 0, score())} · ${hearts3}`;
+    if (s !== lastStats) { api.setStats(s); lastStats = s; }
+  }
+  function draw2D() {
     ctx.clearRect(0, 0, W, H);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     drawSky();
@@ -251,12 +271,6 @@ export function startRace(stage, p, api) {
     for (const f of floats) { ctx.globalAlpha = Math.max(0, f.life); ctx.strokeText(f.text, f.x, f.y); ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y); }
     ctx.globalAlpha = 1;
 
-    const meters = Math.floor(player.z);
-    const hearts3 = `${'❤️'.repeat(Math.max(0, lives))}${'🤍'.repeat((p.lives || 3) - Math.max(0, lives))}`;
-    const s = race
-      ? `🏍️ Kamu ${meters} m · ${race.name} ${Math.floor(race.ghost()?.z ?? 0)} m / ${finish} m`
-      : p.goal ? `🏍️ ${meters}/${p.goal} m · ${hearts3}` : `🏍️ Skor ${score()} · 🏆 ${Math.max(p.best || 0, score())} · ${hearts3}`;
-    if (s !== lastStats) { api.setStats(s); lastStats = s; }
   }
   const score = () => Math.floor(player.z / 10) + bonus;
 
@@ -266,9 +280,9 @@ export function startRace(stage, p, api) {
     last = now;
     if (!done) update(dt);
     race?.tick({ z: player.z, x: player.x, done, tm: elapsed });
-    draw();
+    draw(dt);
   }
-  if (window.__lqTest) window.__race = { get cars() { return cars; }, player };
+  if (window.__lqTest) window.__race = { get cars() { return cars; }, player, set started(v) { started = v; }, set holding(v) { holding = v; } };
   raf = requestAnimationFrame(loop);
 
   function end(win) {
@@ -283,7 +297,7 @@ export function startRace(stage, p, api) {
   return {
     destroy() {
       done = true;
-      cancelAnimationFrame(raf);
+      cancelAnimationFrame(raf); V?.destroy(); P3?.tip.tulis();
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
       window.removeEventListener('resize', resize);

@@ -5,6 +5,11 @@
 // Berdua (p.duel): tiap HP ngurus badannya sendiri. Dorongan dihitung di HP yang didorong (posisi & kecepatan lawan dikirim),
 // HP yang jatuh yang ngabarin. Item muncul pakai seed yang sama di dua HP.
 import { drawEmoji, drawFace, loadImage, keyHint } from '../util.js';
+import { load3D, three } from '../game3d.js';
+import { papan } from '../dunia3d.js';
+import { sumoView } from './sumo3d.js';
+
+export const prepare = load3D; // game-loader nunggu ini dulu
 
 const AW = 1000, AH = 1000, CX = 500, CY = 500, R = 84;
 const ACC = 1600, MAXV = 380, FRICTION = 2.2, DASH_V = 880, DASH_T = 0.28, DASH_CD = 1.3;
@@ -21,13 +26,14 @@ export function startSumo(stage, p, api) {
   const canvas = document.createElement('canvas'); canvas.className = 'catch-canvas'; view.appendChild(canvas);
   const ctx = canvas.getContext('2d');
   const pad = document.createElement('div'); pad.className = 'fight-pad pw-pad';
-  pad.innerHTML = '<div class="pw-stick"><span></span></div><div class="fp-act"><button data-k="dash" data-label="Seruduk" class="sm-dash" aria-label="Seruduk">💥</button></div>';
+  pad.innerHTML = '<div class="pw-stick"><span></span></div><div class="fp-act"><button type="button" data-k="dash" class="sm-dash pwx-b pw-throw" aria-label="Seruduk"><i class="pwx-cd"></i><img src="/img/fx/1f4a5.webp" alt=""><b>Seruduk</b></button></div>';
   wrap.appendChild(pad);
   keyHint(wrap, [['W A S D / ←↑↓→', 'jalan'], ['Spasi / J', 'seruduk']]);
   const knob = pad.querySelector('.pw-stick span');
 
-  let W = 0, H = 0, sc = 1, ox = 0, oy = 0;
+  let W = 0, H = 0, sc = 1, ox = 0, oy = 0, V = null, HUD = null;
   function resize() {
+    if (V) { V.resize(wrap, HUD.el); return; }
     const r = view.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = r.width; H = r.height; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -42,6 +48,7 @@ export function startSumo(stage, p, api) {
   const seed = (p.seed || 4321) >>> 0;
   const me = body(CX, CY + 175, { img: loadImage(p.face), emoji: p.emoji || '😊', name: p.name || 'Kamu', ring: '#ff8fb7' });
   const opp = body(CX, CY - 175, { img: loadImage(p.oppFace), emoji: p.oppEmoji || '🐻', name: p.oppName || 'Lawan', ring: '#9fb4ff' });
+  try { if (three()) { V = sumoView(view, { me, opp, CX, CY, RING0, R, look: { me: { face: p.face, emoji: me.emoji, toon: p.toon }, opp: { face: p.oppFace, emoji: opp.emoji, toon: p.oppToon } } }); canvas.remove(); wrap.classList.add('pwx'); HUD = papan(wrap, { kiri: { ...me, aku: true }, kanan: opp, jenis: 'bulat', n: p.endless ? 0 : WIN_ROUNDS }); resize(); } } catch (e) { console.warn('3D nggak bisa, pakai 2D', e); V = null; }
   let level = p.botLevel || 0, round = 1, myWins = 0, oppWins = 0, streak = 0;
   let state = 'intro', stateT = 0, t = 0, ring = RING0, roundResult = null, items = [], itemN = 0, shake = 0;
   let done = false, raf = 0, last = performance.now(), lastStats = '', lastSent = 0, shrinkSaid = false;
@@ -117,9 +124,10 @@ export function startSumo(stage, p, api) {
       if (!onlyA) { b.vx += (j / mb) * nx * boostB; b.vy += (j / mb) * ny * boostB; }
       const hard = Math.abs(rv) > 420 || a.dash > 0 || b.dash > 0;
       if (hard) {
-        shake = 0.25; api.sfx('thud'); a.sq = 1; b.sq = 1;
+        shake = 0.25; api.sfx('thud'); a.sq = 1; b.sq = 1; { const k = a.dash > 0 && b.dash <= 0 ? b : b.dash > 0 && a.dash <= 0 ? a : null; if (k) api.celetuk?.('kena', k === me ? 'me' : 'opp', 0.5); }
         stars.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, life: 0.5 });
-        floats.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 60, text: ['Duk! 💥', 'Bruk!', 'Hiyaaa!', 'Gedebuk!'][Math.floor(Math.random() * 4)], life: 0.9 });
+        const kata = ['DUKK!', 'BRUKK!', 'HIYAA!', 'GEDEBUK!'][Math.floor(Math.random() * 4)]; V?.tabrak((a.x + b.x) / 2, (a.y + b.y) / 2, kata);
+        floats.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 60, text: kata, life: 0.9 });
         for (let i = 0; i < 8; i++) dust.push({ x: a.x + nx * rad(a), y: a.y + ny * rad(a), vx: (Math.random() - 0.5) * 300, vy: (Math.random() - 0.5) * 300, life: 0.55 });
       }
     }
@@ -183,6 +191,7 @@ export function startSumo(stage, p, api) {
   function finishRound(iWon) {
     if (state !== 'fight') return;
     state = 'over'; stateT = 0; roundResult = iWon;
+    api.celetuk?.('jatuh', iWon ? 'opp' : 'me'); api.celetuk?.('menang', iWon ? 'me' : 'opp', 1, 850);
     if (iWon) { myWins++; api.sfx('win'); api.streak(true); } else { oppWins++; api.sfx('lose'); api.streak(false); }
   }
 
@@ -224,7 +233,8 @@ export function startSumo(stage, p, api) {
       if (Math.hypot(it.x - a.x, it.y - a.y) < rad(a) + 30) {
         items = items.filter((q) => q !== it);
         if (it.k === 'big') a.big = 6; else a.hot = 6;
-        if (a === me) { api.sfx('gold'); api.say(it.k === 'big' ? '🍔 Jadi gendut! Susah didorong 6 detik' : '🌶️ Pedes! Seruduk tanpa jeda 6 detik', 'happy'); }
+        api.celetuk?.(it.k === 'big' ? 'masak' : 'panas', a === me ? 'me' : 'opp');
+    if (a === me) { api.sfx('gold'); api.say(it.k === 'big' ? '🍔 Jadi gendut! Susah didorong 6 detik' : '🌶️ Pedes! Seruduk tanpa jeda 6 detik', 'happy'); }
         if (duel) duel.send('spick', { n: it.n });
       }
     }
@@ -312,7 +322,17 @@ export function startSumo(stage, p, api) {
     ctx.fillStyle = 'rgba(255,255,255,.85)';
     for (const [cx0, cy0, s0] of [[0.15, 0.12, 1], [0.55, 0.08, 0.8], [0.9, 0.3, 0.9]]) { const cx = ((cx0 + now * 0.004 * s0) % 1.2 - 0.1) * W, cy = cy0 * H, k = Math.min(W, H) * 0.05 * s0; for (const [dx, dy, rr] of [[-1.4, 0.3, 0.9], [0, 0, 1.2], [1.4, 0.3, 0.9]]) { ctx.beginPath(); ctx.arc(cx + dx * k, cy + dy * k, rr * k, 0, Math.PI * 2); ctx.fill(); } }
   }
-  function draw() {
+  function draw(dt) {
+    if (V) {
+      V.frame(dt, { state, stateT, ring, items, result: roundResult }); const pp = (n) => Array(n).fill(true);
+      if (!p.endless) { HUD.bulat('kiri', pp(myWins)); HUD.bulat('kanan', pp(oppWins)); } HUD.waktu('VS');
+      if (state === 'intro') HUD.tulis(p.endless ? `Lawan ke-${streak + 1}` : `Ronde ${round}`, 'Dorong keluar matras!', 'atas'); else if (state === 'over') HUD.tulis(roundResult ? 'Menang!' : 'Jatuh!', roundResult ? `${opp.name} kedorong keluar` : 'Kamu kedorong keluar', 'over'); else if (stateT < 0.7 && t < 0.8) HUD.tulis('Mulai!', '', 'atas'); else HUD.tulis();
+    } else draw2D();
+    const db = pad.querySelector('.sm-dash'), cd = me.hot > 0 ? 0 : Math.max(0, me.dashCd / DASH_CD); db.style.setProperty('--cd', cd.toFixed(3)); db.classList.toggle('empty', cd > 0);
+    const st = p.endless ? `Menang ${streak} · Rekor ${Math.max(p.best || 0, streak)}` : `Duluan menang ${WIN_ROUNDS} ronde`;
+    if (st !== lastStats) { api.setStats(st); lastStats = st; }
+  }
+  function draw2D() {
     ctx.clearRect(0, 0, W, H);
     const now = performance.now() / 1000;
     sky(now);
@@ -370,20 +390,17 @@ export function startSumo(stage, p, api) {
     ctx.textAlign = 'right'; ctx.fillStyle = '#c2306f'; ctx.fillText(`Ronde ${round}`, W - 12, 19);
     if (state === 'intro') banner(p.endless ? `Lawan ke-${streak + 1}` : `Ronde ${round}`, 'Hakkeyoi! Dorong lawan keluar 💥');
     if (state === 'over') banner(roundResult ? 'Keluar! 🏆' : 'Jatuh 😵', roundResult ? `${opp.name} kedorong keluar matras` : 'Kamu kedorong keluar matras');
-    pad.querySelector('.sm-dash').style.opacity = me.dashCd > 0 && me.hot <= 0 ? 0.45 : 1;
-    const st = p.endless ? `🤼 Menang ${streak} · 🏆 ${Math.max(p.best || 0, streak)}` : `🤼 ${myWins} - ${oppWins} · ronde ${round}`;
-    if (st !== lastStats) { api.setStats(st); lastStats = st; }
   }
 
   function loop(now) {
     raf = requestAnimationFrame(loop);
     const dt = Math.min(0.033, (now - last) / 1000); last = now;
     if (!done) update(dt);
-    draw();
+    draw(dt);
   }
   if (window.__lqTest) window.__sumo = { me, opp, get state() { return state; }, get ring() { return ring; }, get score() { return [myWins, oppWins]; }, setT: (v) => { t = v; } };
   raf = requestAnimationFrame(loop);
-  api.say('Dorong lawan keluar matras! Joystick buat jalan, 💥 Seruduk buat dorong kenceng', 'happy');
+  if (!V) api.say('Dorong lawan keluar matras! Joystick buat jalan, 💥 Seruduk buat dorong kenceng', 'happy');
 
   function end() {
     if (done) return;
@@ -396,7 +413,7 @@ export function startSumo(stage, p, api) {
 
   return {
     destroy() {
-      done = true; cancelAnimationFrame(raf); offs.forEach((f) => f());
+      done = true; cancelAnimationFrame(raf); V?.destroy(); if (HUD) HUD.ban.hidden = true; offs.forEach((f) => f());
       window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); window.removeEventListener('resize', resize);
     },
   };

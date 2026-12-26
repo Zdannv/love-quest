@@ -5,6 +5,11 @@
 import { drawEmoji, drawFace, loadImage } from '../util.js';
 import { drawToon, toonLoad } from '../toon.js';
 import { makeFx } from '../scene.js';
+import { load3D, three } from '../game3d.js';
+import { papan, petunjuk } from '../dunia3d.js';
+import { penaltyView } from './penalty3d.js';
+
+export const prepare = load3D; // game-loader nunggu ini dulu
 
 const AIM_TIME = 6, ROUNDS = 5;
 // Berdua: waktu bidik/jaga makin singkat tiap giliran (6 → 3,5 detik)
@@ -16,9 +21,10 @@ export function startPenalty(stage, p, api) {
   canvas.className = 'catch-canvas';
   stage.appendChild(canvas);
   const ctx = canvas.getContext('2d');
-  let W = 0, H = 0, k = 1;
+  let W = 0, H = 0, k = 1, V = null, HUD = null, TIP = null, wrap = null, view = null;
   const G = {}; // kotak gawang di layar
   function resize() {
+    if (V) { V.resize(wrap, HUD.el); W = V.stage.W; H = V.stage.H; k = Math.min(1.3, Math.max(0.75, Math.min(W / 380, H / 600))); return; }
     const r = stage.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = r.width; H = r.height;
@@ -35,7 +41,11 @@ export function startPenalty(stage, p, api) {
     me: { img: loadImage(p.face), emoji: p.emoji || '😊', name: p.name || 'Kamu', toon: p.toon || 'f' },
     opp: { img: loadImage(p.oppFace), emoji: p.oppEmoji || '😈', name: p.oppName || 'Lawan', toon: p.oppToon || 'm' },
   };
-  toonLoad(look.me.toon, look.opp.toon);
+  try { if (three()) { // 3D: kanvasnya diganti panggung sepenuh layar, sentuhannya ditangkep `view`
+    wrap = document.createElement('div'); wrap.className = 'fight-wrap pwx'; view = document.createElement('div'); view.className = 'fight-view'; wrap.appendChild(view); stage.appendChild(wrap);
+    V = penaltyView(view, { G, look: { me: { face: p.face, emoji: look.me.emoji, toon: p.toon }, opp: { face: p.oppFace, emoji: look.opp.emoji, toon: p.oppToon } } }); canvas.remove(); HUD = papan(wrap, { kiri: { ...look.me, aku: true }, kanan: look.opp, jenis: 'bulat', n: 5 }); TIP = petunjuk(wrap); resize();
+  } } catch (e) { console.warn('3D nggak bisa, pakai 2D', e); wrap?.remove(); V = null; }
+  if (!V) toonLoad(look.me.toon, look.opp.toon);
   const shooterRole = (i) => (i % 2 === 0 ? 'pasangan' : 'pengirim');
   const iShoot = (i) => (duel ? shooterRole(i) === myRole : i % 2 === 0);
 
@@ -102,25 +112,26 @@ export function startPenalty(stage, p, api) {
   let early = null;
 
   function startTurn() {
-    mine = null; theirs = null; anim = null; phase = 'aim'; phaseT = 0; msg = null;
+    mine = null; theirs = null; anim = null; phase = 'aim'; phaseT = 0; msg = null; V?.baru();
     if (early) { theirs = early; early = null; }
     if (!duel && !iShoot(turn)) pendingBotShot = botShot();
-    api.say(iShoot(turn) ? 'Giliran kamu nendang! Tarik dari bola ke arah gawang ⚽' : (!duel && level < 7 ? 'Jaga gawang! Liat kotak yang dilirik lawan 👀, terus tap buat lompat ke situ 🧤' : 'Giliran kamu jaga gawang! Tap kotak buat lompat 🧤'), 'happy');
+    if (!V || (turn < 2 && !iShoot(turn))) api.say(iShoot(turn) ? 'Giliran kamu nendang! Tarik dari bola ke arah gawang ⚽' : (!duel && level < 7 ? 'Jaga gawang! Liat kotak yang dilirik lawan 👀, terus tap buat lompat ke situ 🧤' : 'Giliran kamu jaga gawang! Tap kotak buat lompat 🧤'), 'happy');
   }
 
   // ---- Input ----
-  const pt = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() }; };
-  canvas.addEventListener('pointerdown', (e) => {
+  const kena = V ? view : canvas;
+  const pt = (e) => { const r = kena.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() }; };
+  kena.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     if (phase !== 'aim' || mine) return;
     const q = pt(e);
-    if (iShoot(turn)) { if (q.y > H * 0.55) { swipe = { a: q, b: q }; try { canvas.setPointerCapture(e.pointerId); } catch {} } return; }
+    if (iShoot(turn)) { if (q.y > H * 0.55) { swipe = { a: q, b: q }; try { kena.setPointerCapture(e.pointerId); } catch {} } return; }
     // kiper: tap kotak gawang (agak dilebihin biar gampang)
     if (q.x < G.l - 20 || q.x > G.r + 20 || q.y < G.t - 30 || q.y > G.b + 30) return;
     choose({ col: Math.max(0, Math.min(2, Math.floor(((q.x - G.l) / G.w) * 3))), row: q.y < G.t + G.h / 2 ? 1 : 0 });
   });
-  canvas.addEventListener('pointermove', (e) => { if (swipe) swipe.b = pt(e); });
-  canvas.addEventListener('pointerup', (e) => {
+  kena.addEventListener('pointermove', (e) => { if (swipe) swipe.b = pt(e); });
+  kena.addEventListener('pointerup', (e) => {
     if (!swipe) return;
     const a = swipe.a, b = pt(e); swipe = null;
     const dx = b.x - a.x, dy = a.y - b.y;
@@ -146,7 +157,9 @@ export function startPenalty(stage, p, api) {
         const myKick = iShoot(turn);
         (myKick ? goals.me : goals.opp).push(anim.goal);
         msg = anim.wide ? 'Meleset! 😬' : anim.saved ? 'Ditepis! 🧤' : 'GOOOL! ⚽';
+        V?.hasil(anim, anim.goal === myKick);
         api.sfx(anim.goal === myKick ? 'win' : 'bad');
+        if (anim.goal) api.celetuk?.('jago', myKick ? 'me' : 'opp'); else if (anim.saved) { api.celetuk?.('hindar', myKick ? 'opp' : 'me'); api.celetuk?.('salah', myKick ? 'me' : 'opp', 0.6, 1000); } else api.celetuk?.('salah', myKick ? 'me' : 'opp');
         if (anim.goal) setTimeout(() => api.sfx('cheer'), 120);
         if (!duel) {
           const good = myKick ? anim.goal : !anim.goal;
@@ -214,7 +227,20 @@ export function startPenalty(stage, p, api) {
     fx.draw(ctx);
     ctx.save(); ctx.translate(x, y); ctx.rotate((anim?.t || 0) * 14); drawEmoji(ctx, '⚽', 0, 0, 44 * k * s); ctx.restore();
   }
-  function draw() {
+  const bidikan = () => { if (!swipe || swipe.a.y - swipe.b.y <= 20 * k) return null; const sa = swipe.a, sb = swipe.b, ddy = sa.y - sb.y, midY = G.b - G.h / 2; return { gx: Math.max(-1.35, Math.min(1.35, (sa.x + (sb.x - sa.x) * ((sa.y - midY) / ddy) - G.cx) / (G.w / 2))), gy: Math.max(0, Math.min(1.08, (ddy / Math.max(1, sa.y - G.t)) * 1.1 - 0.06)) }; };
+  function draw(dt) {
+    if (V) {
+      const tell = phase === 'aim' && !iShoot(turn) && !duel && pendingBotShot && !mine && level < 7 && inGoal(pendingBotShot) ? Math.max(0, 1 - level * 0.13) * Math.min(1, Math.max(0, 2.4 - phaseT)) : 0;
+      V.frame(dt, { anim, phase, shoot: iShoot(turn), mine, lirik: tell, lirikZ: tell ? zoneOf(pendingBotShot.gx, pendingBotShot.gy) : null, bidik: bidikan() });
+      HUD.bulat('kiri', goals.me.slice(-Math.max(5, duel ? goals.me.length : 5))); HUD.bulat('kanan', goals.opp.slice(-Math.max(5, duel ? goals.opp.length : 5)));
+      const left = Math.max(0, Math.ceil(aimTime() - phaseT)); HUD.waktu(phase === 'aim' && !mine ? left : 'VS', phase === 'aim' && !mine && left <= 2);
+      if (phase === 'aim' && !mine) TIP.tulis(iShoot(turn) ? 'Tarik bolanya ke gawang' : 'Tap kotak buat lompat'); else if (phase === 'aim' && !theirs) TIP.tulis(`Nunggu ${look.opp.name}…`); else TIP.tulis();
+      if (phase === 'aim' && phaseT < 1.1 && !mine) HUD.tulis(iShoot(turn) ? 'Tendang!' : 'Jaga gawang!', '', 'atas'); else HUD.tulis();
+    } else draw2D();
+    const s = duel ? `${look.me.name} ${tally(goals.me)} - ${tally(goals.opp)} ${look.opp.name}` : goalMode ? `Berhasil ${score}/${p.goal} · giliran ${Math.min(10, turn + 1)}/10` : `Skor ${score} · Rekor ${Math.max(p.best || 0, score)} · ${'❤️'.repeat(Math.max(0, lives))}${'🤍'.repeat(3 - Math.max(0, lives))}`;
+    if (s !== lastStats) { api.setStats(s); lastStats = s; }
+  }
+  function draw2D() {
     ctx.clearRect(0, 0, W, H);
     const tnow = performance.now() / 1000, line = G.b + 6, cheer = msg && msg.startsWith('GOO') ? 1 : 0;
     // langit + tribun penonton
@@ -302,8 +328,6 @@ export function startPenalty(stage, p, api) {
       if (iShoot(turn) && !mine) big('tarik makin jauh = makin tinggi', H * 0.67, 14, '#8a3f6e');
     }
     if (msg) big(msg, H * 0.58, 38, msg.startsWith('GOO') ? '#ff6f9f' : '#5b3fa8');
-    const s = duel ? `⚽ ${look.me.name} ${tally(goals.me)} - ${tally(goals.opp)} ${look.opp.name}` : goalMode ? `⚽ Berhasil ${score} · target ${p.goal} · giliran ${Math.min(10, turn + 1)}/10` : `⚽ Skor ${score} · 🏆 ${Math.max(p.best || 0, score)} · ${'❤️'.repeat(Math.max(0, lives))}${'🤍'.repeat(3 - Math.max(0, lives))}`;
-    if (s !== lastStats) { api.setStats(s); lastStats = s; }
   }
 
   function loop(now) {
@@ -312,7 +336,7 @@ export function startPenalty(stage, p, api) {
     last = now;
     if (!done) update(dt);
     fx.step(dt);
-    draw();
+    draw(dt);
   }
   startTurn();
   raf = requestAnimationFrame(loop);
@@ -330,7 +354,7 @@ export function startPenalty(stage, p, api) {
   return {
     destroy() {
       done = true;
-      cancelAnimationFrame(raf);
+      cancelAnimationFrame(raf); V?.destroy(); if (HUD) HUD.ban.hidden = true;
       offs.forEach((f) => f());
       window.removeEventListener('resize', resize);
     },

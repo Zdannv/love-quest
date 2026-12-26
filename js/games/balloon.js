@@ -6,6 +6,11 @@
 // (kirim tombolnya, nerima posisi balon). Rintangan dibikin dari jarak tempuh + seed, jadi sama di dua HP.
 import { drawEmoji, drawFace, loadImage, keyHint } from '../util.js';
 import { drawSky, makeFx } from '../scene.js';
+import { load3D } from '../game3d.js';
+import { panggung, kalian, three, petunjuk, jalur } from '../dunia3d.js';
+import { balloonView } from './balloon3d.js';
+
+export const prepare = load3D; // game-loader nunggu ini dulu
 
 const GRAV = 70, BURN = 270, MAXV = 190, TILT_K = 2.6;
 const SC = 1.9 / 20; // jarak (m) → geser layar: 20 m ≈ 1,9 layar pas kecepatan awal
@@ -26,6 +31,7 @@ export function startBalloon(stage, p, api) {
   keyHint(wrap, mySide === 'both' ? [['A / ←', 'pembakar kiri'], ['D / →', 'pembakar kanan'], ['Spasi', 'dua-duanya']] : [['Spasi / ↑', `pembakar ${mySide === 'L' ? 'kiri' : 'kanan'}`]]);
 
   let W = 0, H = 0, k = 1;
+  let V = null, tipEl = null, jl = null;
   function resize() {
     const r = view.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = r.width; H = r.height; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
@@ -35,6 +41,9 @@ export function startBalloon(stage, p, api) {
 
   const faceA = loadImage(p.waterFace || p.face), faceB = loadImage(p.fireFace || p.oppFace);
   const seed = (p.seed || 2024) >>> 0;
+  try { // 3D
+    if (three()) { const K0 = kalian(); V = balloonView(view, { a: { ...K0.f, face: p.waterFace || p.face, emoji: p.waterEmoji || p.emoji }, b: { ...K0.m, face: p.fireFace || p.oppFace, emoji: p.fireEmoji || p.oppEmoji } }); canvas.remove(); wrap.classList.add('pwx'); tipEl = petunjuk(wrap); if (p.goal && !p.endless) jl = jalur(wrap, [{ emoji: '🎈' }]); }
+  } catch (e) { console.warn('3D nggak bisa, pakai 2D', e); V = null; if (!canvas.isConnected) view.appendChild(canvas); }
   // keadaan balon (koordinat 0..1 relatif layar biar sama di dua HP)
   const B = { x: 0.32, y: 0.55, vx: 0, vy: 0, tilt: 0, L: 0, R: 0 };
   let ground = 0, dist = 0, lives = 3, hearts = 0, inv = 0, state = 'fly', t = 0, done = false, raf = 0, last = performance.now(), lastStats = '', lastSent = 0;
@@ -86,7 +95,7 @@ export function startBalloon(stage, p, api) {
   function hurt(id) {
     if (inv > 0) return;
     hit.add(id); lives--; inv = 1.4; api.sfx('crash'); api.streak(false);
-    floats.push({ x: B.x, y: B.y - 0.1, t: 'Aduh! 💥', life: 1 });
+    V?.kena(); floats.push({ x: B.x, y: B.y - 0.1, t: 'Aww! 💥', life: 1 });
     if (lives <= 0) finish(false);
   }
   function update(dt) {
@@ -111,7 +120,7 @@ export function startBalloon(stage, p, api) {
     B.x = Math.max(0.12, Math.min(0.62, B.x + B.vx * dt * 0.6));
     if (B.y < 0.2) { B.y = 0.2; B.vy = Math.max(0, B.vy); } // jangan sampai ketutup HUD
     if (B.y > 0.9) { // nyentuh tanah: mantul pelan (nggak ngurangin nyawa), majunya ngerem dikit
-      if (B.vy > 0.05) { floats.push({ x: B.x, y: 0.82, t: 'Bruk! 🌱', life: 0.8 }); api.sfx('thud'); }
+      if (B.vy > 0.05) { floats.push({ x: B.x, y: 0.82, t: 'Bruk! 🌱', life: 0.8 }); V?.darat(); api.sfx('thud'); }
       B.y = 0.9; B.vy = -0.04; ground = 0.6;
     }
     ground = Math.max(0, ground - dt);
@@ -122,7 +131,7 @@ export function startBalloon(stage, p, api) {
     for (let i = first; i < first + 4; i++) for (const it of slot(i)) {
       const ix = (i + (it.dx || 0) - scroll) * STEP + 1.05; // posisi x di layar (lebar = 1)
       if (Math.abs(ix - B.x) > (it.k === 'heart' ? 0.1 : 0.085) || Math.abs(it.y - B.y) > (it.k === 'storm' ? 0.085 : it.k === 'heart' ? 0.08 : 0.065)) continue;
-      if (it.k === 'heart') { if (!got.has(it.id)) { got.add(it.id); hearts++; api.sfx('coin'); api.streak(true); floats.push({ x: B.x, y: B.y - 0.12, t: '+💖', life: 0.8 }); } }
+      if (it.k === 'heart') { if (!got.has(it.id)) { got.add(it.id); hearts++; api.sfx('coin'); api.streak(true); V?.ambil(); floats.push({ x: B.x, y: B.y - 0.12, t: '+💖', life: 0.8 }); } }
       else if (!hit.has(it.id)) hurt(it.id);
     }
     if (p.goal && !p.endless && dist >= p.goal) finish(true);
@@ -164,6 +173,15 @@ export function startBalloon(stage, p, api) {
     drawFace(ctx, faceB, r * 0.24, r * 1.32, r * 0.24, p.fireEmoji || p.oppEmoji || '😊', '#9fb4ff');
     ctx.restore();
   }
+  let menang = false;
+  function draw3D(dt) {
+    const scroll = (dist * SC) / STEP, first = Math.max(0, Math.floor(scroll) - 1), items = [];
+    for (let i = first; i < first + 5; i++) for (const it of slot(i)) items.push({ ...it, n: i, x: (i + (it.dx || 0) - scroll) * STEP + 1.05, ambil: it.k === 'heart' && got.has(it.id), kena: hit.has(it.id) });
+    V.frame(dt, { W, H, u: 31 * k, B, dist, SC, items, inv, menang: done && menang, kalah: done && !menang });
+    if (jl) jl.set(0, dist / p.goal); tipEl.tulis(done ? '' : t < 3.4 ? (mySide === 'both' ? 'Tahan dua api biar naik lurus' : `Kamu pegang api ${mySide === 'L' ? 'kiri' : 'kanan'}`) : Math.min(B.L, B.R) > 0.6 && duel ? 'Kompak!' : '');
+    pad.querySelectorAll('[data-k]').forEach((b) => b.classList.toggle('lit', (b.dataset.k === 'L' ? B.L : B.R) > 0.3));
+    const s = `${Math.floor(dist)}${p.goal && !p.endless ? `/${p.goal}` : ''} m · 💖 ${hearts} · ${'❤️'.repeat(Math.max(0, lives))}${'🤍'.repeat(Math.max(0, 3 - lives))}`; if (s !== lastStats) { api.setStats(s); lastStats = s; }
+  }
   function draw() {
     ctx.clearRect(0, 0, W, H);
     const now = performance.now() / 1000;
@@ -200,16 +218,17 @@ export function startBalloon(stage, p, api) {
     raf = requestAnimationFrame(loop);
     const dt = Math.min(0.033, (now - last) / 1000); last = now;
     if (!done) update(dt);
+    if (V) { draw3D(dt); return; }
     fx.step(dt);
     draw();
   }
   if (window.__lqTest) window.__balloon = { B, burn, remote, get dist() { return dist; }, get lives() { return lives; }, get hearts() { return hearts; }, setDist: (v) => { dist = v; } };
   raf = requestAnimationFrame(loop);
-  api.say(mySide === 'both' ? 'Tahan dua pembakar biar naik lurus. Satu aja = balonnya miring! 🎈' : `Kamu pegang pembakar ${mySide === 'L' ? 'kiri' : 'kanan'}. Kompakan sama ${p.oppName || 'pasanganmu'} ya! 🎈`, 'happy');
+  if (!V) api.say(mySide === 'both' ? 'Tahan dua pembakar biar naik lurus. Satu aja = balonnya miring! 🎈' : `Kamu pegang pembakar ${mySide === 'L' ? 'kiri' : 'kanan'}. Kompakan sama ${p.oppName || 'pasanganmu'} ya! 🎈`, 'happy');
 
   function finish(win) {
     if (done) return;
-    done = true;
+    done = true; menang = win || Boolean(p.endless);
     if (duel && host) duel.send('bend', { win: !!win, ds: Math.floor(dist), h: hearts });
     const m = Math.floor(dist);
     if (p.endless) { api.finish({ win: true, score: m, detail: `Terbang ${m} m bareng, dapet ${hearts} 💖` }); return; }
@@ -218,7 +237,7 @@ export function startBalloon(stage, p, api) {
   }
   return {
     destroy() {
-      done = true; cancelAnimationFrame(raf); offs.forEach((f) => f());
+      done = true; cancelAnimationFrame(raf); V?.destroy(); tipEl?.tulis(); offs.forEach((f) => f());
       window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); window.removeEventListener('resize', resize);
     },
   };

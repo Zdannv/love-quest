@@ -1,19 +1,21 @@
 // Service worker Love Quest: bisa dipasang ke home screen, bisa dimainin offline,
 // dan menampilkan notifikasi streak.
-const CACHE = 'love-quest-v99';
+const CACHE = 'love-quest-v100';
 const FONT_CACHE = 'love-quest-fonts';
 const FX_CACHE = 'lq-fx-v1'; // ikon 3D (img/fx): nggak ikut kehapus tiap update
 const PHOTO_CACHE = 'love-quest-photos';
+const AUDIO_CACHE = 'lq-audio-v1'; // celetukan & lagu tiap game (audio/): disimpan pas pertama dimainin, alamatnya ada penanda versinya
 
 // Semua file game disimpan dari awal (kalau nambah file, tambahin juga di sini).
 // Halaman admin/owner sengaja nggak disimpan: harus online.
 const PRECACHE = [
-  '/', '/index.html', '/manifest.webmanifest', '/css/style.css', '/css/app.css', '/css/pet.css', '/css/landing.css', '/css/offer.css', '/css/trial.css',
+  '/', '/index.html', '/manifest.webmanifest', '/css/style.css', '/css/app.css', '/css/pet.css', '/css/game3d.css', '/css/landing.css', '/css/offer.css', '/css/trial.css',
   '/js/offer.js', '/js/trial.js', '/js/trial-bots.js', '/js/pixel.js',
-  '/js/boot.js', '/js/main.js', '/js/config.js', '/js/audio.js', '/js/music.js', '/js/confetti.js', '/js/util.js', '/js/pause.js', '/js/fx.js', '/js/game-look.js', '/js/toon.js', '/js/scene.js', '/js/nav.js', '/js/welcome.js', '/js/track.js', '/js/stats.js', '/js/site.js', '/js/memories.js', '/js/pet.js', '/js/pet3d.js', '/js/pet-model.js', '/js/pet-room.js', '/js/pet-acc.js', '/js/pet-shop.js', '/js/daily.js', '/js/share.js', '/js/settings.js', '/js/game-loader.js', '/js/howto.js', '/js/games/race.js', '/js/games/fight.js', '/js/games/penalty.js', '/js/games/pillow.js', '/js/games/sumo.js', '/js/games/math.js', '/js/games/balloon.js', '/js/games/cook.js', '/js/games/bomb.js', '/js/games/coop.js', 
+  '/js/boot.js', '/js/main.js', '/js/config.js', '/js/audio.js', '/js/suara.js', '/js/suara-data.js', '/js/lagu-data.js', '/js/music.js', '/js/confetti.js', '/js/util.js', '/js/pause.js', '/js/fx.js', '/js/game-look.js', '/js/toon.js', '/js/scene.js', '/js/nav.js', '/js/welcome.js', '/js/track.js', '/js/stats.js', '/js/site.js', '/js/memories.js', '/js/pet.js', '/js/pet3d.js', '/js/pet-model.js', '/js/pet-room.js', '/js/pet-acc.js', '/js/pet-shop.js', '/js/daily.js', '/js/share.js', '/js/settings.js', '/js/game-loader.js', '/js/howto.js', '/js/games/race.js', '/js/games/fight.js', '/js/games/penalty.js', '/js/games/pillow.js', '/js/games/sumo.js', '/js/games/math.js', '/js/games/balloon.js', '/js/games/cook.js', '/js/games/bomb.js', '/js/games/coop.js', 
   '/js/streak.js', '/js/personal.js', '/js/themes.js', '/js/level-map.js', '/js/showcase.js', '/js/talk.js', '/js/talk-cards.js', '/js/online.js', '/js/series.js', '/js/online-games.js', '/js/profile.js', '/js/duo-levels.js', '/js/couple-questions.js', '/js/draw.js',
   '/js/games/memory.js', '/js/games/catch.js', '/js/games/pop.js', '/js/games/quiz.js', '/js/games/puzzle.js',
   '/js/games/odd.js', '/js/games/simon.js', '/js/games/fly.js', '/js/games/stack.js', '/js/games/runner.js',
+  '/js/game3d.js', '/js/dunia3d.js', '/js/latar3d.js', '/js/games/balloon3d.js', '/js/games/bomb3d.js', '/js/games/catch3d.js', '/js/games/cook3d.js', '/js/games/coop3d.js', '/js/games/fight3d.js', '/js/games/fly3d.js', '/js/games/maze3d.js', '/js/games/penalty3d.js', '/js/games/pop3d.js', '/js/games/race3d.js', '/js/games/runner3d.js', '/js/games/stack3d.js', '/js/games/sumo3d.js', '/js/games/throw3d.js', '/js/games/timing3d.js', '/js/games/pillow3d.js', '/img/game/bantal.webp',
   '/js/games/throw.js', '/js/games/maze.js', '/js/games/timing.js',
   '/img/contoh-foto.jpg',
   ...['kirana', 'arga', 'kirana-arga'].map((n) => `/img/contoh/${n}.jpg`),
@@ -30,7 +32,7 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  const keep = [CACHE, FONT_CACHE, PHOTO_CACHE, FX_CACHE];
+  const keep = [CACHE, FONT_CACHE, PHOTO_CACHE, FX_CACHE, AUDIO_CACHE];
   e.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => !keep.includes(k)).map((k) => caches.delete(k))))
@@ -64,6 +66,7 @@ self.addEventListener('fetch', (e) => {
   // Selain itu cuma file situs sendiri (API Supabase tetap langsung ke internet)
   if (url.origin !== location.origin) return;
   if (url.pathname.startsWith('/video/')) return; // video diputar sepotong-sepotong, biar browser yang ngurus
+  if (url.pathname.startsWith('/audio/')) { e.respondWith(cacheFirst(AUDIO_CACHE, req)); return; }
   if (url.pathname.startsWith('/img/fx/')) { e.respondWith(cacheFirst(FX_CACHE, req)); return; } // ikon 3D: simpan permanen
   if (url.pathname === '/admin' || url.pathname.startsWith('/admin.') || url.pathname === '/owner' || url.pathname.startsWith('/owner.')) return;
 

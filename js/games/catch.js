@@ -2,6 +2,11 @@
 // Sesekali item bonus jatuh (foto kalian atau 😘): +10 poin!
 import { rand, pick, starsFor, drawEmoji, drawFace, loadImage } from '../util.js';
 import { drawSky, drawGround, makeFx, shadow } from '../scene.js';
+import { load3D } from '../game3d.js';
+import { panggung, kalian } from '../dunia3d.js';
+import { catchView } from './catch3d.js';
+
+export const prepare = load3D; // game-loader nunggu ini dulu
 
 export function startCatch(stage, p, api) {
   const bonusImg = loadImage(p.bonusImage);
@@ -27,12 +32,13 @@ export function startCatch(stage, p, api) {
   resize();
   player.x = player.tx = W / 2;
 
+  const K0 = kalian(), P3 = panggung(stage, canvas, true, (view) => catchView(view, { bawa: p.toon === 'f' ? K0.f : K0.m, teman: p.toon === 'f' ? K0.m : K0.f, bonus: p.bonusImage })), V = P3?.V; let menang = false; // 3D; kanvasnya tetap dipakai buat ukuran & sentuhan
   let items = [], floats = [];
   const fx = makeFx();
   const groundY = () => H - player.size * 0.36;
   let score = 0, lives = p.lives, t = 0, spawnIn = 0.4, done = false, raf = 0, bonusIn = 6 + Math.random() * 6;
   let last = performance.now(), shakeT = 0, hurtT = 0, lastStats = '', warned = false;
-  const pickOuch = () => pick(['Aduh! Hati-hati {pasangan} 🥺', 'Eh eh itu bukan hati 😵', 'Jangan ditangkep yang itu 😭']);
+  const pickOuch = () => pick(['Aww! Hati-hati {pasangan} 🥺', 'Eh eh itu bukan hati 😵', 'Jangan ditangkep yang itu 😭']);
   const keys = {};
 
   const onPointer = (e) => {
@@ -80,15 +86,16 @@ export function startCatch(stage, p, api) {
   }
 
   function catchIt(it) {
+    V?.tangkap(it, W, H, k, groundY());
     if (it.kind === 'bad') {
       lives--;
       shakeT = 0.35;
       hurtT = 0.6;
       api.sfx('bad');
       fx.burst(it.x, it.y, { n: 14, colors: ['#ff4d6d', '#7a4a6a', '#fff'] });
-      addFloat(it.x, it.y - 20, 'Aduh!', '#ff4d6d');
+      addFloat(it.x, it.y - 20, 'Aww!', '#ff4d6d');
       api.streak(false);
-      api.say(pickOuch(), 'sad');
+      if (!V) api.say(pickOuch(), 'sad');
       if (lives <= 0) end(false, 'lives');
     } else {
       score += it.pts;
@@ -152,7 +159,8 @@ export function startCatch(stage, p, api) {
     if (left <= 0) end(score >= p.target, 'time');
   }
 
-  function draw() {
+  function draw(dt) {
+    if (V) { V.frame(dt, { k, W, H, x: player.x, lantai: groundY(), items, hurt: hurtT, selesai: done, menang }); P3.tip.tulis(t < 2.4 && !done ? 'Geser buat nangkep' : ''); return; }
     ctx.clearRect(0, 0, W, H);
     ctx.save();
     if (shakeT > 0) ctx.translate(rand(-8, 8) * shakeT * 2, rand(-5, 5) * shakeT * 2);
@@ -223,13 +231,13 @@ export function startCatch(stage, p, api) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (!done) update(dt);
-    draw();
+    draw(dt);
   }
   raf = requestAnimationFrame(loop);
 
   function end(win, why) {
     if (done) return;
-    done = true;
+    done = true; menang = win || Boolean(p.endless);
     const detail = win ? `Skor ${score} 💖`
       : why === 'lives' ? 'Kena 💔 terlalu banyak' : `Skor ${score}, butuh ${p.target}`;
     if (p.endless) { api.finish({ win: true, score, detail: `Dapet ${score} 💖` }); return; }
@@ -239,7 +247,7 @@ export function startCatch(stage, p, api) {
   if (window.__lqTest) window.__catch = { player, get items() { return items; } };
   return {
     destroy() {
-      done = true;
+      done = true; V?.destroy(); P3?.tip.tulis();
       cancelAnimationFrame(raf);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);

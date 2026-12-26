@@ -22,7 +22,8 @@ import { newSeries, addMatch, saveLast, lastScores, hudScore, matchHtml, finalHt
 import { DUO_NAMES, DUO_ICONS, DUO_WORLDS, trackLevel, recordDuo, duoUnlocked, getDuoLevel, nextDuoLevel, duoLabel, duoMsg, duoCleared, openAllDuo, isAction, PER_WORLD, letterLevel, letterOf } from './duo-levels.js';
 import { askProfile, forget as forgetProfile, whoAmI } from './profile.js';
 import { LEVEL_MAP, PATTERN, EXTRA_SLOTS, TYPE_NAME, typeOf } from './level-map.js';
-import { sfx, toggleMute, isMuted, toggleMusic, isMusicOff, holdMusic } from './audio.js';
+import { sfx, toggleMute, isMuted, toggleMusic, isMusicOff, holdMusic, lajuMusik } from './audio.js';
+import { mulaiSuara, stopSuara, celetuk, siapinSuara } from './suara.js';
 import { confetti } from './confetti.js';
 import { shareCard } from './share.js';
 import { applySettings, openSettings } from './settings.js';
@@ -35,7 +36,7 @@ import { setRole } from './profile.js';
 // Coba gratis (/?lihat=coba): satu halaman utama, game lawan bot 20 detik, ujungnya ngajak beli
 const TRIAL = Boolean(CONFIG.trialMode);
 let trialRoot = null, trialBack = false;
-import { startCoop, COOP_LEVELS } from './games/coop.js';
+import { COOP_LEVELS } from './games/coop.js';
 import { lazyStart, prefetchGame } from './game-loader.js';
 import { streakEnabled, getPlayer, setPlayer, clearPlayer, recordPlay, flushPlays, pendingPlays, loadStreak, notifyPlayed, pushState, enablePush, setBadge } from './streak.js';
 
@@ -120,7 +121,7 @@ const TYPE_ICON = {
 const STARTERS = {
   memory: lazyStart('memory'), catch: lazyStart('catch'), pop: lazyStart('pop'), quiz: lazyStart('quiz'), puzzle: lazyStart('puzzle'), odd: lazyStart('odd'), simon: lazyStart('simon'), fly: lazyStart('fly'), stack: lazyStart('stack'), runner: lazyStart('runner'), throw: lazyStart('throw'), maze: lazyStart('maze'), timing: lazyStart('timing'), race: lazyStart('race'), fight: lazyStart('fight'), penalty: lazyStart('penalty'), pillow: lazyStart('pillow'), sumo: lazyStart('sumo'), math: lazyStart('math'), cook: lazyStart('cook'), bomb: lazyStart('bomb'),
   balloon: lazyStart('balloon'),
-  coop: startCoop,
+  coop: lazyStart('coop'),
 };
 const NO_COUNTDOWN = ['quiz', 'puzzle'];
 // Surat kebuka setelah game tamat sekali (kuis terakhir), habis itu bisa dibuka kapan aja.
@@ -879,6 +880,7 @@ function startLevel(i) {
   const L = typeof i === 'object' ? i : LEVELS[i]; // angka = level peta, objek = level per game / mode skor
   prefetchGame(L.type)?.catch(() => {});
   show('game');
+  siapinSuara(L.type);
   screens.game.dataset.theme = L.theme || WORLDS[L.world].theme;
   screens.game.dataset.game = L.type.replace(/co$/, ''); // latar sesuai game
   stageEl.innerHTML = '';
@@ -893,7 +895,7 @@ function startLevel(i) {
   const live = () => current?.token === token;
   const api = {
     setStats: (s) => { if (live()) $('#hud-stats').textContent = s; },
-    sfx,
+    sfx, celetuk, laju: lajuMusik,
     say: (text, mood) => { if (live()) owlSay(fill(text), mood); },
     streak: (ok) => {
       if (!live()) return 0;
@@ -913,6 +915,7 @@ function startLevel(i) {
   const begin = () => {
     if (!live()) return;
     owlHint();
+    mulaiSuara(L.type, L.type === 'runner' || L.type === 'throw' ? { me: 'm', opp: 'f' } : {});
     current.game = STARTERS[L.type](stageEl, { ...levelParams(L), ...(L.extraParams || {}) }, api);
     current.clock?.start();
   };
@@ -1046,6 +1049,7 @@ function stopGame() {
   current.clock?.stop();
   current.net?.destroy();
   current.game?.destroy();
+  stopSuara();
   current = null;
   clearTimeout(sayTimer);
 }
@@ -1103,6 +1107,7 @@ function startOnline(game, seed, levelId = null, extra = {}) {
   const m = meNet(), p = peerNet();
   if (!G || !p) { show('online'); return; }
   show('game');
+  siapinSuara(L ? L.type : game);
   screens.game.dataset.theme = L ? DUO_WORLDS[L.world]?.game || WORLDS[0].theme : WORLDS[0].theme;
   screens.game.dataset.game = (L ? L.type : game).replace(/co$/, '');
   stageEl.innerHTML = '';
@@ -1119,12 +1124,12 @@ function startOnline(game, seed, levelId = null, extra = {}) {
   };
   const api = {
     setStats: (s) => { if (live()) $('#hud-stats').textContent = s; },
-    sfx,
+    sfx, celetuk, laju: lajuMusik,
     say: (text, mood) => { if (live()) owlSay(fill(text), mood); },
     streak: () => 0,
     finish: (r) => onlineFinish(token, game, r, L),
   };
-  const begin = () => { if (!live()) return; owlHint(); current.game = G.start(stageEl, api, ctx); };
+  const begin = () => { if (!live()) return; owlHint(); mulaiSuara(L ? L.type : game, m.role === 'pasangan' ? {} : { me: 'm', opp: 'f' }); current.game = G.start(stageEl, api, ctx); };
   const type = L ? L.type : game;
   const go = () => { if (!live()) return; owlSay('Siap-siap! 💞', 'happy', 0); countdown(token, begin); };
   if (G.countdown && hasHowto(type)) {
@@ -1412,6 +1417,7 @@ async function startTrialDuo(g, T) {
   const type = L ? L.type : T.game;
   prefetchGame(type.replace(/co$/, ''))?.catch(() => {});
   show('game');
+  siapinSuara(type);
   screens.game.dataset.theme = L ? DUO_WORLDS[L.world]?.game || WORLDS[0].theme : WORLDS[0].theme;
   screens.game.dataset.game = type.replace(/co$/, '');
   stageEl.innerHTML = '';
@@ -1434,12 +1440,12 @@ async function startTrialDuo(g, T) {
   };
   const api = {
     setStats: (s) => { if (live()) $('#hud-stats').textContent = s; },
-    sfx,
+    sfx, celetuk, laju: lajuMusik,
     say: (text, mood) => { if (live()) owlSay(fill(text), mood); },
     streak: () => 0,
     finish: (r) => trialFinish(token, g, r),
   };
-  const begin = () => { if (!live()) return; owlHint(); current.game = G.start(stageEl, api, ctx); net.start(); current.clock?.start(); };
+  const begin = () => { if (!live()) return; owlHint(); mulaiSuara(type); current.game = G.start(stageEl, api, ctx); net.start(); current.clock?.start(); };
   const go = () => { if (!live()) return; owlSay('Siap-siap! 💞', 'happy', 0); countdown(token, begin); };
   if (hasHowto(type) && !seenHowto(type)) {
     owlSay('Baca cara mainnya dulu yaa, gampang kok 👇', 'happy', 0);

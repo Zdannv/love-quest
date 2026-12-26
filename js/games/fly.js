@@ -3,6 +3,11 @@
 // Mode balapan online (p.race): tiang pakai angka acak yang sama (p.rng), karakter lawan ikut kelihatan.
 import { rand, drawEmoji, drawFace, loadImage } from '../util.js';
 import { drawSky, drawGround, makeFx, outlined, roundRect } from '../scene.js';
+import { load3D } from '../game3d.js';
+import { panggung, kalian } from '../dunia3d.js';
+import { flyView } from './fly3d.js';
+
+export const prepare = load3D; // game-loader nunggu ini dulu
 
 export function startFly(stage, p, api) {
   const face = loadImage(p.face);
@@ -37,11 +42,12 @@ export function startFly(stage, p, api) {
   let passed = 0, lives = p.lives, hurtT = 0, spawnX = 0, collected = 0, lastStats = '';
   const pillarW = 62 * k;
 
+  const K0 = kalian(), P3 = panggung(stage, canvas, true, (view) => flyView(view, { look: { ...(p.toon === 'm' ? K0.m : K0.f), face: p.face, emoji: p.flyer }, ghost: race && { ...(p.toon === 'm' ? K0.f : K0.m), face: race.face, emoji: race.emoji, name: race.name } })), V = P3?.V, U = () => 34 * k; // 3D; kanvasnya tetap dipakai buat ukuran & sentuhan
   function flap() {
     if (done) return;
-    if (!started) { started = true; api.say('Terbang terus {pasangan}! {karakter}', 'happy'); }
+    if (!started) { started = true; if (!V) api.say('Terbang terus {pasangan}! {karakter}', 'happy'); }
     owl.vy = -390 * k;
-    flapT = 0;
+    flapT = 0; V?.kepak();
     fx.puff(owl.x - owl.size * 0.4, owl.y + owl.size * 0.3, 'rgba(255,255,255,.9)', 7 * k);
     api.sfx('flip');
   }
@@ -71,8 +77,8 @@ export function startFly(stage, p, api) {
     fx.burst(owl.x, owl.y, { n: 14, colors: ['#ff4d6d', '#ffd166', '#fff'] });
     api.sfx('bad');
     api.streak(false);
-    api.say('Aduh nabrak 😵 hati-hati {pasangan}!', 'sad');
-    addFloat(owl.x, owl.y - 30, 'Aduh!', '#ff4d6d');
+    V?.nabrak(); if (!V) api.say('Aww nabrak 😵 hati-hati {pasangan}!', 'sad');
+    addFloat(owl.x, owl.y - 30, 'Aww!', '#ff4d6d');
     if (lives <= 0) end(false);
   }
 
@@ -114,7 +120,7 @@ export function startFly(stage, p, api) {
         collected++;
         api.sfx('good');
         fx.burst(h.x, h.y, { n: 10, colors: ['#ff5c93', '#ffb3cf', '#fff'], speed: 140 });
-        addFloat(h.x, h.y - 20, '+💖', '#ff5c93');
+        V?.ambil((h.x - owl.x) / U(), (floorY() - h.y) / U()); addFloat(h.x, h.y - 20, '+💖', '#ff5c93');
       }
     }
     pillars = pillars.filter((pl) => pl.x > -pillarW - 10);
@@ -150,7 +156,14 @@ export function startFly(stage, p, api) {
     }
   }
 
-  function draw() {
+  let menang = false;
+  const teks = () => { const n3 = `${'❤️'.repeat(Math.max(0, lives))}${'🤍'.repeat(p.lives - Math.max(0, lives))}`; return race?.coopTarget ? `Berdua ${passed + (race.ghost()?.passed ?? 0)}/${race.coopTarget} · ${n3}` : race ? `Kamu ${passed} · ${race.name} ${race.ghost()?.passed ?? 0} · ${n3}` : p.endless ? `Skor ${passed} · 🏆 ${Math.max(p.best || 0, passed)} · ${n3}` : `${passed}/${p.target} tiang · 💖 ${collected} · ${n3}`; };
+  function draw(dt) {
+    if (!V) return draw2D();
+    V.frame(dt, { k, W, H, x: owl.x, y: owl.y, vy: owl.vy, kepak: flapT, lantai: floorY(), scroll, pillars, hearts, lebar: pillarW, hurt: hurtT, ghost: race?.ghost(), menang: done && menang, kalah: done && !menang });
+    P3.tip.tulis(started || done ? '' : 'Tap buat terbang'); const s = teks(); if (s !== lastStats) { api.setStats(s); lastStats = s; }
+  }
+  function draw2D() {
     ctx.clearRect(0, 0, W, H);
     drawSky(ctx, W, H, floorY(), scroll, clock, 'day', k);
     ctx.textAlign = 'center';
@@ -222,13 +235,13 @@ export function startFly(stage, p, api) {
     last = now;
     if (!done) update(dt);
     race?.tick({ y: owl.y / H, passed, alive: !done });
-    draw();
+    draw(dt);
   }
   raf = requestAnimationFrame(loop);
 
   function end(win) {
     if (done) return;
-    done = true;
+    done = true; menang = win || Boolean(p.endless);
     const stars = win ? Math.max(1, lives) : 0;
     if (p.endless) { api.finish({ win: true, score: passed, detail: `Lewat ${passed} tiang, dapet ${collected} 💖` }); return; }
     if (race) { race.tick({ y: owl.y / H, passed, alive: false }, true); api.finish({ win, passed, collected }); return; }
@@ -238,7 +251,7 @@ export function startFly(stage, p, api) {
   if (window.__lqTest) window.__fly = { owl, flap, pillarW, get pillars() { return pillars; }, get H() { return H; }, floorY };
   return {
     destroy() {
-      done = true;
+      done = true; V?.destroy(); P3?.tip.tulis();
       cancelAnimationFrame(raf);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', resize);

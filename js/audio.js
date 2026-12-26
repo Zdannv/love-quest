@@ -1,5 +1,7 @@
 import { CONFIG } from './config.js';
 import { createPlayer } from './music.js';
+import { isPaused, onPause } from './pause.js';
+import { LAGU, AWAL, VERSI } from './lagu-data.js';
 
 // Efek suara kecil yang dibuat langsung dengan Web Audio (tanpa file audio).
 let ctx = null;
@@ -26,7 +28,7 @@ try { const st = JSON.parse(localStorage.getItem('lq-settings') || '{}'); if (st
 function bus(c) { if (!sfxBus) { sfxBus = c.createGain(); sfxBus.gain.value = sfxVol; sfxBus.connect(c.destination); } return sfxBus; }
 export function setVolumes({ sfx: a, music: m, vibrate: v } = {}) {
   if (a != null) { sfxVol = a; if (sfxBus) sfxBus.gain.value = a; }
-  if (m != null) { musicVol = m; if (musicGain) musicGain.gain.value = 0.35 * m * 1.6; }
+  if (m != null) { musicVol = m; if (musicGain) musicGain.gain.value = 0.35 * m * 1.6; if (gameGain) gameGain.gain.value = GM * m; }
   if (v != null) vibrateOn = v;
 }
 // Getar kecil (Android) buat momen penting
@@ -92,10 +94,14 @@ const SFX = {
   lose: () => [392, 330, 262].forEach((f, i) => tone(f, 0.25, 'triangle', 0.12, i * 0.15)),
 };
 
+// Celetukan (js/suara.js) nempel di sini: tiap bunyi game bisa mancing suara orang
+let hook = null;
+export const setSfxHook = (fn) => { hook = fn; };
+export const suaraOut = () => { if (muted) return null; const c = ac(); return c && { ctx: c, out: bus(c) }; };
 export function sfx(name) {
   buzz(name);
   if (muted) return;
-  try { SFX[name]?.(); } catch {}
+  try { SFX[name]?.(); hook?.(name); } catch {}
 }
 
 // Musik latar: lagu sintetis pilihan pasangan (CONFIG.music), lihat js/music.js
@@ -114,9 +120,44 @@ const player = createPlayer(
 
 let musicHold = false; // lagi ada video yang diputar → lagu latar diem dulu
 
+// Lagu khusus tiap game (audio/lagu/*.mp3, daftar di js/lagu-data.js). Selama game, lagu pilihan pasangan istirahat dulu.
+const GM = 0.8, SAMA = { tebak: 'quiz', flyco: 'fly', memoryco: 'memory', simonco: 'simon', popco: 'pop', catchco: 'catch', stackco: 'stack', throwco: 'throw' };
+let gameGain = null, game = null; // game = { id, buf, src, mulai, posisi }
+const simpan = new Map();
+const muatLagu = (id) => { if (!simpan.has(id)) { simpan.set(id, fetch(`/audio/lagu/${id}.mp3?v=${VERSI}`).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); })); simpan.get(id).catch(() => simpan.delete(id)); if (simpan.size > 4) simpan.delete(simpan.keys().next().value); } return simpan.get(id); };
+// Dipanggil pas level dibuka, jadi pas hitung mundur selesai lagunya udah siap
+export const siapinLagu = (type) => { const id = SAMA[type] || type; if (LAGU[id] && !musicOff && CONFIG.music !== 'off') muatLagu(id).catch(() => {}); };
+export async function gameMusic(type) {
+  const id = SAMA[type] || type;
+  if (game?.src) { const g = gameGain, s = game.src; g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.08); s.stop(ctx.currentTime + 0.4); game.src = null; }
+  game = LAGU[id] ? { id, L: LAGU[id], buf: null, src: null, posisi: 0, laju: 1 } : null;
+  syncMusic(); if (!game || musicOff || CONFIG.music === 'off') return;
+  const me = game;
+  try {
+    const a = await muatLagu(id), c = ac(); if (game !== me || !c) return;
+    me.buf = await new Promise((ya, no) => { c.decodeAudioData(a.slice(0), ya, no)?.catch?.(no); });
+  } catch { if (game === me) game = null; }
+  syncMusic();
+}
+function syncGame(mati) {
+  if (!game?.buf) return;
+  if ((mati || isPaused()) && game.src) { game.posisi = ((ctx.currentTime - game.mulai) * game.laju) % game.L; try { game.src.stop(); } catch {} game.src = null; }
+  else if (!mati && !isPaused() && !game.src) {
+    const c = ac(); if (!c) return;
+    gameGain = c.createGain(); gameGain.gain.value = GM * musicVol; gameGain.connect(c.destination); // jalur baru tiap mulai, biar fade lama nggak ikut kebawa
+    const s = c.createBufferSource(); s.buffer = game.buf; s.loop = true; s.loopStart = AWAL; s.loopEnd = AWAL + game.L; s.playbackRate.value = game.laju; s.connect(gameGain); s.start(0, AWAL + game.posisi); game.src = s; game.mulai = c.currentTime - game.posisi / game.laju;
+  }
+}
+// Lagunya dicepetin (detik-detik terakhir, setengah ronde) biar makin deg-degan
+export function lajuMusik(v) { if (!game || game.laju === v) return; if (game.src) { const p = (ctx.currentTime - game.mulai) * game.laju; game.mulai = ctx.currentTime - p / v; game.src.playbackRate.setTargetAtTime(v, ctx.currentTime, 0.12); } game.laju = v; }
+// Lagunya ngecil sebentar pas ada yang ngomong
+export function redam(dur) { if (!game?.src) return; const g = gameGain.gain, t = ctx.currentTime, v = GM * musicVol; g.cancelScheduledValues(t); g.setTargetAtTime(v * 0.45, t, 0.03); g.setTargetAtTime(v, t + dur, 0.18); }
+onPause(() => syncMusic());
+
 function syncMusic() {
-  const track = CONFIG.music;
-  if (musicOff || musicHold || document.hidden || !track || track === 'off') player.stop();
+  const track = CONFIG.music, mati = musicOff || musicHold || document.hidden || !track || track === 'off';
+  syncGame(mati);
+  if (mati || game) player.stop();
   else if (!player.playing) player.play(track);
 }
 
@@ -147,6 +188,7 @@ export function holdMusic(on) {
 
 export function toggleMusic() {
   musicOff = !musicOff;
+  if (!musicOff && game && !game.buf) { gameMusic(game.id); } // tadinya mati pas game mulai, jadi lagunya baru dimuat sekarang
   try { localStorage.setItem('fq-music-off', musicOff ? '1' : '0'); } catch {}
   syncMusic();
   return musicOff;

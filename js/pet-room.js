@@ -3,15 +3,16 @@
 import { blob, tube, fur, cone, useThree } from './pet-model.js';
 
 let T = null;
+export const setThree = (three) => { T = three; useThree(three); }; // dipakai game 3D lain (game3d.js)
 export const BED = { x: 0.86, z: -0.62 };
 const WALL = -1.75;
 
-const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
-const tex = (c) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
-const lerpHex = (a, b, t) => '#' + new T.Color(a).lerpColors(new T.Color(a), new T.Color(b), t).getHexString();
+export const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+export const tex = (c) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
+export const lerpHex = (a, b, t) => '#' + new T.Color(a).lerpColors(new T.Color(a), new T.Color(b), t).getHexString();
 
 // Kotak yang sudutnya tumpul
-function rbox(w, h, d, r = 0.04, s = 4) {
+export function rbox(w, h, d, r = 0.04, s = 4) {
   r = Math.min(r, w / 2, h / 2, d / 2); const g = new T.BoxGeometry(1, 1, 1, s * 2 + 1, s * 2 + 1, s * 2 + 1), p = g.attributes.position, n = g.attributes.normal, S = [w, h, d], v = [0, 0, 0], c = [0, 0, 0];
   for (let i = 0; i < p.count; i++) { const a = [p.getX(i), p.getY(i), p.getZ(i)]; let l = 0;
     for (let k = 0; k < 3; k++) { const t = Math.round((a[k] + 0.5) * (s * 2 + 1)), half = S[k] / 2 - r, sg = t <= s ? -1 : 1, e = t <= s ? 1 - t / s : (t - s - 1) / s; c[k] = sg * half; v[k] = sg * Math.tan((e * Math.PI) / 4); l += v[k] * v[k]; }
@@ -19,7 +20,7 @@ function rbox(w, h, d, r = 0.04, s = 4) {
   return g;
 }
 // Kumpulin banyak bentuk jadi satu mesh berwarna
-function kit() {
+export function kit() {
   const P = [], N = [], C = [], M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), NM = new T.Matrix3(), v = new T.Vector3(), c = new T.Color();
   return {
     add(g, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) {
@@ -30,8 +31,8 @@ function kit() {
     mesh(rim = 0.12) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); const o = new T.Mesh(g, fur({ vertexColors: true }, rim)); o.castShadow = o.receiveShadow = true; return o; },
   };
 }
-const heartShape = (s) => { const h = new T.Shape(); h.moveTo(0, -0.9 * s); h.bezierCurveTo(-1.5 * s, 0.1 * s, -0.8 * s, 1.1 * s, 0, 0.42 * s); h.bezierCurveTo(0.8 * s, 1.1 * s, 1.5 * s, 0.1 * s, 0, -0.9 * s); return h; };
-function heart2d(x, cx, cy, s) { x.beginPath(); x.moveTo(cx, cy + 0.9 * s); x.bezierCurveTo(cx - 1.5 * s, cy - 0.1 * s, cx - 0.8 * s, cy - 1.1 * s, cx, cy - 0.42 * s); x.bezierCurveTo(cx + 0.8 * s, cy - 1.1 * s, cx + 1.5 * s, cy - 0.1 * s, cx, cy + 0.9 * s); x.fill(); }
+export const heartShape = (s) => { const h = new T.Shape(); h.moveTo(0, -0.9 * s); h.bezierCurveTo(-1.5 * s, 0.1 * s, -0.8 * s, 1.1 * s, 0, 0.42 * s); h.bezierCurveTo(0.8 * s, 1.1 * s, 1.5 * s, 0.1 * s, 0, -0.9 * s); return h; };
+export function heart2d(x, cx, cy, s) { x.beginPath(); x.moveTo(cx, cy + 0.9 * s); x.bezierCurveTo(cx - 1.5 * s, cy - 0.1 * s, cx - 0.8 * s, cy - 1.1 * s, cx, cy - 0.42 * s); x.bezierCurveTo(cx + 0.8 * s, cy - 1.1 * s, cx + 1.5 * s, cy - 0.1 * s, cx, cy + 0.9 * s); x.fill(); }
 
 // Suasana per jam: warna langit, lampu, dan seberapa gelap
 export const MOODS = {

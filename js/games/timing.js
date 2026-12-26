@@ -3,6 +3,11 @@
 import { rand, shake, drawEmoji, loadImage } from '../util.js';
 import { drawToon, toonLoad } from '../toon.js';
 import { drawSky, drawGround, makeFx, outlined, shadow } from '../scene.js';
+import { load3D } from '../game3d.js';
+import { panggung, kalian, three } from '../dunia3d.js';
+import { timingView } from './timing3d.js';
+
+export const prepare = load3D; // game-loader nunggu ini dulu
 
 export function startTiming(stage, p, api) {
   const wrap = document.createElement('div');
@@ -21,10 +26,12 @@ export function startTiming(stage, p, api) {
   // Adegan di atas bar: pemanah di kiri, hati sasaran di kanan. Tiap tap, panahnya beneran melesat.
   const cv = wrap.querySelector('.timing-scene'), ctx = cv.getContext('2d');
   const face = loadImage(p.face), toon = p.toon || 'f';
-  toonLoad(toon);
+  let V = null, menang = false;
+  try { if (three()) { const vw = document.createElement('div'), K0 = kalian(); vw.className = 'fight-view'; wrap.prepend(vw); wrap.classList.add('pwx'); V = timingView(vw, { a: { ...K0.f, face: p.face, emoji: p.emoji }, b: K0.m }); cv.remove(); V.resize(wrap); } } catch (e) { console.warn('3D nggak bisa, pakai 2D', e); V = null; wrap.classList.remove('pwx'); wrap.querySelector('.fight-view')?.remove(); if (!cv.isConnected) wrap.prepend(cv); }
+  if (!V) toonLoad(toon);
   const fx = makeFx();
   let W = 0, H = 0, clock = 0, arrows = [], floats = [], pull = 0, hitT = 1, missT = 1, lastHeart = '💖';
-  function resize() { const r = cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2); W = r.width; H = r.height; cv.width = Math.round(W * d); cv.height = Math.round(H * d); ctx.setTransform(d, 0, 0, d, 0, 0); }
+  function resize() { if (V) { V.resize(wrap); return; } const r = cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2); W = r.width; H = r.height; cv.width = Math.round(W * d); cv.height = Math.round(H * d); ctx.setTransform(d, 0, 0, d, 0, 0); }
   resize();
   window.addEventListener('resize', resize);
   const gY = () => H * 0.84, ax = () => W * 0.2, tx = () => W * 0.8, ty = () => gY() - H * 0.4;
@@ -52,7 +59,7 @@ export function startTiming(stage, p, api) {
       api.sfx(perfect ? 'gold' : 'good');
       api.streak(true);
       arrows.push({ u: 0, hit: true, perfect, off: 0 });
-      if (perfect) api.say('Pas di tengah! Perfect ✨', 'happy');
+      if (perfect && !V) api.say('Pas di tengah! Perfect ✨', 'happy');
       if (hits >= p.target) { end(true); return; }
       newZone();
     } else {
@@ -76,6 +83,10 @@ export function startTiming(stage, p, api) {
   }
 
   function drawScene(dt) {
+    if (V) {
+      pull = Math.max(0, pull - dt * 4); for (const a of arrows) { a.u += dt * 2.6; if (a.u >= 1 && !a.done) { a.done = true; if (a.hit) V.kena(a.perfect); else V.luput(a.off); } }
+      V.frame(dt, { pull, arrows, zona: zoneWidth, selesai: done && !arrows.length, menang }); arrows = arrows.filter((a) => a.u < 1.05); return;
+    }
     clock += dt; pull = Math.max(0, pull - dt * 4); hitT += dt; missT += dt; fx.step(dt);
     if (!W) { resize(); if (!W) return; }
     const k = Math.min(1.2, H / 260);
@@ -134,7 +145,7 @@ export function startTiming(stage, p, api) {
 
   function end(win) {
     if (done) return;
-    done = true;
+    done = true; menang = win || Boolean(p.endless);
     const stars = !win ? 0 : Math.max(1, Math.min(3, lives - (p.lives - 3) + (perfects >= 3 ? 1 : 0)));
     if (p.endless) { api.finish({ win: true, score: hits, detail: `Kena ${hits} kali (${perfects} perfect)` }); return; }
     api.finish({ win, stars, detail: win ? `Kena ${hits} kali (${perfects} perfect)` : `Kena ${hits} dari ${p.target}` });
@@ -145,7 +156,7 @@ export function startTiming(stage, p, api) {
   raf = requestAnimationFrame(loop);
   return {
     destroy() {
-      done = true;
+      done = true; V?.destroy();
       cancelAnimationFrame(raf);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', resize);

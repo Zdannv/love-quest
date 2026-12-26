@@ -78,7 +78,7 @@ export function startMemory(stage, p, api) {
       stats();
       if (matched === pairs) cleared();
     } else {
-      api.streak(false);
+      api.streak(false); api.celetuk?.('salah', 'me', 0.35, 250);
       lock = true;
       const a = first, b = second;
       setTimeout(() => {

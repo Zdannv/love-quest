@@ -1,6 +1,11 @@
 // Labirin Cinta: tarik garis pakai jari dari muka/karakter pasangan (kiri atas) sampai ke pengirim (kanan bawah).
 // Labirinnya acak tiap main. Salah jalan? Tarik garisnya mundur aja.
 import { setupCanvas, drawFace, drawEmoji, loadImage } from '../util.js';
+import { load3D } from '../game3d.js';
+import { panggung, kalian } from '../dunia3d.js';
+import { mazeView } from './maze3d.js';
+
+export const prepare = load3D; // game-loader nunggu ini dulu
 
 // Bikin labirin pakai "recursive backtracker": walls[r][c] = { n, e, s, w } (true = ada tembok)
 function makeMaze(cols, rows) {
@@ -32,6 +37,7 @@ export function startMaze(stage, p, api) {
   const { cols, rows } = p;
   const walls = makeMaze(cols, rows);
   const goal = { c: cols - 1, r: rows - 1 };
+  const K0 = kalian(), P3 = panggung(stage, canvas, true, (view) => mazeView(view, { cols, rows, walls, a: { ...K0.f, face: p.startFace, emoji: p.startEmoji, name: p.startName }, b: { ...K0.m, face: p.endFace, emoji: p.endEmoji, name: p.endName } })), V = P3?.V; // 3D; kanvasnya tetap dipakai buat sentuhan
 
   let path = [{ c: 0, r: 0 }];
   let dragging = false, done = false, won = false, raf = 0, t0 = performance.now(), timeLeft = p.time, lastStats = '', wonAt = 0;
@@ -75,6 +81,7 @@ export function startMaze(stage, p, api) {
   }
 
   function cellAt(e) {
+    if (V) return V.sel(e.clientX, e.clientY);
     const L = layout();
     const rect = canvas.getBoundingClientRect();
     const c = Math.floor((e.clientX - rect.left - L.x) / L.cell);
@@ -123,11 +130,13 @@ export function startMaze(stage, p, api) {
     wonAt = performance.now();
     api.sfx('win');
     api.streak(true);
-    api.say('Ketemu! 💞', 'happy');
+    V?.menang(); if (!V) api.say('Ketemu! 💞', 'happy');
     setTimeout(() => end(true), 1100);
   }
 
+  let lastT = performance.now();
   function draw(now) {
+    if (V) { const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; V.frame(Math.max(0, dt), { path, kalah: done && !won }); P3.tip.tulis(path.length < 3 && !done ? `Tarik ${p.startName || 'kelincinya'} ke ${p.endName || 'dia'}` : ''); return; }
     const { W, H } = size;
     const L = layout();
     ctx.clearRect(0, 0, W, H);
@@ -225,10 +234,11 @@ export function startMaze(stage, p, api) {
       timeLeft = Math.max(0, p.time - (now - t0) / 1000);
       if (timeLeft <= 0) end(false);
     }
-    const s = `⏱ ${Math.ceil(timeLeft)}s · 🧭 labirin ${cols}×${rows}`;
+    const s = V ? `⏱ ${Math.ceil(timeLeft)}s · cari jalan ke ${p.endName || 'dia'}` : `⏱ ${Math.ceil(timeLeft)}s · 🧭 labirin ${cols}×${rows}`;
     if (s !== lastStats) { api.setStats(s); lastStats = s; }
     draw(now);
   }
+  if (window.__lqTest) window.__maze = { V, goal, walls, rute: () => { const q = [[{ c: 0, r: 0 }]], s = new Set(['0,0']); while (q.length) { const r = q.shift(), l = r[r.length - 1]; if (same(l, goal)) return r; for (const n of neighbors(l)) { const k = `${n.c},${n.r}`; if (!s.has(k)) { s.add(k); q.push([...r, n]); } } } }, moveTo };
   raf = requestAnimationFrame(loop);
 
   function end(ok) {
@@ -241,7 +251,7 @@ export function startMaze(stage, p, api) {
 
   return {
     destroy() {
-      done = true;
+      done = true; V?.destroy(); P3?.tip.tulis();
       cancelAnimationFrame(raf);
       dispose();
     },

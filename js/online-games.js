@@ -2,8 +2,8 @@
 //   ctx.seed, ctx.me {role, name, face, emoji}, ctx.peer {role, name, face, emoji},
 //   ctx.send(type, data), ctx.on(type, fn) → fungsi buat berhenti dengerin, ctx.params (isi dari game biasa)
 // Dua HP pakai seed yang sama, jadi urutan soal / kartu / kepingan sama persis.
-import { startCoop, COOP_LEVELS } from './games/coop.js';
-import { lazyStart } from './game-loader.js';
+import { COOP_LEVELS } from './games/coop.js';
+import { lazyStart, denganLatar } from './game-loader.js';
 const startFly = lazyStart('fly');
 const startPop = lazyStart('pop');
 const startCatch = lazyStart('catch');
@@ -58,7 +58,7 @@ function startFlyRace(stage, api, ctx) {
     });
   }
   const game = startFly(stage, {
-    ...ctx.params, target: 999, rng: seeded(ctx.seed), face: ctx.me.face, flyer: ctx.me.emoji,
+    ...ctx.params, target: 999, rng: seeded(ctx.seed), face: ctx.me.face, flyer: ctx.me.emoji, toon: toonOf(ctx.me.role),
     race: {
       name: ctx.peer.name, face: ctx.peer.face, emoji: ctx.peer.emoji,
       ghost: () => peerState,
@@ -381,7 +381,7 @@ function startFlyCoop(stage, api, ctx) {
     });
   }
   const game = startFly(stage, {
-    ...ctx.params, ...lv, target: 999, rng: seeded(ctx.seed), face: ctx.me.face, flyer: ctx.me.emoji,
+    ...ctx.params, ...lv, target: 999, rng: seeded(ctx.seed), face: ctx.me.face, flyer: ctx.me.emoji, toon: toonOf(ctx.me.role),
     race: {
       name: ctx.peer.name, face: ctx.peer.face, emoji: ctx.peer.emoji, coopTarget: lv.target,
       ghost: () => peerState,
@@ -637,7 +637,7 @@ function startSumCoop(stage, api, ctx) {
       detail: `Kamu ${mine} · ${ctx.peer.name} ${peer}${stars ? '' : ' · coba lagi yuk!'}`,
     });
   }
-  const game = SUM_GAMES[type](stage, { ...base, target: type === 'stackco' || type === 'throwco' ? 999 : base.target }, {
+  const game = SUM_GAMES[type](stage, { ...base, toon: toonOf(ctx.me.role), ...(type === 'throwco' ? { face: ctx.peer.face, emoji: ctx.peer.emoji } : {}), target: type === 'stackco' || type === 'throwco' ? 999 : base.target }, {
     ...api,
     finish: (r) => {
       mine = r.score || 0;
@@ -653,12 +653,12 @@ function startSumCoop(stage, api, ctx) {
 // Game buat peta level Main Berdua
 export const LEVEL_GAMES = {
   flyco: { start: startFlyCoop, countdown: true },
-  tebak: { start: startTebak },
-  samaan: { start: startTebak },
-  odd: { start: startOddCoop, countdown: true },
-  memoryco: { start: startMemoryCoop, countdown: true },
-  puzzle: { start: startPuzzleTogether },
-  simonco: { start: startSimonCoop },
+  tebak: { start: denganLatar('kuis', startTebak) },
+  samaan: { start: denganLatar('kuis', startTebak) },
+  odd: { start: denganLatar('mainan', startOddCoop), countdown: true },
+  memoryco: { start: denganLatar('sulap', startMemoryCoop), countdown: true },
+  puzzle: { start: denganLatar('galeri', startPuzzleTogether) },
+  simonco: { start: denganLatar('konser', startSimonCoop) },
   popco: { start: startSumCoop, countdown: true },
   catchco: { start: startSumCoop, countdown: true },
   stackco: { start: startSumCoop, countdown: true },
@@ -777,7 +777,7 @@ function startBombDuo(stage, api, ctx) {
 }
 function startCoopDuo(stage, api, ctx) {
   const water = ctx.me.role === 'pasangan' ? ctx.me : ctx.peer, fire = ctx.me.role === 'pasangan' ? ctx.peer : ctx.me;
-  return startCoop(stage, {
+  return lazyStart('coop')(stage, {
     waterFace: water.face, waterEmoji: water.emoji, waterName: water.name, waterToon: 'f',
     fireFace: fire.face, fireEmoji: fire.emoji, fireName: fire.name, fireToon: 'm',
     duel: { role: ctx.me.role, send: ctx.send, on: ctx.on },
@@ -801,9 +801,9 @@ export const ONLINE_GAMES = {
   race: { name: 'Ngebut Pulang', icon: '🏍️', desc: 'Balapan motor, siapa yang duluan nyampe finish', start: startRaceDuo, countdown: true },
   fight: { name: 'Gelut Sayang', icon: '🥊', desc: 'Duel langsung, muka kalian jadi petarungnya', start: startFightDuo, countdown: true },
   fly: { name: 'Terbang Balapan', icon: '🕊️', desc: 'Siapa yang paling jauh terbangnya', start: startFlyRace, countdown: true },
-  tebak: { name: 'Tebak Pasangan', icon: '💞', desc: 'Seberapa kenal kamu sama dia?', start: startTebak },
-  puzzle: { name: 'Puzzle Bareng', icon: '🧩', desc: 'Susun foto kalian berdua-duaan', start: startPuzzleTogether },
-  memory: { name: 'Kartu Kembar Gantian', icon: '🃏', desc: 'Gantian buka kartu, kumpulin pasangan terbanyak', start: startMemoryTurns, countdown: true },
+  tebak: { name: 'Tebak Pasangan', icon: '💞', desc: 'Seberapa kenal kamu sama dia?', start: denganLatar('kuis', startTebak) },
+  puzzle: { name: 'Puzzle Bareng', icon: '🧩', desc: 'Susun foto kalian berdua-duaan', start: denganLatar('galeri', startPuzzleTogether) },
+  memory: { name: 'Kartu Kembar Gantian', icon: '🃏', desc: 'Gantian buka kartu, kumpulin pasangan terbanyak', start: denganLatar('sulap', startMemoryTurns), countdown: true },
   pictio: { name: 'Tebak Gambar', icon: '🎨', desc: 'Pilih kata, gambar pakai jari, pasangan nebak katanya' },
   talk: { name: 'Deep Talk Bareng', icon: '💬', desc: 'Kartu yang ditarik muncul di HP kalian berdua' },
 };

@@ -1,7 +1,14 @@
 // Tap si Imut: karakter (atau muka kalian kalau ada fotonya) muncul dari lubang, tap secepatnya. Jangan tap lebah!
 import { rand, pick, starsFor, floatText, shake } from '../util.js';
+import { load3D, three } from '../game3d.js';
+import { petunjuk } from '../dunia3d.js';
+import { popView } from './pop3d.js';
+
+export const prepare = load3D; // game-loader nunggu ini dulu
 
 export function startPop(stage, p, api) {
+  const t0 = performance.now();
+  let score = 0, done = false, spawnTimer = 0;
   const grid = document.createElement('div');
   grid.className = 'pop-grid';
   grid.style.setProperty('--cols', p.cols);
@@ -21,9 +28,16 @@ export function startPop(stage, p, api) {
     holes.push(hole);
   }
   stage.appendChild(grid);
+  let V = null, wrap = null, raf = 0; // 3D: tombolnya tetap HTML (bening), ditaruh pas di atas lubang 3D
+  try {
+    if (three()) {
+      wrap = document.createElement('div'); wrap.className = 'fight-wrap pwx pop3'; const view = document.createElement('div'); view.className = 'fight-view'; wrap.appendChild(view); stage.appendChild(wrap);
+      V = popView(view, { cols: p.cols, rows: p.rows }); wrap.appendChild(grid); const tip = petunjuk(wrap); let last = performance.now(), ukur = '';
+      const loop = (now) => { raf = requestAnimationFrame(loop); const dt = Math.min(0.04, (now - last) / 1000); last = now; V.frame(Math.max(0, dt), { holes }); const u = holes.map((_, i) => V.kotak(i)), k = `${u[0].x | 0},${u[0].y | 0},${u[0].w | 0}`; if (k !== ukur) { ukur = k; holes.forEach((h, i) => { const q = u[i]; Object.assign(h.el.style, { left: `${q.x}px`, top: `${q.y}px`, width: `${q.w}px`, height: `${q.h}px` }); }); } tip.tulis(elapsed() < 2.6 && !done ? 'Tap yang nongol, awas lebah' : ''); };
+      raf = requestAnimationFrame(loop);
+    }
+  } catch (e) { console.warn('3D nggak bisa, pakai 2D', e); cancelAnimationFrame(raf); V = null; wrap?.remove(); stage.appendChild(grid); }
 
-  let score = 0, done = false, spawnTimer = 0;
-  const t0 = performance.now();
 
   function elapsed() { return (performance.now() - t0) / 1000; }
 
@@ -33,7 +47,8 @@ export function startPop(stage, p, api) {
     const h = pick(free);
     const r = Math.random();
     h.kind = r < p.badRate ? 'bad' : r < p.badRate + 0.07 ? 'gold' : 'good';
-    if (h.kind === 'good' && p.faces?.length) {
+    h.siapa = Math.random() < 0.5 ? 'f' : 'm';
+    if (V) h.btn.textContent = ''; else if (h.kind === 'good' && p.faces?.length) {
       h.btn.innerHTML = `<img class="critter-face" src="${pick(p.faces)}" alt="">`;
     } else {
       h.btn.textContent = h.kind === 'bad' ? pick(p.bad) : h.kind === 'gold' ? p.gold : pick(p.good);
@@ -61,10 +76,9 @@ export function startPop(stage, p, api) {
       score = Math.max(0, score - 2);
       h.el.classList.add('ouch');
       api.sfx('bad');
-      floatText(h.el, '-2', 'bad');
-      shake(stage);
+      if (V) V.pukul(holes.indexOf(h), 'bad'); else { floatText(h.el, '-2', 'bad'); shake(stage); }
       api.streak(false);
-      api.say(pick(['Aww disengat lebah 🐝😭', 'Eh itu lebah {pasangan}! 😵', 'Lebahnya jangan dipencet 🥺']), 'sad');
+      if (!V) api.say(pick(['Aww disengat lebah 🐝😭', 'Eh itu lebah {pasangan}! 😵', 'Lebahnya jangan dipencet 🥺']), 'sad');
     } else {
       let pts = h.kind === 'gold' ? 3 : 1;
       const combo = api.streak(true);
@@ -72,7 +86,7 @@ export function startPop(stage, p, api) {
       score += pts;
       h.el.classList.add('hit');
       api.sfx(h.kind === 'gold' ? 'gold' : 'good');
-      floatText(h.el, `+${pts}`, h.kind === 'gold' || pts > 3 ? 'gold' : '');
+      if (V) V.pukul(holes.indexOf(h), h.kind, `+${pts}`); else floatText(h.el, `+${pts}`, h.kind === 'gold' || pts > 3 ? 'gold' : '');
     }
     hide(h);
     stats();
@@ -117,7 +131,7 @@ export function startPop(stage, p, api) {
   if (window.__lqTest) window.__pop = { holes };
   return {
     destroy() {
-      done = true;
+      done = true; cancelAnimationFrame(raf); V?.destroy();
       clearInterval(iv);
       clearTimeout(spawnTimer);
       holes.forEach((h) => clearTimeout(h.timer));

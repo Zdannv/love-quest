@@ -8,6 +8,11 @@
 import { drawEmoji, drawFace, loadImage, keyHint } from '../util.js';
 import { drawToon, toonLoad } from '../toon.js';
 import { makeFx } from '../scene.js';
+import { load3D, three } from '../game3d.js';
+import { jenis, papan } from '../dunia3d.js';
+import { bombView } from './bomb3d.js';
+
+export const prepare = load3D; // game-loader nunggu ini dulu
 
 const COLS = 11, ROWS = 13, FUSE = 2.5, FLAME = 0.55, ROUND = 120;
 const CORNERS = [[1, 11], [9, 1], [9, 11], [1, 1]];
@@ -23,13 +28,15 @@ export function startBomb(stage, p, api) {
   const canvas = document.createElement('canvas'); canvas.className = 'catch-canvas'; view.appendChild(canvas);
   const ctx = canvas.getContext('2d');
   const pad = document.createElement('div'); pad.className = 'fight-pad pw-pad';
-  pad.innerHTML = `<div class="pw-stick"><span></span></div><div class="fp-act"><button data-k="bomb" data-label="Taruh bom" class="bm-btn" aria-label="Taruh bom">💣</button></div>`;
+  pad.innerHTML = `<div class="pw-stick"><span></span></div><div class="fp-act"><button data-k="bomb" class="bm-btn pwx-b pw-throw" aria-label="Taruh bom"><img src="/img/fx/1f4a3.webp" alt=""><b>Taruh</b></button></div>`;
   wrap.appendChild(pad);
   keyHint(wrap, [['W A S D / ←↑↓→', 'jalan'], ['Spasi / J', 'taruh bom']]);
   const knob = pad.querySelector('.pw-stick span');
 
   let W = 0, H = 0, T = 30, ox = 0, oy = 0;
+  let V = null, HUD = null;
   function resize() {
+    if (V) { V.resize(wrap, HUD.el); return; }
     const r = view.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = r.width; H = r.height; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -104,6 +111,7 @@ export function startBomb(stage, p, api) {
     // power-up lama yang kena ledakan hangus; yang baru keluar dari peti aman
     powers = powers.filter((q) => !cells.some(([x, y]) => q.x === x && q.y === y)).concat(fresh);
     for (const [x, y] of cells) flames.push({ x, y, life: FLAME });
+    const q = me(); if (q?.alive && !cells.some(([x, y]) => x === cellOf(q)[0] && y === cellOf(q)[1]) && cells.some(([x, y]) => Math.hypot(x - q.x, y - q.y) < 1.7)) api.celetuk?.('hindar', 'me', 0.6, 250); // ledakannya deket banget tapi selamat
   }
   const inFlame = (x, y) => flames.some((f) => f.x === x && f.y === y);
   // Peti pecah: isi & efeknya (urutan & hasilnya sama di dua HP karena pakai seed)
@@ -257,7 +265,7 @@ export function startBomb(stage, p, api) {
     offs.push(duel.on('bpos', (d) => { const o = opp(); if (d.r === round) { o.tx = d.x; o.ty = d.y; o.max = d.mx; o.range = d.rg; } }));
     offs.push(duel.on('bput', (d) => { const o = opp(); if (bombAt(d.x, d.y)) return; bombs.push({ x: d.x, y: d.y, t: FUSE - 0.12, range: d.r, owner: o, pass: new Set([o, ...(cellOf(me())[0] === d.x && cellOf(me())[1] === d.y ? [me()] : [])]) }); api.sfx('click'); }));
     offs.push(duel.on('bpick', (d) => { powers = powers.filter((q) => !(q.x === d.x && q.y === d.y)); }));
-    offs.push(duel.on('bdead', (d) => { if (d.r === round) { opp().alive = false; api.sfx('bad'); } }));
+    offs.push(duel.on('bdead', (d) => { if (d.r === round) { opp().alive = false; api.sfx('bad'); api.celetuk?.('kena', 'opp'); } }));
   }
 
   function update(dt) {
@@ -297,7 +305,7 @@ export function startBomb(stage, p, api) {
       if (!pl.alive) continue;
       const [x, y] = cellOf(pl), pu = powers.find((q) => q.x === x && q.y === y);
       if (pu && !inFlame(x, y) && pl.alive) {
-        powers = powers.filter((q) => q !== pu);
+        powers = powers.filter((q) => q !== pu); V?.ambil(x, y);
         if (pu.k === 'range') pl.range = Math.min(6, pl.range + 1); else if (pu.k === 'bomb') pl.max = Math.min(5, pl.max + 1); else pl.speed = Math.min(5, pl.speed + 0.45);
         if (pl === m) { api.sfx('good'); api.streak(true); }
         if (duel) duel.send('bpick', { x, y });
@@ -306,7 +314,7 @@ export function startBomb(stage, p, api) {
     // kena ledakan?
     for (const pl of duel ? [m] : players) {
       if (pl.alive && pl.inv <= 0 && inFlame(...cellOf(pl)) && pl.shield) { pl.shield = false; pl.inv = 1.2; if (pl === m) { api.sfx('gold'); api.say('🛡️ Perisaimu nahan ledakan!', 'happy'); } continue; }
-      if (pl.alive && pl.inv <= 0 && inFlame(...cellOf(pl))) { pl.alive = false; api.sfx('bad'); if (pl === m) api.streak(false); if (duel) duel.send('bdead', { r: round }); }
+      if (pl.alive && pl.inv <= 0 && inFlame(...cellOf(pl))) { pl.alive = false; api.sfx('bad'); api.celetuk?.('kena', pl === m ? 'me' : 'opp'); if (pl === m) api.streak(false); if (duel) duel.send('bdead', { r: round }); }
     }
     if (duel && performance.now() - lastSent > 110) { lastSent = performance.now(); duel.send('bpos', { r: round, x: +m.x.toFixed(2), y: +m.y.toFixed(2), mx: m.max, rg: m.range }); }
     // selesai ronde?
@@ -334,7 +342,7 @@ export function startBomb(stage, p, api) {
 
   // ---- Gambar ----
   const fx = makeFx();
-  toonLoad('f', 'm');
+  if (!three()) toonLoad('f', 'm');
   const X = (x) => ox + x * T, Y = (y) => oy + y * T;
   function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
   // Gerak & arah tiap pemain (buat animasi jalan), dihitung dari perpindahan posisinya
@@ -370,6 +378,24 @@ export function startBomb(stage, p, api) {
     else drawEmoji(ctx, sp.em, px + T / 2, py + T * 0.44, T * 0.52);
     const tw = 0.5 + 0.5 * Math.sin(performance.now() / 300 + px); // kilau biar keliatan spesial
     ctx.fillStyle = `rgba(255,255,255,${0.25 * tw})`; rr(px + 2, py + 2, T - 4, T - 8, 5); ctx.fill();
+  }
+  function mulai3D() {
+    if (!three()) return;
+    try {
+      const kn = jenis(p.toon, p.oppToon), meL = { kind: kn.me, face: p.face, emoji: p.emoji || '😊', warna: '#9a68e6' }, opL = { kind: kn.opp, face: p.oppFace, emoji: p.oppEmoji || '😈', warna: '#5aa7f5' };
+      const looks = duel ? (myIdx ? [opL, meL] : [meL, opL]) : p.botPartner ? [meL, opL] : [meL, ...['abu', 'jeruk', 'kodok'].map((kind, i) => ({ kind, emoji: ['🤖', '🦊', '🐻'][i], warna: ['#8a96b8', '#ff8f5a', '#4fb86a'][i] }))];
+      V = bombView(view, { COLS, ROWS, POWER, looks }); canvas.remove(); wrap.classList.add('pwx');
+      const lawan = duel || p.botPartner ? { img: p.oppFace ? { src: p.oppFace } : null, emoji: p.oppEmoji || '😈', name: p.oppName || 'Lawan' } : { emoji: '😈', name: 'Lawan' };
+      HUD = papan(wrap, { kiri: { img: p.face ? { src: p.face } : null, emoji: p.emoji || '😊', name: p.name || 'Kamu', aku: true }, kanan: lawan, jenis: 'isi', tengah: `${ROUND}` }); resize();
+    } catch (e) { console.warn('3D nggak bisa, pakai 2D', e); V = null; HUD = null; if (!canvas.isConnected) view.prepend(canvas); toonLoad('f', 'm'); }
+  }
+  function draw3D(dt) {
+    const m = me(), alat = (q) => `💣${q.max} 💥${q.range} 👟${Math.round((q.speed - 3.2) / 0.45) + 1}`;
+    V.frame(dt, { grid, players, bombs, flames, powers, FLAME, me: m, over: state === 'over', warn: rain.warn, warnSisa: rain.warn ? rain.warn.at - (ROUND - time) : 0 });
+    HUD.isi('kiri', alat(m)); HUD.isi('kanan', players.length === 2 ? alat(players[1 - myIdx]) : players.slice(1).map((q) => `<u class="${q.alive ? '' : 'mati'}">${q.emoji}</u>`).join('')); HUD.waktu(Math.ceil(time), time <= 15);
+    if (state === 'intro') HUD.tulis(duel ? 'Siap?' : `Ronde ${wins + 1}`, 'Taruh bom, terus kabur!', 'atas'); else if (state === 'over') HUD.tulis(roundResult === 'win' ? 'Menang!' : roundResult === 'lose' ? 'Kena bom!' : 'Seri!', '', 'atas'); else if (state === 'fight' && stateT < 0.8) HUD.tulis('Mulai!', '', 'atas'); else HUD.tulis();
+    const s = duel ? `${me().name} vs ${opp().name}` : p.endless ? `Menang ${wins} · 🏆 ${Math.max(p.best || 0, wins)}` : `Lawan tersisa ${players.filter((q) => q.bot && q.alive).length}`;
+    if (s !== lastStats) { api.setStats(s); lastStats = s; }
   }
   function draw() {
     ctx.clearRect(0, 0, W, H);
@@ -448,12 +474,12 @@ export function startBomb(stage, p, api) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     animate(dt);
     if (!done) update(dt);
-    draw();
+    if (V) draw3D(dt); else draw();
   }
-  newRound();
-  if (window.__lqTest) window.__bomb = { get players() { return players; }, get bombs() { return bombs; }, get grid() { return grid; }, get state() { return state; } };
+  newRound(); mulai3D();
+  if (window.__lqTest) window.__bomb = { get players() { return players; }, get bombs() { return bombs; }, stick, place: () => place(me()), get grid() { return grid; }, get state() { return state; } };
   raf = requestAnimationFrame(loop);
-  api.say('Taruh 💣 terus kabur! Peti spesial: 🧨 ledakin 1 baris · ❄️ bekuin lawan · 🛡️ perisai · 🎁 power-up', 'happy');
+  if (!V) api.say('Taruh 💣 terus kabur! Peti spesial: 🧨 ledakin 1 baris · ❄️ bekuin lawan · 🛡️ perisai · 🎁 power-up', 'happy');
 
   function end() {
     if (done) return;
@@ -465,7 +491,7 @@ export function startBomb(stage, p, api) {
 
   return {
     destroy() {
-      done = true; cancelAnimationFrame(raf); offs.forEach((f) => f());
+      done = true; cancelAnimationFrame(raf); V?.destroy(); if (HUD) HUD.ban.hidden = true; offs.forEach((f) => f());
       window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); window.removeEventListener('resize', resize);
     },
   };

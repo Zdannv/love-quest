@@ -106,7 +106,7 @@ export function startMath(stage, p, api) {
     if (who) score[who]++;
     mark(cur.a, 'good');
     msgEl.textContent = who === 'me' ? 'Kamu duluan! +1 ⚡' : who === 'opp' ? `${p.oppName || 'Dia'} lebih cepet! 😤` : `Nggak ada yang bener 😆 jawabannya ${cur.a}`;
-    api.sfx(who === 'me' ? 'good' : 'pop');
+    api.sfx(who === 'me' ? 'good' : 'pop'); if (who === 'opp') api.celetuk?.('jago', 'opp', 0.6);
     stats();
     setTimeout(() => { if (done) return; i++; if (i >= TOTAL) end(); else show(); }, 1300);
   }

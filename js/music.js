@@ -52,6 +52,7 @@ export function createPlayer(getCtx, getOut) {
 
   function tick() {
     const ctx = getCtx();
+    if (next < ctx.currentTime - 0.3) next = ctx.currentTime + 0.05; // habis dijeda: lanjut dari sini, jangan ngebut ngejar nada yang kelewat
     const stepLen = 60 / track.bpm / 2;
     while (next < ctx.currentTime + 0.25) {
       const chord = track.chords[Math.floor(step / 8) % track.chords.length];

@@ -8,6 +8,11 @@
 import { drawEmoji, drawFace, loadImage, keyHint } from '../util.js';
 import { drawToon, toonLoad } from '../toon.js';
 import { drawSky } from '../scene.js';
+import { load3D, three } from '../game3d.js';
+import { papan } from '../dunia3d.js';
+import { fightView } from './fight3d.js';
+
+export const prepare = load3D; // game-loader nunggu ini dulu
 
 const ARENA = 1000, FLOOR = 0.8;
 const MOVES = {
@@ -50,8 +55,9 @@ export function startFight(stage, p, api) {
   const spBtn = pad.querySelector('.sp');
   let lastMeter = -1;
 
-  let W = 0, H = 0, k = 1;
+  let W = 0, H = 0, k = 1, V = null, HUD = null;
   function resize() {
+    if (V) { V.resize(wrap, HUD.el); return; }
     const r = view.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = r.width; H = r.height;
@@ -66,7 +72,8 @@ export function startFight(stage, p, api) {
   const leftSide = duel ? duel.left : true;
   const me = fighter(leftSide ? 250 : 750, leftSide ? 1 : -1, loadImage(p.face), p.emoji || '😊', p.name || 'Kamu', p.toon || 'f');
   const opp = fighter(leftSide ? 750 : 250, leftSide ? -1 : 1, loadImage(p.oppFace), p.oppEmoji || '😈', p.oppName || 'Lawan', p.oppToon || 'm');
-  toonLoad(me.toon, opp.toon);
+  try { if (three()) { V = fightView(view, { me, opp, MOVES, ARENA, look: { me: { face: p.face, emoji: me.emoji, toon: p.toon }, opp: { face: p.oppFace, emoji: opp.emoji, toon: p.oppToon } } }); canvas.remove(); wrap.classList.add('pwx'); } } catch (e) { console.warn('3D nggak bisa, pakai 2D', e); V = null; }
+  if (V) { const a = { ...me, aku: true }; HUD = papan(wrap, { kiri: leftSide ? a : opp, kanan: leftSide ? opp : a, jenis: 'bar', tengah: ROUND_TIME }); resize(); } else toonLoad(me.toon, opp.toon);
   let level = p.botLevel || 0, wins = 0;
   let projs = [], sparks = [], floats = [];
   let time = ROUND_TIME, state = 'fight', stateT = 0, done = false, raf = 0, last = performance.now(), lastStats = '', lastSent = 0;
@@ -108,6 +115,7 @@ export function startFight(stage, p, api) {
     }
     if (air(f) && move === 'punch') move = 'kick'; // di udara: semua jadi tendangan terbang
     setAct(f, move);
+    if (move === 'special' || f === me) api.celetuk?.('lempar', f === me ? 'me' : 'opp', move === 'special' ? 1 : 0.25);
     if (f === me) { api.sfx(move === 'special' ? 'gold' : 'flip'); sendState(true); }
   }
 
@@ -125,7 +133,8 @@ export function startFight(stage, p, api) {
     if (!blocking) setAct(f, f.hp <= 0 ? 'ko' : 'hurt');
     sparks.push({ x: f.x - fromDir * 20, y: 0.55, em: blocking ? '🛡️' : real >= 15 ? '💥' : '💢', life: 0.5 });
     floats.push({ x: f.x, y: 0.3, text: `-${real}`, color: blocking ? '#8a8fa8' : '#ff4d6d', life: 1 });
-    api.sfx(blocking ? 'pop' : 'bad');
+    V?.kena(f === me ? 'me' : 'opp', real, blocking, fromDir);
+    api.sfx(blocking ? 'pop' : 'bad'); api.celetuk?.(blocking ? 'eits' : 'kena', f === me ? 'me' : 'opp', blocking ? 0.6 : 1);
     return real;
   }
   function tryHit(att, def, move) {
@@ -133,10 +142,10 @@ export function startFight(stage, p, api) {
     const dist = (def.x - att.x) * att.dir;
     if (dist < -20 || dist > m.range) return;
     // tinggi: serangan dari tanah nggak kena lawan yang lagi lompat; tendangan terbang kena yang di bawahnya
-    if (air(att) ? def.y > att.y + 60 : def.y > AIR_SAFE) return;
-    att.hitDone = true;
+    if (air(att) ? def.y > att.y + 60 : def.y > AIR_SAFE) { api.celetuk?.('hindar', def === me ? 'me' : 'opp'); return; }
+    att.hitDone = true; if (duel && att === me) api.celetuk?.('kena', 'opp', 0.7);
     att.meter = Math.min(100, att.meter + m.meter);
-    if (duel && att === me) { duel.send('fhit', { dmg: Math.round(m.dmg * heat()), kb: m.kb, dir: att.dir }); sparks.push({ x: def.x - att.dir * 20, y: 0.55, em: '💢', life: 0.4 }); return; }
+    if (duel && att === me) { duel.send('fhit', { dmg: Math.round(m.dmg * heat()), kb: m.kb, dir: att.dir }); sparks.push({ x: def.x - att.dir * 20, y: 0.55, em: '💢', life: 0.4 }); V?.kena('opp', m.dmg, opp.act === 'block', att.dir); return; }
     applyHit(def, m.dmg, m.kb, att.dir);
   }
 
@@ -178,7 +187,7 @@ export function startFight(stage, p, api) {
       if (d.act !== opp.act) { opp.act = d.act; opp.t = d.at; }
     }));
     offs.push(duel.on('fhit', (d) => { if (state === 'fight' && me.act !== 'ko') { applyHit(me, d.dmg, d.kb, d.dir); sendState(true); } }));
-    offs.push(duel.on('fproj', (d) => { projs.push({ x: d.x, dir: d.dir, owner: 'opp', life: 3 }); api.sfx('gold'); }));
+    offs.push(duel.on('fproj', (d) => { projs.push({ x: d.x, dir: d.dir, owner: 'opp', life: 3 }); api.sfx('gold'); api.celetuk?.('lempar', 'opp'); }));
   }
 
   function step(f, dt, moveDir) {
@@ -218,7 +227,7 @@ export function startFight(stage, p, api) {
 
     if (state === 'fight') {
       time = Math.max(0, time - dt);
-      if (heat() > heatSaid) { heatSaid = heat(); api.say(heatSaid >= 2 ? '🔥🔥 Detik-detik terakhir! Serangan x2!' : '🔥 Makin panas! Serangan sekarang x1,5', 'happy'); }
+      if (heat() > heatSaid) { heatSaid = heat(); api.laju?.(heatSaid >= 2 ? 1.16 : 1.08); api.say(heatSaid >= 2 ? '🔥🔥 Detik-detik terakhir! Serangan x2!' : '🔥 Makin panas! Serangan sekarang x1,5', 'happy'); }
       // kita
       if (me.act !== 'ko') {
         if (!busy(me)) {
@@ -240,7 +249,7 @@ export function startFight(stage, p, api) {
         const target = pr.owner === 'me' ? opp : me;
         if (pr.life > 0 && Math.abs(pr.x - target.x) < 60 && target.y < 70) {
           pr.life = 0;
-          if (duel) { if (pr.owner === 'me') duel.send('fhit', { dmg: Math.round(18 * heat()), kb: 160, dir: pr.dir }); }
+          if (duel) { if (pr.owner === 'me') { duel.send('fhit', { dmg: Math.round(18 * heat()), kb: 160, dir: pr.dir }); V?.kena('opp', 18, opp.act === 'block', pr.dir); } }
           else applyHit(target, 18, 160, pr.dir);
         }
       }
@@ -255,7 +264,7 @@ export function startFight(stage, p, api) {
         state = 'over'; stateT = 0;
         sendState(true);
         api.sfx(won ? 'win' : draw ? 'pop' : 'lose');
-        roundResult = { won, draw };
+        roundResult = { won, draw }; V?.over(roundResult);
       }
     } else if (state === 'over') {
       me.t += dt; opp.t += dt;
@@ -286,7 +295,7 @@ export function startFight(stage, p, api) {
       level++;
       Object.assign(me, { hp: 100, x: 250, y: 0, vy: 0, jx: 0, dir: 1, kbV: 0 }); setAct(me, 'idle');
       Object.assign(opp, { hp: 100, x: 750, y: 0, vy: 0, jx: 0, dir: -1, kbV: 0, meter: 0 }); setAct(opp, 'idle');
-      projs = []; time = ROUND_TIME; state = 'intro'; stateT = 0; heatSaid = 1;
+      V?.reset(); projs = []; time = ROUND_TIME; state = 'intro'; stateT = 0; heatSaid = 1; api.laju?.(1);
       api.sfx('go');
       api.say(won ? `Menang! 💪 Lawan ke-${wins + 1} lebih jago, hati-hati {pasangan}!` : 'Seri! Lanjut ronde berikutnya 😤', 'happy');
       return;
@@ -355,7 +364,20 @@ export function startFight(stage, p, api) {
     ctx.strokeText(text, W / 2, H * 0.34); ctx.fillText(text, W / 2, H * 0.34);
     if (sub) { ctx.font = `600 ${Math.round(17 * k)}px Fredoka, sans-serif`; ctx.lineWidth = 5; ctx.strokeText(sub, W / 2, H * 0.34 + 36 * k); ctx.fillStyle = '#8a3f6e'; ctx.fillText(sub, W / 2, H * 0.34 + 36 * k); }
   }
-  function draw() {
+  function hud3D() {
+    const [L, R] = leftSide ? [me, opp] : [opp, me]; HUD.bar('kiri', L.hp, L.meter); HUD.bar('kanan', R.hp, R.meter); HUD.waktu(Math.ceil(time), time <= 10 && state === 'fight');
+    if (state === 'intro') HUD.tulis(p.endless ? `Ronde ${wins + 1}` : 'Siap…', p.endless && level ? 'Lawannya makin jago' : 'Gelut!', 'atas');
+    else if (state === 'over' && roundResult) HUD.tulis(roundResult.draw ? 'Seri!' : roundResult.won ? 'Menang!' : 'K.O.', roundResult.draw ? 'Sama kuatnya' : roundResult.won ? `${opp.name} tumbang` : 'Kamu tumbang', 'over');
+    else if (stateT < 0.8 && time > ROUND_TIME - 1) HUD.tulis('Mulai!', '', 'atas'); else HUD.tulis();
+  }
+  function draw(dt) {
+    if (V) { V.frame(dt, { state, stateT, projs }); hud3D(); } else draw2D();
+    spBtn.classList.toggle('ready', me.meter >= 100);
+    const mv = Math.round(me.meter); if (mv !== lastMeter) { spBtn.style.setProperty('--m', `${mv}%`); lastMeter = mv; }
+    const s = p.endless ? `Menang ${wins} · Rekor ${Math.max(p.best || 0, wins)}` : V ? 'Darah habis duluan = kalah' : `❤️ ${me.hp} · ${opp.name} ${opp.hp}`;
+    if (s !== lastStats) { api.setStats(s); lastStats = s; }
+  }
+  function draw2D() {
     ctx.clearRect(0, 0, W, H);
     // panggung: langit senja + bukit, lantai arena
     drawSky(ctx, W, H, H * FLOOR, (me.x + opp.x) * 0.06, performance.now() / 1000, p.endless && wins % 2 ? 'night' : 'sunset', k);
@@ -375,10 +397,6 @@ export function startFight(stage, p, api) {
     drawHud();
     if (state === 'intro') banner(p.endless ? `Ronde ${wins + 1}` : 'Siap…', p.endless && level ? `lawan makin jago 😤` : 'Gelut! 👊');
     if (state === 'over' && roundResult) banner(roundResult.draw ? 'Seri!' : me.hp <= 0 || !roundResult.won ? 'K.O. 😵' : 'Menang! 🏆');
-    spBtn.classList.toggle('ready', me.meter >= 100);
-    const mv = Math.round(me.meter); if (mv !== lastMeter) { spBtn.style.setProperty('--m', `${mv}%`); lastMeter = mv; }
-    const s = p.endless ? `👊 Menang ${wins} · 🏆 ${Math.max(p.best || 0, wins)}` : `❤️ ${me.hp} · ${opp.name} ${opp.hp}`;
-    if (s !== lastStats) { api.setStats(s); lastStats = s; }
   }
 
   function loop(now) {
@@ -386,12 +404,12 @@ export function startFight(stage, p, api) {
     const dt = Math.min(0.04, (now - last) / 1000);
     last = now;
     if (!done) update(dt);
-    draw();
+    draw(dt);
   }
   if (p.endless || !duel) { state = 'intro'; stateT = 0; }
-  if (window.__lqTest) window.__fight = { me, opp, press, get state() { return state; } };
+  if (window.__lqTest) window.__fight = { me, opp, press, view: V, get state() { return state; } };
   raf = requestAnimationFrame(loop);
-  api.say('◀ ▶ jalan · 🦘 lompat (bisa ngehindar & lompatin lawan) · 👊 pukul · 🦶 tendang · 🛡️ tahan buat nangkis · 💖 jurus kalau lingkarannya penuh', 'happy');
+  if (!V) api.say('◀ ▶ jalan · 🦘 lompat (bisa ngehindar & lompatin lawan) · 👊 pukul · 🦶 tendang · 🛡️ tahan buat nangkis · 💖 jurus kalau lingkarannya penuh', 'happy');
 
   function end() {
     if (done) return;
@@ -405,7 +423,7 @@ export function startFight(stage, p, api) {
   return {
     destroy() {
       done = true;
-      cancelAnimationFrame(raf);
+      cancelAnimationFrame(raf); V?.destroy(); if (HUD) HUD.ban.hidden = true;
       offs.forEach((f) => f());
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
