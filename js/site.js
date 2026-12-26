@@ -3,7 +3,6 @@
 import { CONFIG } from './config.js';
 
 const KEY = 'lq-site-settings';
-const rupiah = (n) => `Rp${Number(n).toLocaleString('id-ID')}`;
 
 export async function loadSite() {
   let s = null;
@@ -19,14 +18,9 @@ export async function loadSite() {
 export function applySite(s) {
   if (!s) return;
   const pr = s.prices || {};
-  if (Array.isArray(s.packages) && s.packages.length === 2) {
-    s.packages.forEach((pk, i) => { CONFIG.packages[i] = { ...CONFIG.packages[i], ...pk }; });
-  }
-  if (pr.basic) CONFIG.packages[0].price = rupiah(pr.basic);
-  if (pr.custom) CONFIG.packages[1].price = rupiah(pr.custom);
-  CONFIG.prices = { basic: Number(pr.basic) || 29000, custom: Number(pr.custom) || 49000, upgrade: Number(pr.upgrade) || 20000 };
-  // Paket jualan satu-satunya = paket 'custom' (semua fitur); harganya ikut setelan owner
+  CONFIG.prices = { normal: Number(pr.normal) || 49000, custom: Number(pr.custom) || 99000, upgrade: Number(pr.upgrade) || 20000 };
   if (pr.custom && CONFIG.offer) CONFIG.offer.price = Number(pr.custom);
+  CONFIG.iklan = s.iklan || null;
   const c = s.contact || {};
   if (c.whatsapp) {
     CONFIG.whatsapp = String(c.whatsapp).replace(/\D/g, '').replace(/^0/, '62');

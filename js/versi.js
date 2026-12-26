@@ -1,6 +1,6 @@
 // Nomor versi tampilan. Harus sama di: index.html (data-v), semua css/ (--v-nama) & sw.js (CACHE).
 // Naikin semuanya sekaligus: node alat/versi.mjs <nomor>   ·   cek doang: node alat/versi.mjs
-export const V = '103';
+export const V = '104';
 const CSS = ['style', 'app', 'layar', 'pet', 'game3d', 'landing', 'offer', 'trial'];
 
 // Abis update, HP yang internetnya lambat bisa dapet campuran berkas baru & lama (gambar segede layar, judul nembus).

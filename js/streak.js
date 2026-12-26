@@ -1,7 +1,9 @@
 // Streak berdua.
 // - Demo: disimulasikan di browser (pengirim "sudah main" 7 hari, pengunjung tinggal nyalain hari ini).
 // - Game pasangan: disimpan di Supabase per pasangan, lewat fungsi record_play/get_plays/save_push.
+import { kepala } from './kunci.js';
 import { CONFIG } from './config.js';
+import { boleh } from './paket.js';
 
 // Demo & contoh versi jadi pakai streak simulasi (tanpa database)
 const SIM = CONFIG.demo || Boolean(CONFIG.showcase);
@@ -38,7 +40,7 @@ function shiftDay(day, n) {
 function rpc(name, body) {
   return fetch(`${base}/rest/v1/rpc/${name}`, {
     method: 'POST',
-    headers: { apikey: anonKey, 'Content-Type': 'application/json' },
+    headers: { apikey: anonKey, 'Content-Type': 'application/json', ...kepala() },
     body: JSON.stringify(body),
   }).then((res) => {
     if (!res.ok) throw new Error(`Supabase ${res.status}`);
@@ -181,6 +183,7 @@ export function notifyPlayed() {
 export async function sendInvite(game = '') {
   const player = getPlayer();
   if (SIM) return { ok: true, sim: true };
+  if (!boleh('notif')) return { ok: true, sent: 0 }; // paket Gratis: tanpa notifikasi
   if (!pushFunction || !player) return { ok: false };
   try {
     const res = await fetch(`${base}/functions/v1/${pushFunction}`, { method: 'POST', headers: { apikey: anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'invite', slug: CONFIG.slug, player, game }) });
@@ -196,6 +199,7 @@ const isStandalone = () => window.matchMedia('(display-mode: standalone)').match
 
 // 'ok' | 'on' | 'denied' | 'ios-install' | 'unsupported'
 export async function pushState() {
+  if (!boleh('notif')) return 'unsupported'; // paket Gratis: tanpa notifikasi
   if (SIM || !vapidPublicKey || !pushFunction || !('serviceWorker' in navigator)) return 'unsupported';
   if (isIOS && !isStandalone()) return 'ios-install';
   if (!('PushManager' in window) || !('Notification' in window)) return 'unsupported';

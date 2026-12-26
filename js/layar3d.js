@@ -1,7 +1,8 @@
 // Dunia 3D di luar game: halaman rumah (beranda), api unggun (Deep Talk), dan "tukang foto" yang motret kalian buat gambar yang dibagiin.
 // Semua dipanggil belakangan (import()), jadi layar biasanya tampil dulu & tetap jalan kalau HP-nya nggak bisa 3D.
+import { rupaBerdua } from './rupa.js';
 import { load3D, mukaSiap } from './game3d.js';
-import { dunia, three, kalian, pemain, awan, pohon, cemara, semak, bukit, bunga, pagar, lampuHias, gugur, blob, rbox, tube, kit, cv, tex, lerpHex, clamp, hatiGeo, bintangGeo, acak, warna, SUASANA } from './dunia3d.js';
+import { dunia, three, kalian, pemain, awan, pohon, cemara, semak, bukit, bunga, pagar, lampuHias, gugur, serpih, blob, rbox, tube, kit, cv, tex, lerpHex, clamp, hatiGeo, bintangGeo, acak, warna, SUASANA } from './dunia3d.js';
 import { buildPet } from './pet-model.js';
 const { sin, cos, abs, min, max, PI, floor } = Math;
 
@@ -83,6 +84,24 @@ export async function beranda(host, { pet, ruang = () => [0, 0] } = {}) {
     destroy() { ro.disconnect(); Mx.stop(); S.destroy(); } };
 }
 
+// ---------- Panggung ganti karakter (js/karakter.js): kalian berdua di podium, yang lagi diganti maju ke depan ----------
+export async function ruangGanti(host, { role, rupa }) {
+  await load3D(); const T0 = warna(), S = dunia(host, { suasana: 'siang', langit: [lerpHex(T0, '#ffffff', 0.35), lerpHex(T0, '#ffffff', 0.62), '#fff4ea'], pitch: 8, fov: 24, sun: [-4, 8, 7], area: [-4, 4, 5, -3], jauh: 22 }), { scene, T, main } = S;
+  const K = kit(), muda = lerpHex(main, '#ffffff', 0.7); K.add(new T.CylinderGeometry(2.35, 2.5, 0.3, 56), '#ffffff', 0, -0.16, 0).add(new T.CylinderGeometry(2.12, 2.12, 0.05, 56), muda, 0, 0.01, 0).add(new T.CylinderGeometry(9, 9, 0.2, 60), lerpHex(main, '#ffffff', 0.5), 0, -0.4, 0);
+  for (let i = 0; i < 18; i++) { const a = (i / 18) * PI * 2; K.add(blob(0.075, 0.075, 0.075, 2, 8), ['#ffd166', '#ff9fc0', '#8fdcf5'][i % 3], cos(a) * 2.42, -0.14, sin(a) * 2.42); }
+  for (const [x, y, z, s, w] of [[-3.3, 1.5, -5, 0.42, '#ffffff'], [3.4, 1.7, -5.4, 0.5, '#ffffff'], [-1.7, 3.1, -6, 0.26, '#ffd9ea'], [2.3, 3.0, -6, 0.24, '#ffffff'], [4.6, 0.7, -6, 0.3, '#ffd9ea'], [-4.7, 0.6, -6, 0.28, '#fff0c4']]) K.add(hatiGeo(s, 0.16), w, x, y, z, 0, 0, x * 0.08);
+  const pd = K.mesh(0.12); pd.castShadow = false; pd.receiveShadow = true; scene.add(pd);
+  const Q = kalian(), aku = role === 'pasangan' ? 'f' : 'm', s = aku === 'f' ? -1 : 1, dia = pemain(scene, { ...Q[aku === 'f' ? 'm' : 'f'], fase: 1.7, scale: 0.9 }), pesta = serpih(scene, 50); let a = pemain(scene, { ...Q[aku], rupa }), u = 9;
+  const buang = (o) => { scene.remove(o.root, o.shade); for (const g of [o.root, o.shade]) g.traverse((q) => { q.geometry?.dispose?.(); for (const b of [].concat(q.material || [])) { b.map?.dispose?.(); b.dispose?.(); } }); };
+  const atur = () => { S.resize(); S.pad.top = 40; S.pad.bottom = 40; S.aim([[-1.9, 0, 0.4], [1.9, 0, 0.4], [0, 2.8, 0.4], [0, -0.05, 1.3]], 0, 0.3); S.moveCam(1); }; atur(); const ro = new ResizeObserver(atur); ro.observe(host);
+  const Mx = mesin(S, host, (dt, t) => {
+    u += dt; const n = clamp(u / 0.95), h = u < 0.95, e = 1 - (1 - n) ** 3;
+    a.step(dt, t, { x: s * 0.72, z: 0.62, yaw: h ? e * PI * 2 - s * 0.14 : -s * 0.14 + sin(t * 0.9) * 0.24, putarCepat: h ? 40 : 11, mood: u > 0.8 && u < 1.9 ? 'senang' : 'biasa', pose(P) { if (h) { P.y = sin(n * PI) * 0.5; P.aLz = -1.6; P.aRz = 1.6; } else if (u > 3.2 && sin(t * 0.7) > 0.55) { P[s < 0 ? 'aLz' : 'aRz'] = s * (2.45 + sin(t * 11) * 0.3); } } });
+    dia.step(dt, t, { x: -s * 0.98, z: -0.5, yaw: s * 0.42, mood: u > 0.5 && u < 1.6 ? 'senang' : 'biasa', pose(P) { if (u >= 1.6) P.hz = s * 0.06; } }); pesta.update(dt); S.moveCam(1);
+  });
+  return { ganti(r, emoji) { buang(a); const yaw = a.yaw, ph = a.ph; a = pemain(scene, { ...Q[aku], emoji: emoji || Q[aku].emoji, rupa: r }); a.yaw = yaw % (PI * 2); a.ph = ph; a.baru = false; u = 0; pesta.lempar(s * 0.72, 1.3, 0.62, 16, [a.main, a.light, '#ffd166'], 2.4); Mx.gas(2.5); }, destroy() { ro.disconnect(); Mx.stop(); S.destroy(); } };
+}
+
 // ---------- Api unggun (Deep Talk) ----------
 function apiUnggun(scene) {
   const T = three(), K = kit(), g = new T.Group(); for (let i = 0; i < 9; i++) { const a = (i / 9) * PI * 2; K.add(blob(0.17, 0.12, 0.15, 2.3, 10), i % 2 ? '#a99fc6' : '#8f86b3', cos(a) * 0.62, 0.07, sin(a) * 0.5); } for (let i = 0; i < 4; i++) K.add(new T.CylinderGeometry(0.07, 0.08, 0.8, 10), i % 2 ? '#8d5f3f' : '#a8754d', (i % 2 ? 0.1 : -0.1), 0.13 + (i > 1) * 0.12, 0, 0, i > 1 ? 0.5 * (i - 2.5) : (i - 0.5) * 0.9, PI / 2); g.add(K.mesh(0.15));
@@ -116,15 +135,16 @@ export async function unggun(host) {
 
 // ---------- Tukang foto: gambar kalian (latar bening) buat ditempel di gambar yang dibagiin ----------
 let P = null; const simpan = new Map();
+function tukang(T) { if (!P || P.getContext().isContextLost()) { P = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); P.setPixelRatio(1); P.setClearColor(0, 0); P.outputColorSpace = T.SRGBColorSpace; } return P; }
 const piala = (c = '#ffd166') => { const T = three(); return kit().add(new T.LatheGeometry([[0.001, 0.18], [0.1, 0.19], [0.24, 0.32], [0.31, 0.6], [0.29, 0.6], [0.2, 0.34], [0.001, 0.24]].map(([a, b]) => new T.Vector2(a, b)), 22), c).add(new T.CylinderGeometry(0.05, 0.07, 0.2, 10), c, 0, 0.1, 0).add(rbox(0.34, 0.12, 0.34, 0.04, 2), '#9a68e6', 0, -0.03, 0).add(new T.TorusGeometry(0.13, 0.03, 8, 16), c, -0.31, 0.45, 0).add(new T.TorusGeometry(0.13, 0.03, 8, 16), c, 0.31, 0.45, 0).add(bintangGeo(0.11, 0.05), '#ffffff', 0, 0.44, 0.29).mesh(0.3); };
 /** buang pinggiran kosong; c.alas = garis duduknya (piksel dari atas) */
 function pangkas(src, w, h, alas) { const [a, x] = cv(w, h); x.drawImage(src, 0, 0); const d = x.getImageData(0, 0, w, h).data; let x0 = w, x1 = 0, y0 = h, y1 = 0; for (let j = 0; j < h; j += 2) for (let i = 0; i < w; i += 2) if (d[(j * w + i) * 4 + 3] > 40) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; } x0 = max(0, x0 - 3); y0 = max(0, y0 - 3); const W2 = min(w, x1 + 4) - x0, H2 = min(h, y1 + 4) - y0, [c, y] = cv(W2, H2); y.drawImage(a, -x0, -y0); c.alas = alas - y0; return c; }
 /** pose: 'duduk' (kaki ngegantung di pinggir kertas) | 'peluk' | 'sorak' | 'menang-f' | 'menang-m' | 'api'. Balikin <canvas> bening, atau null kalau 3D nggak bisa */
 export async function foto(pose = 'peluk', w = 900, h = 620) {
-  const Q = kalian(), key = [pose, w, h, Q.f.face, Q.f.emoji, Q.m.face, Q.m.emoji, warna()].join('|'); if (simpan.has(key)) return simpan.get(key);
+  const Q = kalian(), key = [pose, w, h, Q.f.face, Q.f.emoji, Q.m.face, Q.m.emoji, warna(), JSON.stringify(rupaBerdua())].join('|'); if (simpan.has(key)) return simpan.get(key);
   try {
-    await load3D(); const T = three(); P ||= new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); if (P.getContext().isContextLost()) { P = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); }
-    P.setPixelRatio(1); P.setSize(w, h, false); P.setClearColor(0, 0); P.outputColorSpace = T.SRGBColorSpace; P.shadowMap.enabled = true; P.shadowMap.type = T.PCFSoftShadowMap;
+    await load3D(); const T = three(); tukang(T);
+    P.setSize(w, h, false); P.shadowMap.enabled = true; P.shadowMap.type = T.PCFSoftShadowMap;
     const scene = new T.Scene(), api = pose === 'api', U = SUASANA[api ? 'malam' : 'siang'], hemi = new T.HemisphereLight(U.hemi[0], api ? '#9a86cc' : '#e6d5f0', api ? 1.7 : 2), L = new T.DirectionalLight(...U.sun); L.position.set(-3.5, 7, 7); L.castShadow = true; L.shadow.mapSize.set(1024, 1024); Object.assign(L.shadow.camera, { left: -3, right: 3, top: 4, bottom: -2, near: 1, far: 20 }); L.shadow.normalBias = 0.03; L.shadow.radius = 4; scene.add(hemi, L);
     const f = pemain(scene, { ...Q.f, bayang: false }), m = pemain(scene, { ...Q.m, fase: 1.7, bayang: false }), t = 1.05, menang = pose.startsWith('menang') ? pose.slice(-1) : null; let U2 = null;
     if (api) { const K = kit(); kayu(K, -1.42, 0.05, 0.62); kayu(K, 1.42, 0.05, -0.62); scene.add(K.mesh(0.12)); U2 = apiUnggun(scene); U2.g.position.z = 0.35; U2.update(1.3); }
@@ -141,4 +161,16 @@ export async function foto(pose = 'peluk', w = 900, h = 620) {
     scene.traverse((o) => { o.geometry?.dispose?.(); for (const q of [].concat(o.material || [])) { q.map?.dispose?.(); q.dispose?.(); } if (o.isLight || o.isInstancedMesh) o.dispose?.(); }); P.renderLists.dispose(); P.setSize(4, 4, false);
     if (simpan.size > 5) simpan.delete(simpan.keys().next().value); simpan.set(key, c); return c;
   } catch (e) { console.warn('foto 3D nggak bisa', e); return null; }
+}
+
+// ---------- Foto kecil satu karakter (buat tombol pilihan di js/karakter.js) ----------
+/** gambar karakter dengan rupa {h, w} ke kanvas c. badan: seluruh badan, putar: hadap mana (radian) */
+export async function potret(c, { rupa, face, emoji, badan = false, putar: yaw = 0.32, tunggu = true }) {
+  await load3D(); const T = three(), w = c.width, h = c.height;
+  const R = tukang(T), scene = new T.Scene(), L = new T.DirectionalLight('#fff4e2', 2.5); L.position.set(-3.5, 6, 7); scene.add(new T.HemisphereLight('#ffffff', '#e6d5f0', 2), L);
+  const a = pemain(scene, { rupa, face, emoji, bayang: false }); a.step(0.2, 0.3, { yaw }); a.step(0.2, 0.3, { yaw });
+  const y0 = badan ? -0.12 : 0.82, y1 = badan ? 2.85 : 2.78, cam = new T.PerspectiveCamera(20, w / h, 1, 60), d = (y1 - y0) / 2 / Math.tan((10 * PI) / 180) / min(1, w / h), cy = (y0 + y1) / 2; cam.position.set(0, cy + d * 0.07, d); cam.lookAt(0, cy, 0);
+  if (tunggu && face) await Promise.race([mukaSiap(), new Promise((r) => setTimeout(r, 3000))]);
+  if (R.domElement.width !== w || R.domElement.height !== h) R.setSize(w, h, false); R.shadowMap.enabled = false; R.render(scene, cam); const x = c.getContext('2d'); x.clearRect(0, 0, w, h); x.drawImage(R.domElement, 0, 0);
+  R.renderLists.dispose(); a.root.traverse((o) => { o.geometry?.dispose?.(); for (const q of [].concat(o.material || [])) { q.map?.dispose?.(); q.dispose?.(); } });
 }

@@ -1,33 +1,38 @@
-// Halaman /bayar: 1 paket (semua fitur) → bayar di Midtrans → balik ke sini → login CMS langsung muncul.
+// Halaman /bayar: pilih paket. Gratis → akun & game langsung jadi. Normal / Premium → bayar di Midtrans → balik ke sini → login CMS muncul.
 // Kode rahasia pesanan disimpen di HP ini aja, jadi cuma yang bayar yang bisa ambil login-nya.
 import { CONFIG } from './config.js';
 import { esc } from './util.js';
 import { loadSite } from './site.js';
 import { track as trackEvent } from './track.js';
 import { initPixel, px, pxIds, offerData } from './pixel.js';
-import { offerList, offerTotalBox, offerPrice } from './offer.js';
+import { hargaPaket, isiPaketList, offerTotal } from './offer.js';
+import { ISI } from './paket.js';
+import { ikon } from './ikon.js';
+import { salinTombol } from './salin.js';
+import { siapaHtml, rupaCms, gambarKarakter } from './cms-karakter.js';
 
 const $ = (s) => document.querySelector(s);
+document.querySelectorAll('[data-ikon]').forEach((el) => el.insertAdjacentHTML('afterbegin', ikon(el.dataset.ikon, '')));
 const { url, anonKey } = CONFIG.cloud;
 const FN = `${url.replace(/\/$/, '')}/functions/v1/${CONFIG.checkout?.fn || 'checkout'}`;
 const KEY = (id) => `lq-order-${id}`;
 const rupiah = (n) => `Rp${n.toLocaleString('id-ID')}`;
 await loadSite();
 initPixel();
-const PRICE = { basic: CONFIG.prices?.basic || 29000, custom: offerPrice() }; // yang dijual cuma paket 'custom' (semua fitur)
+const PRICE = { free: 0, normal: hargaPaket('normal'), custom: hargaPaket('custom') };
 const wa = (t) => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(t)}`;
 
 async function call(body) {
   const res = await fetch(FN, { method: 'POST', headers: { apikey: anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.error) throw new Error(data.error || `Error ${res.status}`);
+  if (!res.ok || data.error) throw Object.assign(new Error(data.error || `Error ${res.status}`), { punya: data.punya });
   return data;
 }
 const show = (id) => ['#pay-form', '#pay-wait', '#pay-done', '#pay-fail'].forEach((s) => ($(s).hidden = s !== id));
 
 // ---------- Formulir ----------
 const params = new URLSearchParams(location.search);
-const plan = 'custom'; // cuma 1 paket sekarang (link lama ?paket=basic ikut jadi paket lengkap)
+let plan = { gratis: 'free', normal: 'normal' }[params.get('paket')] || 'custom';
 let promo = null; // { code, discount, final } kalau kode promo berlaku
 
 // ---------- Kode promo ----------
@@ -39,7 +44,7 @@ async function checkPromo(code, quiet = false) {
     const r = await fetch(`${url.replace(/\/$/, '')}/rest/v1/rpc/promo_check`, { method: 'POST', headers: { apikey: anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_code: code, p_plan: plan }) }).then((x) => x.json());
     promo = r.ok ? { code: r.code, discount: r.discount, final: r.final } : null;
     msg.hidden = quiet && !r.ok;
-    msg.textContent = r.ok ? `✅ ${r.code}: ${r.message}` : `❌ ${r.message || 'Kode promo nggak berlaku'}`;
+    msg.innerHTML = ikon(r.ok ? 'check-circle' : 'x-circle', '') + esc(r.ok ? `${r.code}: ${r.message}` : r.message || 'Kode promo nggak berlaku');
     msg.className = `pay-promo-msg ${r.ok ? 'ok' : 'bad'}`;
   } catch { promo = null; msg.hidden = false; msg.textContent = 'Nggak bisa ngecek kode sekarang, coba lagi ya'; msg.className = 'pay-promo-msg bad'; }
   renderAmount();
@@ -49,48 +54,78 @@ function renderAmount() {
   $('#pay-amt').innerHTML = promo ? `<s>${rupiah(full)}</s> ${rupiah(promo.final)}` : rupiah(full);
 }
 function renderPlans() {
-  $('#pay-plans').innerHTML = `<div class="pay-offer"><div class="po-head"><b>${esc(CONFIG.offer?.name || 'Love Quest')}</b><span>semua fitur · sekali bayar, selamanya</span></div>${offerList()}${offerTotalBox()}</div>`;
-  renderAmount();
+  $('#pay-plans').innerHTML = ['free', 'normal', 'custom'].map((p) => `<label class="pay-plan ${p === plan ? 'on' : ''}"><input type="radio" name="paket" value="${p}" ${p === plan ? 'checked' : ''}>
+      <span class="pp-atas"><b>${ISI[p].nama}</b><span>${offerTotal(p) > PRICE[p] ? `<s>${rupiah(offerTotal(p))}</s> ` : ''}<strong>${p === 'free' ? 'Rp0' : rupiah(PRICE[p])}</strong></span></span>${p === plan ? isiPaketList(p) : ''}</label>`).join('');
+  const gratis = plan === 'free';
+  $('#pay-sandi').hidden = !gratis; $('#pay-pass').required = gratis; $('#pay-pengirim').required = $('#pay-pasangan').required = gratis;
+  $('#pay-cara').hidden = gratis; $('#pay-promo-toggle').hidden = gratis || !$('#pay-promo').hidden; $('#pay-promo').classList.toggle('sembunyi', gratis); $('#pay-promo-msg').classList.toggle('sembunyi', gratis);
+  tombol();
 }
+const tombol = () => { $('#pay-go').innerHTML = plan === 'free' ? 'Bikin game gratis' : 'Bayar <span id="pay-amt"></span>'; if (plan !== 'free') renderAmount(); };
+$('#pay-plans').addEventListener('change', (e) => {
+  plan = e.target.value; renderPlans(); $(`#pay-plans input[value="${plan}"]`).focus({ preventScroll: true });
+  if (plan !== 'free') { px('InitiateCheckout', { ...offerData(PRICE[plan], plan), num_items: 1 }, { once: `bayar-${plan}` }); if (promo || $('#pay-code').value.trim()) checkPromo($('#pay-code').value); }
+});
 $('#pay-apply').addEventListener('click', () => checkPromo($('#pay-code').value));
 $('#pay-promo-toggle').addEventListener('click', () => { $('#pay-promo').hidden = false; $('#pay-promo-toggle').hidden = true; $('#pay-code').focus(); });
 $('#pay-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); checkPromo($('#pay-code').value); } });
 document.addEventListener('click', (e) => { if (e.target.closest('a[href*="wa.me"]')) px('Contact'); });
+// Yang bikin game ini cowok / ceweknya: diinget di HP ini, dipakai CMS pas pertama dibuka (js/admin.js mulaiAwal)
+let siapa = (() => { try { return localStorage.getItem('lq-siapa'); } catch { return null; } })();
+const gambarSiapa = () => { $('#pay-siapa').innerHTML = siapaHtml({ siapa }); const c = siapa === 'cewek'; $('#pay-pengirim').placeholder = `contoh: ${c ? 'Nadia' : 'Raka'}`; $('#pay-pasangan').placeholder = `contoh: ${c ? 'Raka' : 'Nadia'}`; };
+$('#pay-siapa').addEventListener('click', (e) => { const b = e.target.closest('[data-siapa]'); if (!b) return; siapa = b.dataset.siapa; try { localStorage.setItem('lq-siapa', siapa); } catch {} gambarSiapa(); }); gambarSiapa();
+$('#pay-mata').addEventListener('click', () => { const i = $('#pay-pass'), tampak = i.type === 'password'; i.type = tampak ? 'text' : 'password'; $('#pay-mata').innerHTML = ikon(tampak ? 'eye-slash' : 'eye', ''); $('#pay-mata').setAttribute('aria-label', tampak ? 'Sembunyikan password' : 'Lihat password'); });
 $('#pay-help').href = wa('Halo! Aku mau tanya soal Love Quest 💖'); // WhatsApp cuma buat tanya-tanya, bayarnya otomatis
 $('#pf-wa').href = wa('Halo! Aku udah coba bayar Love Quest tapi belum berhasil, bisa dibantu? 🙏');
 
 $('#pay-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = $('#pay-go'), err = $('#pay-err');
-  err.hidden = true; btn.disabled = true; btn.textContent = 'Nyiapin pembayaran…';
+  err.hidden = true; btn.disabled = true; btn.textContent = plan === 'free' ? 'Bikin game kalian…' : 'Nyiapin pembayaran…';
   try {
+    if (plan === 'free') { await daftarGratis(); return; }
     const r = await call({ action: 'create', plan, promo: promo?.code || undefined, email: $('#pay-email').value, names: { pengirim: $('#pay-pengirim').value, pasangan: $('#pay-pasangan').value }, meta: pxIds() });
     try { localStorage.setItem(KEY(r.order_id), r.secret); localStorage.setItem(`${KEY(r.order_id)}-pay`, JSON.stringify({ url: r.redirect_url, at: Date.now() })); localStorage.setItem('lq-order-last', r.order_id); localStorage.setItem('lq-order-last-at', String(Date.now())); } catch {}
     trackEvent('bayar_submit');
-    try { localStorage.setItem(`${KEY(r.order_id)}-amt`, String(r.amount || PRICE[plan] || 0)); } catch {}
-    px('AddPaymentInfo', offerData(r.amount || PRICE[plan]), { id: `${r.order_id}-pay` });
+    try { localStorage.setItem(`${KEY(r.order_id)}-amt`, String(r.amount || PRICE[plan] || 0)); localStorage.setItem(`${KEY(r.order_id)}-pk`, plan); localStorage.setItem(`${KEY(r.order_id)}-nama`, JSON.stringify([$('#pay-pasangan').value.trim(), $('#pay-pengirim').value.trim()])); } catch {}
+    px('AddPaymentInfo', offerData(r.amount || PRICE[plan], plan), { id: `${r.order_id}-pay` });
     location.href = r.redirect_url;
   } catch (x) {
-    err.textContent = x.message; err.hidden = false;
-    btn.disabled = false; btn.innerHTML = 'Bayar <span id="pay-amt"></span> ▶'; renderAmount();
+    err.textContent = `${x.message}. `; if (x.punya) err.insertAdjacentHTML('beforeend', '<a href="/admin">Masuk di sini</a>'); err.hidden = false; err.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    btn.disabled = false; tombol();
   }
 });
+// Paket Gratis: akunnya langsung jadi, terus langsung masuk juga biar nggak login dua kali
+async function daftarGratis() {
+  const email = $('#pay-email').value.trim(), password = $('#pay-pass').value;
+  const r = await call({ action: 'gratis', email, password, web: $('#pay-web').value, names: { pengirim: $('#pay-pengirim').value, pasangan: $('#pay-pasangan').value }, meta: pxIds() });
+  trackEvent('gratis_jadi'); px('CompleteRegistration', { content_name: 'Love Quest Gratis', status: true }, { id: `gratis-${r.slug}` });
+  await langsungMasuk(email, password);
+  done(r, { nama: [$('#pay-pasangan').value.trim(), $('#pay-pengirim').value.trim()], paket: 'free' });
+}
+// Begitu akunnya jadi, browser ini langsung masuk juga. Gagal pun nggak apa-apa, tinggal login biasa
+async function langsungMasuk(email, password) {
+  try { const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'); await createClient(url, anonKey).auth.signInWithPassword({ email, password }); } catch {}
+}
 
 // ---------- Habis bayar ----------
+/** uangnya aman, cuma perlu dibantu: jangan ditawarin pesan ulang */
+function butuhAdmin(judul, teks, pesan) {
+  show('#pay-fail'); $('#pf-title').textContent = judul; $('#pf-txt').textContent = teks;
+  $('#pf-ikon').className = 'pay-lencana kuning'; $('#pf-ikon').innerHTML = ikon('headset', '');
+  $('#pf-ulang').hidden = true; $('#pf-wa').href = wa(pesan); $('#pf-wa').className = 'btn'; $('#pf-wa').innerHTML = `${ikon('whatsapp', '')}Chat admin`;
+}
 let run = 0;
 async function track(orderId) {
   const me = ++run;
   let secret = null;
   try { secret = localStorage.getItem(KEY(orderId)); } catch {}
   if (!secret) {
-    show('#pay-fail');
-    $('#pf-title').textContent = 'Pesanan ini dibayar dari HP lain?';
-    $('#pf-txt').textContent = 'Login CMS cuma bisa diambil dari HP/browser yang dipakai buat pesan. Kalau udah bayar, chat admin aja ya, nanti dibantu.';
-    $('#pf-wa').href = wa(`Halo! Aku udah bayar Love Quest, kode pesanan ${orderId} 🙏`);
+    butuhAdmin('Dibayar dari HP lain?', 'Login-nya cuma bisa diambil dari HP yang dipakai buat pesan. Udah bayar? Chat admin, nanti langsung dibantu.', `Halo! Aku udah bayar Love Quest, kode pesanan ${orderId} 🙏`);
     return;
   }
   // Login yang udah pernah diambil di HP ini: tampilin lagi tanpa bikin password baru
-  try { const saved = JSON.parse(localStorage.getItem(`${KEY(orderId)}-login`)); if (saved) { done(saved); return; } } catch {}
+  try { const saved = JSON.parse(localStorage.getItem(`${KEY(orderId)}-login`)); if (saved) { done(saved, nota(orderId)); return; } } catch {}
   show('#pay-wait'); waitView(false);
   // Balik dari Midtrans dengan status sukses → tungguin; selain itu (belum bayar / VA belum ditransfer) langsung kasih pilihan
   const justPaid = ['settlement', 'capture'].includes(params.get('transaction_status'));
@@ -108,16 +143,15 @@ async function track(orderId) {
       try {
         if (!localStorage.getItem(`${KEY(orderId)}-px`)) {
           localStorage.setItem(`${KEY(orderId)}-px`, '1');
-          px('Purchase', { ...offerData(Number(localStorage.getItem(`${KEY(orderId)}-amt`)) || PRICE.custom), order_id: orderId }, { id: orderId });
+          px('Purchase', { ...offerData(Number(localStorage.getItem(`${KEY(orderId)}-amt`)) || PRICE.custom, localStorage.getItem(`${KEY(orderId)}-pk`) || 'custom'), order_id: orderId }, { id: orderId });
         }
       } catch {}
-      done(login); return;
+      if (login.password) await langsungMasuk(login.email, login.password);
+      done(login, nota(orderId), true); return;
     }
     if (r.status === 'failed') { forgetLast(orderId); show('#pay-fail'); return; }
     if (r.status === 'need_help') {
-      show('#pay-fail'); $('#pf-title').textContent = 'Pembayaran masuk, tapi akunnya perlu dibantu admin';
-      $('#pf-txt').textContent = 'Biasanya karena email ini udah pernah dipakai. Tenang, uangmu aman. Chat admin ya, kami beresin.';
-      $('#pf-wa').href = wa(`Halo! Pembayaran Love Quest-ku udah masuk (kode ${orderId}), tapi akunnya belum jadi 🙏`);
+      butuhAdmin('Pembayaranmu udah masuk', 'Tinggal satu langkah: akunnya perlu dibantu admin, biasanya karena emailnya udah pernah dipakai. Uangmu aman.', `Halo! Pembayaran Love Quest-ku udah masuk (kode ${orderId}), tapi akunnya belum jadi 🙏`);
       return;
     }
     if (r.status === 'error' && first) { waitView(true, orderId, `Nggak bisa ngecek pesanan sekarang (${r.msg}). Coba Cek lagi bentar ya.`); }
@@ -130,7 +164,7 @@ async function track(orderId) {
 }
 // Tampilan "belum dibayar": lanjut bayar (link Midtrans yang sama, berlaku ~24 jam), cek lagi, atau pesan baru
 function waitView(unpaid, orderId, msg) {
-  $('#pay-spin').hidden = unpaid;
+  $('#pay-spin').hidden = unpaid; $('#pay-jam').hidden = !unpaid;
   $('#pay-wait-title').textContent = unpaid ? 'Pesananmu belum dibayar' : 'Ngecek pembayaran…';
   let pay = null;
   try { pay = JSON.parse(localStorage.getItem(`${KEY(orderId)}-pay`)); } catch {}
@@ -141,15 +175,31 @@ function waitView(unpaid, orderId, msg) {
   $('#pay-resume').hidden = !canResume; if (canResume) $('#pay-resume').href = pay.url;
   $('#pay-recheck').hidden = !unpaid; $('#pay-new').hidden = !unpaid;
 }
-function done(l) {
-  show('#pay-done');
-  $('#pd-cms').textContent = l.cms; $('#pd-cms').href = l.cms; $('#pd-open').href = l.cms;
-  $('#pd-email').textContent = l.email; $('#pd-pass').textContent = l.password;
-  $('#pd-game').textContent = l.game; $('#pd-game').href = l.game;
-  $('#pd-copy').onclick = async () => {
-    const text = `Love Quest 💖\nCMS: ${l.cms}\nEmail: ${l.email}\nPassword: ${l.password}\nLink game: ${l.game}`;
-    try { await navigator.clipboard.writeText(text); $('#pd-copy').textContent = '✅ Disalin'; } catch { $('#pd-copy').textContent = 'Salin manual ya'; }
-  };
+const ingat = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+/** catatan pesanan yang disimpen di HP ini pas mesen */
+function nota(id) { let nama = []; try { nama = JSON.parse(ingat(`${KEY(id)}-nama`)) || []; } catch {} return { id, nama, paket: ingat(`${KEY(id)}-pk`), bayar: Number(ingat(`${KEY(id)}-amt`)) || 0 }; }
+/** l = login & link dari server; baru = barusan lunas (bukan dibuka ulang) */
+function done(l, { id = '', nama = [], paket = '', bayar = 0 } = {}, baru = !l.password) {
+  show('#pay-done'); window.scrollTo(0, 0);
+  const [dia, aku] = nama;
+  const R = rupaCms({ siapa }); for (const r of ['pasangan', 'pengirim']) $(`#pd-n-${r}`).parentElement.querySelector('img').src = gambarKarakter(R[r]);
+  $('#pd-n-pasangan').textContent = dia || ''; $('#pd-n-pengirim').textContent = aku || ''; $('#pd-dia').textContent = dia || 'pasanganmu';
+  if (!l.password) { // paket Gratis: passwordnya bikinan sendiri
+    $('#pd-judul').textContent = 'Game kalian udah jadi!'; $('#pd-sub').textContent = 'Tinggal diisi, terus kirim ke pasanganmu.';
+    $('#pd-simpan').textContent = 'Passwordnya yang barusan kamu bikin.';
+    document.querySelectorAll('[data-pd-pass]').forEach((e) => { e.hidden = true; });
+  }
+  $('#pd-cms').textContent = l.cms.replace(/^https?:\/\//, ''); $('#pd-cms').href = l.cms; $('#pd-open').href = l.cms;
+  $('#pd-email').textContent = l.email; $('#pd-pass').textContent = l.password || '';
+  $('#pd-game').textContent = l.game.replace(/^https?:\/\//, ''); $('#pd-game').href = l.game;
+  const isi = { 'pd-cms': l.cms, 'pd-email': l.email, 'pd-pass': l.password, 'pd-game': l.game };
+  document.querySelectorAll('[data-salin]').forEach((b) => { b.onclick = () => salinTombol(b, isi[b.dataset.salin], $(`#${b.dataset.salin}`)); });
+  const semua = `Love Quest\nHalaman masuk: ${l.cms}\nEmail: ${l.email}${l.password ? `\nPassword: ${l.password}` : ''}\nLink game: ${l.game}`;
+  $('#pd-copy').onclick = () => salinTombol($('#pd-copy'), semua);
+  $('#pd-bagi').hidden = !navigator.share; $('#pd-bagi').onclick = () => navigator.share({ text: semua }).catch(() => {});
+  $('#pd-nota').innerHTML = [['Paket', ISI[paket]?.nama], ['Total', bayar ? rupiah(bayar) : ''], ['Kode pesanan', id]].filter((x) => x[1]).map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
+  $('#pd-wa').href = wa(`Halo! Aku butuh bantuan soal Love Quest-ku${id ? ` (kode pesanan ${id})` : ''}`);
+  if (baru) import('./confetti.js').then((m) => m.confetti(130)).catch(() => {});
 }
 let rechecking = false;
 $('#pay-recheck').addEventListener('click', async () => {
@@ -176,7 +226,7 @@ async function offerLast() {
   el.className = `pay-last ${st === 'paid' ? 'paid' : ''}`;
   el.href = `/bayar?order=${encodeURIComponent(id)}`;
   el.innerHTML = st === 'paid'
-    ? `<b>🎉 Pesananmu udah lunas!</b><span>Tap buat lihat login CMS kamu · ${esc(id)}</span>`
+    ? `<b>${ikon('check-circle', '')}Pesananmu udah lunas</b><span>Tap buat lihat login CMS kamu · ${esc(id)}</span>`
     : st === 'need_help' ? `<b>Pesananmu perlu dibantu admin</b><span>Tap buat lihat detailnya · ${esc(id)}</span>`
     : `<b>Lanjutin pesanan sebelumnya?</b><span>Tap buat lanjut bayar, atau ambil login kalau udah bayar · ${esc(id)}</span>`;
   $('#pay-form').prepend(el);
@@ -184,7 +234,7 @@ async function offerLast() {
 
 if (params.get('order')) track(params.get('order'));
 else {
-  renderPlans(); show('#pay-form'); trackEvent('bayar_view', { once: true }); px('InitiateCheckout', { ...offerData(PRICE[plan] || PRICE.custom), num_items: 1 }, { once: 'bayar' });
+  renderPlans(); show('#pay-form'); trackEvent('bayar_view', { once: true }); if (plan !== 'free') px('InitiateCheckout', { ...offerData(PRICE[plan], plan), num_items: 1 }, { once: `bayar-${plan}` });
   if (!params.has('baru')) offerLast();
-  if (params.get('promo')) { $('#pay-promo').hidden = false; $('#pay-promo-toggle').hidden = true; $('#pay-code').value = params.get('promo').toUpperCase(); checkPromo(params.get('promo')); }
+  if (params.get('promo') && plan !== 'free') { $('#pay-promo').hidden = false; $('#pay-promo-toggle').hidden = true; $('#pay-code').value = params.get('promo').toUpperCase(); checkPromo(params.get('promo')); }
 }

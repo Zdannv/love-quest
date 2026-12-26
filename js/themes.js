@@ -46,6 +46,10 @@ export const CHARACTERS = {
   koala: { emoji: '🐨', name: 'Koala', sound: 'Hmm' },
   chick: { emoji: '🐥', name: 'Anak ayam', sound: 'Ciap' },
   tiger: { emoji: '🐯', name: 'Harimau', sound: 'Rawr' },
+  dino: { emoji: '🦖', name: 'Dino', sound: 'Rawr' },
+  lion: { emoji: '🦁', name: 'Singa', sound: 'Rawr' },
+  naga: { emoji: '🐲', name: 'Naga', sound: 'Rawr' },
+  phoenix: { emoji: '🐦‍🔥', name: 'Phoenix', sound: 'Ciap' },
 };
 
 export const DEFAULT_THEME = 'ungu';

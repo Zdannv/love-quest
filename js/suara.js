@@ -2,6 +2,7 @@
 // Suaranya rekaman (audio/celetuk-f.mp3, celetuk-m.mp3 & audio/khas/<game>.mp3, potongannya di suara-data.js). Kalau belum kemuat, dipakai mulut sintetis.
 import { gameMusic, siapinLagu, setSfxHook, suaraOut, redam } from './audio.js';
 import { CLIP, VERSI } from './suara-data.js';
+import { CONFIG } from './config.js';
 
 // Bunyi game → celetukan [momen, siapa, peluang]. Momen yang butuh tahu siapa yang kena dipanggil langsung dari gamenya lewat api.celetuk().
 const UMUM = { good: ['dapet', 'me', 0.3], gold: ['jago', 'me', 0.8], bad: ['salah', 'me', 0.8], win: ['menang', 'me', 1], lose: ['kalah', 'me', 1] };
@@ -36,7 +37,7 @@ async function ambil(g) { // 'f' / 'm' / nama game (celetukan khususnya)
 export const siapinSuara = (type) => { siapinLagu(type); ambil('f'); ambil('m'); ambil(SAMA[type] || type); };
 // type: jenis game, me/opp: 'f' (cewek) / 'm' (cowok)
 export function mulaiSuara(type, { me = 'f', opp = 'm' } = {}) {
-  const t = SAMA[type] || type;
+  const t = SAMA[type] || type; if (CONFIG.siapa === 'cewek') [me, opp] = [me, opp].map((s) => (s === 'f' ? 'm' : 'f')); // 'f' = tempatnya pasangan; kalau yang bikin game-nya cewek, suaranya ketuker
   main = { type: t, sex: { me, opp }, peta: { ...UMUM, ...KHUSUS[t] }, lagi: {}, t: {}, kena: { me: [0, 0], opp: [0, 0] }, h: 0 };
   setSfxHook((nama) => { const p = main?.peta[nama]; if (p && Math.random() < p[2]) celetuk(p[0], p[1]); });
   gameMusic(type); ambil(me); ambil(opp); ambil(t); if (t !== 'simon') celetuk('mulai', 'me', 0.8, 250);

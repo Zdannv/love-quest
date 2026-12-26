@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="id" data-v="103">
+<html lang="id" data-v="104">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
   <title>Love Quest 💞 Game couple custom, dimainin berdua</title>
-  <meta name="description" content="Game couple custom yang dimainin berdua dari HP masing-masing: 120 level duel &amp; kerja sama, muka kalian jadi karakternya, plus pesan &amp; surat dari kamu. Sekali bayar, selamanya. Coba gratis tanpa daftar.">
+  <meta name="description" content="Game couple custom yang dimainin berdua dari HP masing-masing: 120 level duel &amp; kerja sama, muka kalian jadi karakternya, plus pesan &amp; surat dari kamu. Mulai gratis, sekali bayar buat buka semuanya.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Love Quest">
   <meta property="og:title" content="Love Quest 💞 Game couple custom, dimainin berdua">
-  <meta property="og:description" content="Game couple custom yang dimainin berdua dari HP masing-masing: 120 level duel &amp; kerja sama, muka kalian jadi karakternya, plus pesan &amp; surat dari kamu. Sekali bayar, selamanya. Coba gratis tanpa daftar.">
+  <meta property="og:description" content="Game couple custom yang dimainin berdua dari HP masing-masing: 120 level duel &amp; kerja sama, muka kalian jadi karakternya, plus pesan &amp; surat dari kamu. Mulai gratis, sekali bayar buat buka semuanya.">
   <meta property="og:image" content="https://lovequest.id/img/og/lovequest.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -28,6 +28,9 @@
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/app.css">
   <link rel="stylesheet" href="/css/layar.css">
+  <link rel="stylesheet" href="/css/peta.css">
+  <link rel="stylesheet" href="/css/surat.css">
+  <link rel="stylesheet" href="/css/gerbang.css">
   <link rel="stylesheet" href="/css/pet.css">
   <link rel="stylesheet" href="/css/game3d.css">
   <link rel="stylesheet" href="/css/landing.css">
@@ -37,6 +40,8 @@
 <body>
   <script>
     // Abis update bisa kecampur berkas lama & baru (internet lambat): cek dulu sebelum apa pun kelihatan. Penjelasan: js/versi.js
+    // Tawaran pasang dari Chrome bisa datang sebelum JS-nya siap: disimpan dulu (js/pasang.js)
+    addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__pasang = e; });
     (function () {
       var V = document.documentElement.dataset.v, jalan = false;
       window.__pulih = function () {
@@ -90,7 +95,7 @@
               <p>Main bareng dari HP masing-masing, tiap level beres kebuka pesan dari kamu, sampai muka kalian bisa jadi karakternya. LDR? Aman.</p>
               <div class="lp-cta lp-cta-hero">
                 <button class="lp-try" type="button" data-try><span class="lp-try-ic"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span><span class="lp-try-txt"><b>Cobain gratis</b><small>No signup, langsung main</small></span></button>
-                <a class="lp-buy-link" href="/bayar" data-buy>atau langsung beli <b data-offer-price>Rp99.000</b> · sekali bayar →</a>
+                <a class="lp-buy-link" href="/bayar?paket=gratis" data-gratis>atau bikin <b>game kalian sendiri, gratis</b> →</a>
               </div>
               <ul class="lp-trust"><li>Sekali bayar, no langganan</li><li>No download</li><li>LDR-friendly</li></ul>
             </div>
@@ -119,7 +124,7 @@
             <p class="lp-lead">Bukan kado yang sekali buka terus lupa. Dimainin tiap hari, makin lama makin banyak yang kebuka.</p>
             <div class="lq-swipe" tabindex="0" aria-label="Fitur Love Quest, geser ke samping">
               <article class="lq-card"><img loading="lazy" decoding="async" src="/img/lp/f/muka.webp?v=3" alt="Muka pasangan jadi karakter di game Gelut Sayang" width="450" height="600"><div><h3>Muka kalian jadi karakternya</h3><p>Yang duel, terbang, sampe dilempar hati: ya kalian.</p></div></article>
-              <article class="lq-card"><img loading="lazy" decoding="async" src="/img/lp/f/level.webp?v=3" alt="Layar main berdua" width="450" height="600"><div><h3>120 level, 10 dunia</h3><p>Duel &amp; co-op dari HP masing-masing. Dia lagi sibuk? Latihan lawan bot dulu.</p></div></article>
+              <article class="lq-card"><img loading="lazy" decoding="async" src="/img/lp/f/level.webp?v=4" alt="Peta Petualangan Taman Bunga, karakter kalian jalan dari level ke level" width="450" height="600"><div><h3>120 level, 10 dunia</h3><p>Duel &amp; co-op dari HP masing-masing. Dia lagi sibuk? Latihan lawan bot dulu.</p></div></article>
               <article class="lq-card"><div class="lq-letter" aria-hidden="true"><div class="paper"><small>💌 LEVEL 12 BERES!</small><p>“kamu tuh jago banget sih. tapi tetep aku yang lebih jago 😤”</p><span>— dari kamu</span></div></div><div><h3>Pesan &amp; surat rahasia</h3><p>Kamu yang nulis, dia yang buka satu-satu. Surat rahasianya kebuka tiap 12 level.</p></div></article>
               <article class="lq-card"><img loading="lazy" decoding="async" src="/img/lp/f/talk.webp?v=3" alt="Kartu Deep Talk" width="450" height="600"><div><h3>100+ kartu Deep Talk</h3><p>Buat ngobrol yang nggak cuma “udah makan?”</p></div></article>
               <article class="lq-card"><img loading="lazy" decoding="async" src="/img/lp/f/pet.webp?v=3" alt="Peliharaan 3D" width="450" height="600"><div><h3>Pet 3D bareng</h3><p>Kasih makan, mandiin, ajak main. Dirawat berdua tiap hari.</p></div></article>
@@ -172,7 +177,7 @@
           <section class="lq-sec" id="cara">
             <h2>Setup 5 menit. Serius.</h2>
             <ol class="lq-steps">
-              <li><i aria-hidden="true">💳</i><b>Checkout</b><small>QRIS, e-wallet, atau VA. Akun langsung jadi.</small></li>
+              <li><i aria-hidden="true">💳</i><b>Pilih paket</b><small>Gratis dulu juga boleh. Game langsung jadi.</small></li>
               <li><i aria-hidden="true">✍️</i><b>Isi dari HP</b><small>Nama, foto, pesan, surat. Nggak harus beres sekarang.</small></li>
               <li><i aria-hidden="true">🔗</i><b>Kirim link-nya</b><small>Dia buka, langsung main. Bisa di-install kayak app.</small></li>
             </ol>
@@ -180,8 +185,8 @@
           </section>
 
           <section class="lq-sec" id="harga">
-            <h2>Sekali bayar. Main selamanya.</h2>
-            <p class="lp-lead">1 paket, semua fitur langsung kebuka. No langganan, no biaya tambahan.</p>
+            <h2>Mulai gratis. Naik kapan aja.</h2>
+            <p class="lp-lead">Sekali bayar, selamanya. No langganan.</p>
             <div class="lp-prices" id="lp-prices"></div>
           </section>
 
@@ -191,16 +196,18 @@
               <details><summary>Harus download app?</summary><p>Nope. Kebuka langsung di browser HP lewat link, dan bisa di-install ke home screen biar kayak app.</p></details>
               <details><summary>Kalau LDR gimana?</summary><p>Justru cocok. Mainnya online dari HP masing-masing. Dia lagi offline? Kamu bisa latihan lawan bot dulu, terus tantang dia pas online.</p></details>
               <details><summary>Isinya bisa diganti setelah dikirim?</summary><p>Bisa kapan aja dari CMS. Perubahannya langsung muncul di game dia, nggak perlu kirim link baru.</p></details>
-              <details><summary>Dapet apa aja?</summary><p>Semuanya, nggak ada paket-paketan: 120 level &amp; 20+ game berdua, muka kalian jadi karakter game, pesan tiap level &amp; surat rahasia, 100+ kartu Deep Talk, pet 3D (16 hewan), logo app pakai foto kalian, tema &amp; lagu. Bayar sekali, kepakai selamanya.</p></details>
+              <details><summary>Bedanya Gratis, Normal, sama Premium?</summary><p><b>Gratis</b>: 2 game &amp; 2 level, custom nama &amp; muka karakter, plus Deep Talk default. Ada iklannya.</p><p><b>Normal</b>: 10 game berdua, custom 60 level &amp; 5 surat rahasia, custom tema &amp; lagu, streak &amp; notifikasi, arsip pesan &amp; surat, tombol bagikan, 3 pet &amp; 3 karakter Normal, dan tanpa iklan.</p><p><b>Premium</b>: semua fitur Normal, tapi 20+ game berdua, custom 120 level &amp; 10 surat rahasia. Plus chat berdua, custom Deep Talk, semua pet &amp; karakter Normal, dan bonus 1 pet &amp; 1 karakter Legendary.</p></details>
+              <details><summary>Kalau mulai gratis, nanti bisa naik paket?</summary><p>Bisa, langsung dari dalam game. Bintang, pesan &amp; isinya tetap kebawa. Dari Normal ke Premium cukup bayar selisihnya.</p></details>
               <details><summary>Ada biaya bulanan?</summary><p>Nggak ada. Sekali bayar, aksesnya selamanya. Nggak ada langganan yang kepotong otomatis.</p></details>
+              <details><summary>Harus beli lagi di dalam game?</summary><p>Nggak harus. Game, level &amp; fitur di paketmu kebuka dari awal. Karakter dan hewan yang lebih langka bisa dibuka pakai koin dari main, atau dibeli mulai Rp10.000. Boleh beli, boleh nggak.</p></details>
               <details><summary>Bayarnya pakai apa?</summary><p>QRIS, GoPay, OVO, DANA, ShopeePay, virtual account, atau kartu, otomatis lewat Midtrans. Lunas = akun CMS langsung jadi dan login-nya langsung muncul, nggak perlu nunggu admin.</p></details>
             </div>
           </section>
 
           <section class="lp-final">
             <h2>Ready, player two? 💞</h2>
-            <p>Bikin versi kalian sekarang. Akun langsung jadi, isinya kamu yang atur.</p>
-            <div class="lp-cta"><a class="btn big" href="/bayar" data-buy>💌 Beli sekarang</a><button class="btn ghost" type="button" data-try>🎮 Coba gratis dulu</button></div>
+            <p>Gratis buat mulai. Game langsung jadi, isinya kamu yang atur.</p>
+            <div class="lp-cta"><a class="btn big" href="/bayar?paket=gratis" data-gratis>Bikin game kalian</a><button class="btn ghost" type="button" data-try>🎮 Coba main dulu</button></div>
           </section>
           <div class="buy-bar" id="buy-bar" data-demo-only></div>
           <footer class="lp-foot"><p class="lp-foot-brand"><b>LOVEQUEST</b></p><nav class="lp-legal"><a href="/syarat">Syarat &amp; Ketentuan</a><a href="/privasi">Privasi</a><a href="/refund">Refund</a><a href="/kontak">Kontak</a></nav>© 2026 Love Quest · lovequest.id · Foto contoh: Freepik</footer>
@@ -210,8 +217,10 @@
         <div class="hm-hero" id="hm-hero">
           <div class="hm-view" id="hm-view" aria-hidden="true"><span class="hm-avas" id="hm-avas"></span></div>
           <p class="hm-say" id="hm-say" aria-hidden="true"></p>
+          <button class="hm-ganti" id="hm-ganti" type="button" aria-label="Ganti karakter" hidden><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 4 4 6.5l1.5 4L7.5 10v10h9V10l2 .5 1.5-4L15.5 4a3.5 3.5 0 0 1-7 0z"/></svg><span>Karakter</span></button>
           <header class="hm-top">
             <h1 class="hm-name"><span id="hm-names">Love Quest</span><small id="hm-days">Love Quest kalian</small></h1>
+            <button class="hm-chat" id="hm-chat" type="button" aria-label="Chat berdua" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4.5h11A3.5 3.5 0 0 1 21 8v5.5a3.5 3.5 0 0 1-3.5 3.5H12l-4.6 3.6V17h-.9A3.5 3.5 0 0 1 3 13.5V8a3.5 3.5 0 0 1 3.5-3.5z"/><path d="M12 13.6s-2.7-1.6-2.7-3.2a1.45 1.45 0 0 1 2.7-.7 1.45 1.45 0 0 1 2.7.7c0 1.6-2.7 3.2-2.7 3.2z"/></svg><i></i></button>
             <button class="hm-gear" type="button" data-settings aria-label="Pengaturan"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button>
           </header>
         </div>
@@ -227,6 +236,7 @@
           <span class="hm-fan" id="free-ic" aria-hidden="true"></span>
         </button>
         <button class="hm-talk" id="talk-home" type="button" hidden><span class="ht-ic" aria-hidden="true">🔥</span><span class="ht-txt"><small>Deep Talk hari ini</small><b id="talk-home-q"></b></span></button>
+        <button class="hm-paket" id="hm-paket" type="button" hidden></button>
         <section class="hm-daily" id="daily-home" hidden></section>
         <div class="streak-slot" id="streak-home" hidden></div>
         <button class="btn ghost install-btn" id="btn-install" hidden>Pasang di home screen</button>
@@ -244,6 +254,9 @@
       </header>
       <div class="memo-root" id="memo-root"></div>
     </section>
+
+    <!-- CHAT BERDUA (Premium): isinya dibikin js/chat.js -->
+    <section id="screen-chat" class="screen"></section>
 
     <!-- PELIHARAAN KITA -->
     <section id="screen-pet" class="screen">
@@ -362,23 +375,11 @@
 
     <!-- SURAT -->
     <section id="screen-letter" class="screen">
-      <article class="letter">
-        <div class="letter-seal">💌</div>
-        <p class="letter-no" id="letter-no" hidden></p>
-        <h2>To <span class="nm">Ayang</span></h2>
-        <div class="polaroids">
-          <figure class="polaroid single">
-            <img loading="lazy" decoding="async" id="letter-photo" src="/img/contoh-foto.jpg" alt="Foto kalian">
-            <figcaption id="letter-caption"></figcaption>
-          </figure>
-        </div>
-        <div class="letter-body" id="letter-body"></div>
-        <p class="letter-sign">— <span id="letter-from"></span> 💖</p>
-      </article>
+      <div class="surat" id="surat"></div>
       <div class="letter-actions">
         <button class="btn ghost" id="letter-back" data-go="map">Ke peta</button>
         <button class="btn" id="letter-share" type="button"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7.5 8 12 3.6 16.5 8M5 12.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5.5"/></svg>Bagikan</button>
-        <button class="btn" data-paket data-demo-only>💌 Bikin versi kalian</button>
+        <button class="btn" data-paket data-demo-only>Bikin versi kalian</button>
       </div>
     </section>
   </main>

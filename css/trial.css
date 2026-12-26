@@ -1,4 +1,4 @@
-:root { --v-trial: 103; }
+:root { --v-trial: 104; }
 /* Coba gratis (/?lihat=coba): halaman utama trial, jam 20 detik di game, popup promo, lembar tawaran. Lihat js/trial.js */
 
 /* beranda biasa disembunyiin, diganti halaman utama trial */
@@ -35,7 +35,7 @@ body.is-trial :is(#screen-talk, #screen-memo, #screen-letter) { padding-bottom: 
 .tr-locked button { cursor: pointer; }
 .tr-locked img:not(.fx) { filter: grayscale(.9) brightness(.92); opacity: .7; }
 .tr-locked b, .tr-locked em { opacity: .7; }
-.tr-lock { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; background: rgba(var(--sh), .6); }
+.tr-lock { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; color: #fff; background: rgba(34, 17, 74, .72); }
 @media (min-width: 600px) { .tr-games { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (min-width: 900px) { .tr-games { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 
@@ -93,5 +93,7 @@ body.is-trial :is(#screen-talk, #screen-memo, #screen-letter) { padding-bottom: 
 .os-card h3 { margin: 4px 34px 6px 0; font-size: 21px; line-height: 1.2; }
 .os-sub { margin: 0 0 12px; font-size: 14px; line-height: 1.45; color: var(--ink-soft); }
 .btn.os-go { display: block; font-size: clamp(16px, 4.9vw, 19px); padding: 14px 12px; white-space: nowrap; }
+.os-kaki { position: sticky; bottom: calc(-1 * calc(18px + env(safe-area-inset-bottom, 0px))); z-index: 2; margin-inline: -8px; padding: 18px 8px 16px; background: linear-gradient(transparent, #fff 18px); } .os-kaki .btn { width: 100%; margin: 0; } /* daftar isinya panjang: tombolnya tetap keliatan */
+.btn.os-gratis, .btn.pm-gratis { display: block; margin-top: 12px; font-size: 16px; }
 .os-later { display: block; margin: 12px auto 0; font-size: 14.5px; }
 @media (prefers-reduced-motion: reduce) { .os-card, .os-back, .buy-bar { transition: none; } }

@@ -113,8 +113,8 @@ export function jenis(meToon, oppToon) { const me = meToon === 'm' ? 'beruang' :
  * Orang yang tinggal disuruh. Tiap frame panggil step(dt, t, { x, y, z, yaw, run, mood, pose }).
  * mood: biasa | senang | sedih | pusing. pose(P, a) boleh ngubah angka gerakan apa aja. yaw 0 = ngadep kamera, PI = ngebelakangin.
  */
-export function pemain(scene, { kind = 'kelinci', face, emoji, lean = 0, scale = 1, bayang = true, fase = 0 }) {
-  const T = three(), o = buildOrang({ kind, face, emoji }), shade = bayang ? blot(0.95 * scale, 0.5) : null; o.root.scale.setScalar(scale); o.lean.rotation.x = -lean; scene.add(o.root); if (shade) scene.add(shade);
+export function pemain(scene, { kind = 'kelinci', rupa, face, emoji, lean = 0, scale = 1, bayang = true, fase = 0 }) {
+  const T = three(), o = buildOrang({ kind, rupa, face, emoji }), shade = bayang ? blot(0.95 * scale, 0.5) : null; o.root.scale.setScalar(scale); o.lean.rotation.x = -lean; scene.add(o.root); if (shade) scene.add(shade);
   const stars = new T.Group(), sg = bintangGeo(0.13, 0.03), sm = new T.MeshBasicMaterial({ color: '#ffd84d' }); for (let i = 0; i < 4; i++) { const s = new T.Mesh(sg, sm); s.position.set(cos((i * PI) / 2) * 0.62, 0, sin((i * PI) / 2) * 0.62); stars.add(s); } stars.position.y = 2.12; stars.visible = false; o.body.add(stars);
   const N = () => ({ y: 0, sq: 0, roll: 0, tilt: 0, lz: 0, aLx: 0, aLy: 0, aLz: 0, aRx: 0, aRy: 0, aRz: 0, aLs: 1, aRs: 1, hx: 0, hy: 0, hz: 0, fLx: 0, fLy: 0, fLz: 0, fLr: 0, fRx: 0, fRy: 0, fRz: 0, fRr: 0, kaki: 0, pusing: 0, cepat: 0 }), cur = N();
   const a = { ...o, shade, stars, cur, yaw: 0, ph: 0, run: 0, kena: 9, arah: 1, baru: true,
@@ -131,7 +131,7 @@ export function pemain(scene, { kind = 'kelinci', face, emoji, lean = 0, scale =
       const c = cur; a.root.position.set(x, y, z); a.body.position.y = max(-0.1, c.y); a.body.scale.set(1 - c.sq * 0.6, 1 + c.sq, 1 - c.sq * 0.6); a.body.rotation.set(c.tilt * front + c.lz, a.yaw, c.roll - c.tilt * turn, 'ZXY');
       a.head.rotation.set(c.hx - c.tilt * 0.6, c.hy, (c.hz - c.roll * 0.5) * (front < 0 ? -1 : 1)); a.arms[0].rotation.set(c.aLx, c.aLy, c.aLz); a.arms[1].rotation.set(c.aRx, c.aRy, c.aRz); a.arms[0].scale.set(1, c.aLs, 1); a.arms[1].scale.set(1, c.aRs, 1);
       a.feet.forEach((f, i) => { const q = sin(a.ph + (i ? PI : 0)), n = i ? 'fR' : 'fL'; f.position.set((i ? 0.2 : -0.2) + c[n + 'x'], 0.13 + max(0, cos(a.ph + (i ? PI : 0))) * 0.13 * c.kaki + c[n + 'y'], 0.05 + q * 0.2 * c.kaki + c[n + 'z']); f.rotation.x = c[n + 'r'] - q * 0.25 * c.kaki; });
-      const soft = a.kind === 'kelinci' ? 1 : 0.25; a.ears.forEach((e) => { const u = e.userData; e.rotation.z = u.z - u.s * (abs(st) * 0.16 * r + c.pusing * 0.6) * soft + sin(t * 1.6 + u.s + fase) * 0.03 * soft; e.rotation.x = (-c.y * 1.1 - r * 0.18) * soft; });
+      const soft = a.lembut; a.ears.forEach((e) => { const u = e.userData; e.rotation.z = u.z - u.s * (abs(st) * 0.16 * r + c.pusing * 0.6) * soft + sin(t * 1.6 + u.s + fase) * 0.03 * soft; e.rotation.x = (-c.y * 1.1 - r * 0.18) * soft; });
       a.stars.visible = c.pusing > 0.25; if (a.stars.visible) { a.stars.rotation.y = t * 5.5; a.stars.scale.setScalar(min(1, c.pusing * 1.3)); a.stars.children.forEach((s) => (s.rotation.y = -t * 5.5)); }
       a.flash(inv > 0 ? (Math.floor(inv * 13) % 2 ? 0.5 : 0) : 0); if (shade) { shade.position.set(x, (a.alas || 0) + 0.05, z + 0.02); const h = y - (a.alas || 0) + c.y; shade.material.opacity = 0.5 * clamp(1 - h * 0.3, 0.2); shade.scale.setScalar(clamp(1 - h * 0.12, 0.5)); }
     },

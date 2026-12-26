@@ -1,8 +1,9 @@
 // Titik awal: kalau ini game milik pasangan (/c/<kode> atau ?c=<kode>),
 // ambil isinya dari CMS dulu. Kalau nggak ada kode, jalan sebagai demo.
 import { CONFIG } from './config.js';
+import { kepala, simpanKunci } from './kunci.js';
 
-const CONTENT_KEYS = ['names', 'messages', 'stageMessages', 'bonusMessages', 'quiz', 'finalLetter', 'letters', 'duoMessages', 'music', 'photos', 'theme', 'characters', 'talkCustom', 'profiles'];
+const CONTENT_KEYS = ['names', 'messages', 'stageMessages', 'bonusMessages', 'quiz', 'finalLetter', 'letters', 'suratGaya', 'duoMessages', 'music', 'photos', 'theme', 'characters', 'siapa', 'rupa', 'talkCustom', 'profiles'];
 
 function slugFromUrl() {
   const m = location.pathname.match(/^\/c\/([a-z0-9]{10,32})\/?$/);
@@ -11,6 +12,7 @@ function slugFromUrl() {
 
 const CONTENT_CACHE = (slug) => `lq-content-${slug}`;
 
+let tutupGerbang = null; // halaman PIN (js/gerbang.js), ditutup pas game-nya siap
 async function loadCouple(slug) {
   const { url, anonKey } = CONFIG.cloud;
   if (!url || !anonKey) throw new Error('CMS belum disetel');
@@ -18,7 +20,7 @@ async function loadCouple(slug) {
   try {
     res = await fetch(`${url.replace(/\/$/, '')}/rest/v1/rpc/get_couple`, {
       method: 'POST',
-      headers: { apikey: anonKey, 'Content-Type': 'application/json' },
+      headers: { apikey: anonKey, 'Content-Type': 'application/json', ...kepala(slug) },
       body: JSON.stringify({ p_slug: slug }),
     });
   } catch {
@@ -35,26 +37,28 @@ async function loadCouple(slug) {
     try { localStorage.setItem(CONTENT_CACHE(slug), JSON.stringify(result)); } catch {}
     return result;
   }
+  if (result.status === 'pin') { // HP ini belum masukin PIN (migration-16.sql)
+    simpanKunci(slug, ''); try { localStorage.removeItem(CONTENT_CACHE(slug)); } catch {}
+    const { gerbang } = await import('./gerbang.js'); tutupGerbang = await gerbang(slug, result.depan || {});
+    return loadCouple(slug);
+  }
   if (result.status !== 'ok') {
     try { localStorage.removeItem(CONTENT_CACHE(slug)); } catch {}
     throw new Error(result.status); // 'expired' | 'inactive'
   }
   if (result.plan) result.content = { ...result.content, _plan: result.plan }; // paket ikut disimpen (buat ngunci hewan peliharaan)
+  if (result.kunci) result.content = { ...result.content, _kunci: result.kunci }; // game yang pakai PIN
   try { localStorage.setItem(CONTENT_CACHE(slug), JSON.stringify(result.content)); } catch {}
   return result.content;
 }
 
-// Ikon aplikasi per pasangan: tab browser, ikon iPhone (Add to Home Screen) & manifest Android
-function applyAppIcon(slug, icon) {
+// Manifest per pasangan (namanya "Love Quest untuk …", kebukanya langsung ke game mereka). Ikonnya selalu logo Love Quest
+function applyManifest(slug) {
   const setLink = (rel, href) => {
     let el = document.querySelector(`link[rel="${rel}"]`);
     if (!el) { el = document.createElement('link'); el.rel = rel; document.head.appendChild(el); }
     el.href = href;
   };
-  if (icon) {
-    setLink('icon', icon);
-    setLink('apple-touch-icon', icon);
-  }
   // Manifest dinamis cuma ada di server (Vercel), bukan di server lokal
   if (!['localhost', '127.0.0.1'].includes(location.hostname)) {
     setLink('manifest', `/c/${slug}/manifest.webmanifest`);
@@ -101,12 +105,13 @@ if (slug) {
       } else CONFIG[key] = content[key];
     }
     CONFIG.plan = content._plan || null; // 'basic' | 'custom' (null = belum tahu → nggak dikunci)
+    CONFIG.kunci = content._kunci || null; // { ruang } kalau game-nya pakai PIN; null = game lama yang belum dikunci
     CONFIG.demo = false;
     CONFIG.slug = slug;
-    applyAppIcon(slug, CONFIG.photos.icon);
+    applyManifest(slug);
     try { localStorage.setItem(LAST_KEY, slug); } catch {}
   } catch (err) {
-    ok = false;
+    ok = false; tutupGerbang?.();
     const messages = {
       'Game nggak ditemukan': 'Game ini nggak ketemu. Coba cek lagi link-nya yaa 🥺',
       expired: 'Game ini lagi istirahat karena langganannya belum diperpanjang. Kabarin yang ngasih game ini yaa 💌',
@@ -116,4 +121,4 @@ if (slug) {
     showError(messages[err.message] || 'Game-nya lagi nggak bisa dimuat. Cek internet terus coba lagi yaa 🥺');
   }
 }
-if (ok) { const { loadSite } = await import('./site.js'); await loadSite(); await import('./main.js'); }
+if (ok) { const { loadSite } = await import('./site.js'); await loadSite(); await import('./main.js'); tutupGerbang?.(); }

@@ -1,5 +1,5 @@
 // Cloudflare Worker: game pasangan /c/<kode> (halaman sama dengan demo) + manifest PWA per pasangan.
-// Paket Premium + logo diupload → ikon aplikasi pakai foto itu. File lain langsung dari assets.
+// Ikonnya selalu logo Love Quest. File lain langsung dari assets.
 const SUPABASE_URL = 'https://paymeqnshhmjqypergji.supabase.co';
 const ANON_KEY = 'sb_publishable_pDiStBz1jEdLO9q3AOB3Bw_RfeZP57y'; // publishable key (sama dengan js/config.js)
 
@@ -20,7 +20,7 @@ async function loadContent(slug) {
     });
     if (!res.ok) return null;
     const data = await res.json();
-    return data?.status === 'ok' ? data.content : null;
+    return data?.status === 'ok' ? data.content : data?.status === 'pin' ? { names: data.depan?.names } : null; // game yang dikunci: cuma namanya
   } catch {
     return null;
   }
@@ -28,14 +28,7 @@ async function loadContent(slug) {
 
 async function manifest(slug) {
   const content = await loadContent(slug);
-  const icon = content?.photos?.icon;
   const pasangan = content?.names?.pasangan;
-  const icons = icon
-    ? [
-      { src: icon, sizes: '512x512', type: 'image/jpeg', purpose: 'any' },
-      { src: icon, sizes: '512x512', type: 'image/jpeg', purpose: 'maskable' },
-    ]
-    : DEFAULT_ICONS;
   return new Response(JSON.stringify({
     id: `/c/${slug}`,
     name: pasangan ? `Love Quest untuk ${pasangan}` : 'Love Quest',
@@ -48,7 +41,7 @@ async function manifest(slug) {
     background_color: '#ffe4ef',
     theme_color: '#ffd6e7',
     lang: 'id',
-    icons,
+    icons: DEFAULT_ICONS,
   }), {
     headers: { 'Content-Type': 'application/manifest+json', 'Cache-Control': 'public, max-age=0, s-maxage=300' },
   });

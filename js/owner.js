@@ -3,10 +3,14 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { CONFIG } from './config.js';
 import { esc } from './util.js';
+import { fxWatch } from './fx.js';
+import { pesanMasuk, sibuk } from './masuk.js';
+import { salin } from './salin.js';
+fxWatch(); // emoji di halaman → ikon
 
 const $ = (s) => document.querySelector(s);
 const status = $('#status');
-const setStatus = (t) => { status.hidden = !t; status.textContent = t || ''; };
+const setStatus = (t) => { status.hidden = !t; status.textContent = t || ''; pesanMasuk(t); };
 let toastTimer = 0;
 function toast(text) {
   const el = $('#toast');
@@ -67,11 +71,12 @@ const SAMPLE_EVENTS = (() => { const out = []; const base = { landing_view: 120,
   for (let i = 0; i < 30; i++) { const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); for (const [k, v] of Object.entries(base)) out.push({ day: d, name: k, n: Math.round(v * (0.5 + ((i * 7 + k.length) % 10) / 10)) }); } return out; })();
 let promos = null; // null = belum bisa dimuat (migration-11 belum dijalankan)
 const SAMPLE_PROMOS = [
-  { code: 'LOVE1111', kind: 'amount', value: 11000, plans: ['basic', 'custom'], starts_at: '2026-11-09T00:00:00+07:00', ends_at: '2026-11-11T23:59:00+07:00', max_uses: 111, used: 0, active: true, banner: 'Promo 11.11: hemat Rp11.000!', note: 'promo IG 11.11' },
+  { code: 'LOVE1111', kind: 'amount', value: 11000, plans: ['normal', 'custom'], starts_at: '2026-11-09T00:00:00+07:00', ends_at: '2026-11-11T23:59:00+07:00', max_uses: 111, used: 0, active: true, banner: 'Promo 11.11: hemat Rp11.000!', note: 'promo IG 11.11' },
   { code: 'LDR20', kind: 'percent', value: 20, plans: ['custom'], starts_at: '2026-10-10T00:00:00+07:00', ends_at: '2026-10-31T23:59:00+07:00', max_uses: null, used: 7, active: true, banner: null, note: 'kolab kreator LDR' },
-  { code: 'COBA5', kind: 'amount', value: 5000, plans: ['basic'], starts_at: '2026-10-01T00:00:00+07:00', ends_at: '2026-10-07T23:59:00+07:00', max_uses: 50, used: 50, active: true, banner: null, note: '' },
+  { code: 'COBA5', kind: 'amount', value: 5000, plans: ['normal'], starts_at: '2026-10-01T00:00:00+07:00', ends_at: '2026-10-07T23:59:00+07:00', max_uses: 50, used: 50, active: true, banner: null, note: '' },
 ];
-const PRICE_OF = { basic: 29000, custom: 49000 };
+const PRICE_OF = { basic: 29000, normal: 49000, custom: 99000 }; // normal & custom ngikut pengaturan harga
+const NAMA_PAKET = { free: 'Gratis', basic: 'Love Quest (lama)', normal: 'Normal', custom: 'Premium' }, namaBarang = (o) => (o.item?.startsWith('paket:') ? `Naik ke ${NAMA_PAKET[o.item.slice(6)]}` : o.plan === 'toko' ? `🛍️ ${o.item || 'belanja'}` : o.plan === 'upgrade' ? 'Naik ke Premium' : NAMA_PAKET[o.plan] || o.plan);
 const wibInput = (d) => new Date(d.getTime() + 7 * 3600e3).toISOString().slice(0, 16); // Date → nilai input datetime-local (WIB)
 const fromWib = (v) => new Date(`${v}:00+07:00`).toISOString();
 function promoState(p) {
@@ -90,7 +95,7 @@ function renderPromos() {
   const fmt = (d) => new Date(d).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
   box.innerHTML = promos.map((p) => {
     const [label, cls] = promoState(p);
-    const ex = (p.plans || []).map((pl) => { const full = PRICE_OF[pl]; if (!full) return ''; const d = Math.min(p.kind === 'percent' ? Math.floor(full * Math.min(p.value, 90) / 100) : p.value, full - 1000); return `${pl === 'custom' ? 'Premium' : 'Love Quest'} Rp${(full - d).toLocaleString('id-ID')}`; }).filter(Boolean).join(' · ');
+    const ex = (p.plans || []).map((pl) => { const full = PRICE_OF[pl]; if (!full) return ''; const d = Math.min(p.kind === 'percent' ? Math.floor(full * Math.min(p.value, 90) / 100) : p.value, full - 1000); return `${NAMA_PAKET[pl]} Rp${(full - d).toLocaleString('id-ID')}`; }).filter(Boolean).join(' · ');
     return `<div class="promo-row ${cls}" data-code="${esc(p.code)}">
       <div class="pr-main"><div class="pr-top"><span class="pr-code">${esc(p.code)}</span><span class="or-chip ${cls}">${label}</span><b>−${discText(p)}</b></div>
         <small>${fmt(p.starts_at)} – ${fmt(p.ends_at)} WIB · dipakai ${p.used}${p.max_uses ? `/${p.max_uses}` : ''}</small>
@@ -103,7 +108,7 @@ function fillPromo(p) {
   $('#pf-code').value = p.code || ''; $('#pf-kind').value = p.kind || 'amount'; $('#pf-value').value = p.value || '';
   $('#pf-start').value = p.starts_at ? wibInput(new Date(p.starts_at)) : ''; $('#pf-end').value = p.ends_at ? wibInput(new Date(p.ends_at)) : '';
   $('#pf-max').value = p.max_uses || ''; $('#pf-banner').value = p.banner || ''; $('#pf-note').value = p.note || '';
-  $('#pf-basic').checked = (p.plans || ['basic']).includes('basic'); $('#pf-custom').checked = (p.plans || ['custom']).includes('custom');
+  $('#pf-normal').checked = (p.plans || ['normal']).includes('normal'); $('#pf-custom').checked = (p.plans || ['custom']).includes('custom');
   $('#promo-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 // Isi cepat: tanggal kembar berikutnya (11.11, 12.12, 1.1, 2.2, …), diskon seminggu, gajian
@@ -113,29 +118,34 @@ function preset(kind) {
     let tm = m, ty = y; if (d > m) { tm = m + 1; if (tm > 12) { tm = 1; ty++; } }
     const s = new Date(Date.UTC(ty, tm - 1, tm, 0, 0) - 7 * 3600e3), e = new Date(Date.UTC(ty, tm - 1, tm, 23, 59) - 7 * 3600e3);
     const tag = `${tm}${tm}`;
-    fillPromo({ code: `LOVE${tag}`, kind: 'amount', value: Math.min(15000, tm * 1000), plans: ['basic', 'custom'], starts_at: new Date(s.getTime() - 2 * 864e5).toISOString(), ends_at: e.toISOString(), banner: `Promo ${tm}.${tm}: hemat Rp${(Math.min(15000, tm * 1000)).toLocaleString('id-ID')}!`, note: `promo tanggal kembar ${tm}.${tm}` });
+    fillPromo({ code: `LOVE${tag}`, kind: 'amount', value: Math.min(15000, tm * 1000), plans: ['normal', 'custom'], starts_at: new Date(s.getTime() - 2 * 864e5).toISOString(), ends_at: e.toISOString(), banner: `Promo ${tm}.${tm}: hemat Rp${(Math.min(15000, tm * 1000)).toLocaleString('id-ID')}!`, note: `promo tanggal kembar ${tm}.${tm}` });
   } else if (kind === 'week') {
-    fillPromo({ code: 'SAYANG20', kind: 'percent', value: 20, plans: ['basic', 'custom'], starts_at: new Date().toISOString(), ends_at: new Date(Date.now() + 7 * 864e5).toISOString(), banner: 'Diskon 20% minggu ini!', note: '' });
+    fillPromo({ code: 'SAYANG20', kind: 'percent', value: 20, plans: ['normal', 'custom'], starts_at: new Date().toISOString(), ends_at: new Date(Date.now() + 7 * 864e5).toISOString(), banner: 'Diskon 20% minggu ini!', note: '' });
   } else {
     let pm = m, py = y; if (d > 28) { pm++; if (pm > 12) { pm = 1; py++; } }
-    fillPromo({ code: 'GAJIAN', kind: 'amount', value: 7000, plans: ['basic', 'custom'], starts_at: new Date(Date.UTC(py, pm - 1, 25, 0, 0) - 7 * 3600e3).toISOString(), ends_at: new Date(Date.UTC(py, pm - 1, 28, 23, 59) - 7 * 3600e3).toISOString(), banner: 'Promo gajian: hemat Rp7.000!', note: 'promo gajian' });
+    fillPromo({ code: 'GAJIAN', kind: 'amount', value: 7000, plans: ['normal', 'custom'], starts_at: new Date(Date.UTC(py, pm - 1, 25, 0, 0) - 7 * 3600e3).toISOString(), ends_at: new Date(Date.UTC(py, pm - 1, 28, 23, 59) - 7 * 3600e3).toISOString(), banner: 'Promo gajian: hemat Rp7.000!', note: 'promo gajian' });
   }
 }
 // ---------- Pengaturan web (tabel site_settings) ----------
 let settings = null; // null = belum bisa dimuat (migration-13 belum dijalankan)
-const SAMPLE_SETTINGS = { prices: { basic: 29000, custom: 49000, upgrade: 20000 }, contact: { whatsapp: '6285136086902', email: 'zdannfoo@gmail.com', hours: 'Setiap hari, 09.00–21.00 WIB', instagram: '', tiktok: '' }, announcement: { text: '', where: 'both', until: null }, testimonials: [] };
+const SAMPLE_SETTINGS = { prices: { normal: 49000, custom: 99000, upgrade: 20000 }, iklan: { aktif: true, jeda: 2, daftar: [] }, gratis: { buka: true, maks: 1000 }, contact: { whatsapp: '6285136086902', email: 'zdannfoo@gmail.com', hours: 'Setiap hari, 09.00–21.00 WIB', instagram: '', tiktok: '' }, announcement: { text: '', where: 'both', until: null }, testimonials: [] };
 function renderSettings() {
   const box = $('#settings-body');
   if (settings === null) { box.innerHTML = '<p class="muted small">Pengaturan belum bisa dimuat. Jalankan <code>supabase/migration-13.sql</code> di SQL Editor dulu.</p>'; return; }
   const pr = settings.prices || {}, c = settings.contact || {}, a = settings.announcement || {}, T = settings.testimonials || [];
-  const pk = settings.packages || CONFIG.packages.map((p) => ({ tag: p.tag, highlights: p.highlights || [] }));
+  const ik = settings.iklan || {}, gr = settings.gratis || {};
   box.innerHTML = `
     <form class="set-group" data-set="prices"><h4>💰 Harga</h4>
-      <div class="grid3"><label>Love Quest<input type="number" name="basic" min="1000" step="500" value="${pr.basic || 29000}"></label><label>Premium<input type="number" name="custom" min="1000" step="500" value="${pr.custom || 49000}"></label><label>Upgrade ke Premium<input type="number" name="upgrade" min="1000" step="500" value="${pr.upgrade || 20000}"></label></div>
+      <div class="grid3"><label>Normal<input type="number" name="normal" min="1000" step="500" value="${pr.normal || 49000}"></label><label>Premium<input type="number" name="custom" min="1000" step="500" value="${pr.custom || 99000}"></label><label>Paket lama ke Premium<input type="number" name="upgrade" min="1000" step="500" value="${pr.upgrade || 20000}"></label></div>
       <p class="muted small">Langsung dipakai di landing, halaman bayar, CMS & server pembayaran.</p><button class="btn small-btn">Simpan harga</button></form>
-    <form class="set-group" data-set="packages"><h4>📦 Isi kartu paket</h4>
-      ${[0, 1].map((i) => `<div class="grid2"><label>Label ${i ? 'Premium' : 'Love Quest'}<input name="tag${i}" maxlength="40" value="${esc(pk[i]?.tag || '')}"></label><label>Poin utama (satu per baris)<textarea name="hl${i}" rows="5">${esc((pk[i]?.highlights || []).join('\n'))}</textarea></label></div>`).join('')}
-      <button class="btn small-btn">Simpan isi paket</button></form>
+    <form class="set-group" data-set="gratis"><h4>🎁 Paket Gratis</h4>
+      <div class="grid2"><label class="check"><input type="checkbox" name="buka" ${gr.buka === false ? '' : 'checked'}> Daftar gratis dibuka</label><label>Paling banyak daftar per hari<input type="number" name="maks" min="0" step="50" value="${gr.maks ?? 1000}"></label></div>
+      <button class="btn small-btn">Simpan paket gratis</button></form>
+    <form class="set-group" data-set="iklan"><h4>📣 Iklan di paket Gratis</h4>
+      <div class="grid2"><label class="check"><input type="checkbox" name="aktif" ${ik.aktif === false ? '' : 'checked'}> Iklan nyala</label><label>Iklan layar penuh tiap berapa kali main<input type="number" name="jeda" min="1" max="20" value="${ik.jeda || 2}"></label></div>
+      <p class="muted small">Yang tampil: sponsor di bawah ini. Kalau kosong, yang tampil ajakan naik paket. Gambar 3:2, paling bagus 900×600.</p>
+      <div id="iklan-list">${(ik.daftar || []).map(iklanRow).join('')}</div>
+      <div class="row"><button type="button" class="btn ghost small-btn" data-iklan-add>+ Tambah sponsor</button><button class="btn small-btn">Simpan iklan</button></div></form>
     <form class="set-group" data-set="contact"><h4>📞 Kontak</h4>
       <div class="grid2"><label>WhatsApp layanan<input name="whatsapp" value="${esc(c.whatsapp || '')}" placeholder="08xx atau 628xx"></label><label>Email<input type="email" name="email" value="${esc(c.email || '')}"></label></div>
       <div class="grid3"><label>Jam layanan<input name="hours" value="${esc(c.hours || '')}"></label><label>Instagram<input name="instagram" value="${esc(c.instagram || '')}" placeholder="@lovequest.id"></label><label>TikTok<input name="tiktok" value="${esc(c.tiktok || '')}" placeholder="@lovequest.id"></label></div>
@@ -149,10 +159,13 @@ function renderSettings() {
       <div id="testi-list">${T.map((t, i) => testiRow(t, i)).join('')}</div>
       <div class="row"><button type="button" class="btn ghost small-btn" data-testi-add>+ Tambah testimoni</button><button class="btn small-btn">Simpan testimoni</button></div></form>`;
 }
+const iklanRow = (t = {}) => `<div class="testi-row iklan-row"><div class="grid2"><label>Judul<input name="judul" maxlength="50" value="${esc(t.judul || '')}"></label><label>Tulisan tombol<input name="tombol" maxlength="20" value="${esc(t.tombol || '')}" placeholder="Lihat"></label></div>
+  <label>Teks pendek<input name="teks" maxlength="90" value="${esc(t.teks || '')}"></label><div class="grid2"><label>Link gambar<input name="gambar" type="url" value="${esc(t.gambar || '')}" placeholder="https://…"></label><label>Link tujuan<input name="link" type="url" value="${esc(t.link || '')}" placeholder="https://…"></label></div><button type="button" class="link-btn danger" data-testi-del>Hapus</button></div>`;
 const testiRow = (t = {}, i = 0) => `<div class="testi-row"><div class="grid2"><label>Nama<input name="name" maxlength="40" value="${esc(t.name || '')}" placeholder="contoh: Raka, Bandung"></label><label>Keterangan<input name="note" maxlength="60" value="${esc(t.note || '')}" placeholder="contoh: kado anniversary"></label></div>
   <label>Isi testimoni<textarea name="text" rows="2" maxlength="300">${esc(t.text || '')}</textarea></label><label>Link foto (opsional)<input name="photo" value="${esc(t.photo || '')}" placeholder="https://…"></label><button type="button" class="link-btn danger" data-testi-del>Hapus</button></div>`;
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-testi-add]')) { $('#testi-list').insertAdjacentHTML('beforeend', testiRow()); }
+  if (e.target.closest('[data-iklan-add]')) $('#iklan-list').insertAdjacentHTML('beforeend', iklanRow());
   if (e.target.closest('[data-testi-del]')) e.target.closest('.testi-row').remove();
 });
 document.addEventListener('submit', async (e) => {
@@ -160,8 +173,9 @@ document.addEventListener('submit', async (e) => {
   e.preventDefault();
   const key = f.dataset.set, v = Object.fromEntries(new FormData(f));
   let value;
-  if (key === 'prices') value = { basic: Number(v.basic), custom: Number(v.custom), upgrade: Number(v.upgrade) };
-  else if (key === 'packages') value = [0, 1].map((i) => ({ tag: v[`tag${i}`].trim(), highlights: v[`hl${i}`].split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 8) }));
+  if (key === 'prices') value = { ...settings.prices, normal: Number(v.normal), custom: Number(v.custom), upgrade: Number(v.upgrade) };
+  else if (key === 'gratis') value = { buka: 'buka' in v, maks: Number(v.maks) || 0 };
+  else if (key === 'iklan') value = { aktif: 'aktif' in v, jeda: Math.max(1, Number(v.jeda) || 2), daftar: [...f.querySelectorAll('.iklan-row')].map((r) => Object.fromEntries(['judul', 'teks', 'tombol', 'gambar', 'link'].map((n) => [n, r.querySelector(`[name="${n}"]`).value.trim()]))).filter((t) => t.judul && t.link) };
   else if (key === 'contact') value = { ...v, whatsapp: String(v.whatsapp).replace(/\D/g, '').replace(/^0/, '62') };
   else if (key === 'announcement') value = { text: v.text.trim(), where: v.where, until: v.until ? fromWib(v.until) : null };
   else value = [...f.querySelectorAll('.testi-row')].map((r) => Object.fromEntries(['name', 'note', 'text', 'photo'].map((n) => [n, r.querySelector(`[name="${n}"]`).value.trim()]))).filter((t) => t.text);
@@ -179,9 +193,9 @@ function downloadCsv(name, rows) {
   a.download = `${name}-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
 }
 $('#btn-csv-couples').addEventListener('click', () => downloadCsv('lovequest-pembeli', [['email', 'pengirim', 'pasangan', 'paket', 'aktif sampai', 'status', 'link game', 'catatan', 'dibuat'],
-  ...couples.map((c) => [c.owner_email, c.names?.pengirim, c.names?.pasangan, c.plan === 'custom' ? 'Premium' : 'Love Quest', c.paid_until || 'selamanya', stateOf(c), gameLink(c.slug), c.note, c.created_at?.slice(0, 10)])]));
+  ...couples.map((c) => [c.owner_email, c.names?.pengirim, c.names?.pasangan, NAMA_PAKET[c.plan] || c.plan, c.paid_until || 'selamanya', stateOf(c), gameLink(c.slug), c.note, c.created_at?.slice(0, 10)])]));
 $('#btn-csv-orders').addEventListener('click', () => { if (!orders) { toast('Daftar pesanan belum kemuat'); return; } downloadCsv('lovequest-pesanan', [['kode', 'email', 'paket', 'nominal', 'promo', 'status', 'status midtrans', 'dibuat', 'lunas'],
-  ...orders.map((o) => [o.id, o.email, o.plan, o.amount, o.promo_code || '', o.status, o.pay_status || '', o.created_at, o.paid_at || ''])]); });
+  ...orders.map((o) => [o.id, o.email, o.item ? `${o.plan} ${o.item}` : o.plan, o.amount, o.promo_code || '', o.status, o.pay_status || '', o.created_at, o.paid_at || ''])]); });
 $('#btn-report').addEventListener('click', async () => {
   if (PREVIEW) { toast('Mode contoh'); return; }
   const b = $('#btn-report'); b.disabled = true; b.textContent = 'Ngirim…';
@@ -195,7 +209,8 @@ $('#btn-report').addEventListener('click', async () => {
   } catch (x) { toast(x.message); }
   b.disabled = false; b.textContent = '📊 Kirim laporan sekarang';
 });
-const FUNNEL = [['landing_view', 'Buka landing'], ['try_click', 'Klik coba dulu'], ['paket_open', 'Lihat paket'], ['bayar_view', 'Buka halaman bayar'], ['bayar_submit', 'Klik bayar'], ['bayar_paid', 'Lunas 🎉']];
+const FUNNEL = [['landing_view', 'Buka landing'], ['try_click', 'Klik coba dulu'], ['paket_open', 'Lihat paket'], ['bayar_view', 'Buka halaman paket'], ['gratis_jadi', 'Daftar gratis'], ['bayar_submit', 'Klik bayar'], ['bayar_paid', 'Lunas 🎉']];
+const GRATIS = [['naik_buka', 'Buka lembar naik paket'], ['iklan_tampil', 'Iklan tampil'], ['iklan_klik', 'Iklan diklik']];
 function renderFunnel() {
   const box = $('#funnel');
   if (events === null) { box.innerHTML = '<p class="muted small">Statistik belum bisa dimuat. Jalankan <code>supabase/migration-10.sql</code> di SQL Editor dulu.</p>'; return; }
@@ -205,7 +220,7 @@ function renderFunnel() {
   box.innerHTML = FUNNEL.map(([k, label], i) => {
     const n = sum(k), prev = i ? sum(FUNNEL[i - 1][0]) : 0;
     return `<div class="fn-row"><span class="fn-label">${label}</span><div class="fn-bar"><i style="width:${Math.max(2, (n / top) * 100)}%"></i></div><b>${n}</b><small>${i ? (prev ? `${Math.round((n / prev) * 100)}%` : '-') : ''}</small></div>`;
-  }).join('') + `<p class="muted small fn-extra">🎮 Game pasangan dibuka: <b>${sum('game_open')}</b> · ✨ Klik upgrade: <b>${sum('upgrade_click')}</b> · Konversi landing → lunas: <b>${sum('landing_view') ? ((sum('bayar_paid') / sum('landing_view')) * 100).toFixed(1) : 0}%</b></p>`;
+  }).join('') + `<p class="muted small fn-extra">🎮 Game pasangan dibuka: <b>${sum('game_open')}</b> · ✨ Klik upgrade: <b>${sum('upgrade_click')}</b> · Konversi landing → lunas: <b>${sum('landing_view') ? ((sum('bayar_paid') / sum('landing_view')) * 100).toFixed(1) : 0}%</b></p><p class="muted small fn-extra">🎁 Paket Gratis: ${GRATIS.map(([k, t]) => `${t} <b>${sum(k)}</b>`).join(' · ')}</p>`;
 }
 
 function gameLink(slug) {
@@ -218,16 +233,18 @@ function render() {
   const f = filterNow;
   const counts = { active: 0, soon: 0, expired: 0 };
   couples.forEach((c) => counts[stateOf(c)]++);
-  const PRICE = { basic: 29000, custom: 49000 };
+  Object.assign(PRICE_OF, { normal: settings?.prices?.normal || 49000, custom: settings?.prices?.custom || 99000 });
   const forever = couples.filter((c) => !c.paid_until && c.active).length;
-  const income = couples.reduce((a, c) => a + (PRICE[c.plan] || 0), 0);
+  // yang bayar otomatis: jumlah aslinya; akun yang dibikin manual: dikira-kira dari harga paketnya
+  const lunas = {}; (orders || []).filter((o) => o.status === 'paid' && o.slug).forEach((o) => { lunas[o.slug] = (lunas[o.slug] || 0) + (o.amount || 0); });
+  const income = couples.reduce((a, c) => a + (lunas[c.slug] ?? PRICE_OF[c.plan] ?? 0), 0);
   const paidOrders = (orders || []).filter((o) => o.status === 'paid');
   const help = (orders || []).filter((o) => o.status === 'need_help').length;
   $('#oh-income').textContent = `Rp${income.toLocaleString('id-ID')}`;
   $('#oh-sub').textContent = `${couples.length} game · ${paidOrders.length} lunas otomatis${help ? ` · ⚠️ ${help} perlu dibantu` : ''}`;
   const stat = (n, t, ic, cls) => `<div class="stat ${cls}"><span>${ic}</span><b>${n}</b><small>${t}</small></div>`;
   $('#summary').innerHTML = stat(couples.length, 'total game', '🎮', 'c1') + stat(counts.active, 'aktif', '✅', 'c2') + stat(forever, 'selamanya', '♾️', 'c3')
-    + stat(couples.filter((c) => c.plan === 'custom').length, 'Premium', '✨', 'c4') + stat(counts.soon, 'habis ≤ 3 hari', '⏳', 'c5') + stat(counts.expired, 'berhenti', '⛔', 'c6');
+    + stat(couples.filter((c) => c.plan === 'custom').length, 'Premium', '✨', 'c4') + stat(couples.filter((c) => c.plan === 'normal').length, 'Normal', '💖', 'c4') + stat(couples.filter((c) => c.plan === 'free').length, 'Gratis', '🎁', 'c1') + stat(counts.soon, 'habis ≤ 3 hari', '⏳', 'c5') + stat(counts.expired, 'berhenti', '⛔', 'c6');
   $('#filter').value = filterNow;
   $('#filter-chips').innerHTML = [['all', `Semua ${couples.length}`], ['active', `Aktif ${counts.active}`], ['soon', `Segera habis ${counts.soon}`], ['expired', `Berhenti ${counts.expired}`]]
     .map(([v, t]) => `<button type="button" class="${filterNow === v ? 'on' : ''}" data-filter="${v}">${t}</button>`).join('');
@@ -251,15 +268,14 @@ function render() {
           <div class="cc-who">
             <b>${esc(names)}</b>
             <div class="muted small">${esc(c.owner_email || '-')} · <a href="${esc(gameLink(c.slug))}" target="_blank" rel="noopener">${esc(c.slug)}</a></div>
-            <div class="cc-tags"><span class="plan-chip ${c.plan}">${c.plan === 'custom' ? '✨ Premium' : 'Love Quest'}</span><span class="state-chip ${st}">${STATE_LABEL[st]}</span><span class="cc-date">${c.paid_until ? `s/d ${fmtDate(c.paid_until)}` : '♾️ selamanya'}</span></div>
+            <div class="cc-tags"><span class="plan-chip ${c.plan}">${NAMA_PAKET[c.plan] || esc(c.plan)}</span><span class="state-chip ${st}">${STATE_LABEL[st]}</span><span class="cc-date">${c.paid_until ? `s/d ${fmtDate(c.paid_until)}` : '♾️ selamanya'}</span></div>
           </div>
         </header>
         <details class="cc-manage"><summary>Kelola akun</summary><div class="cc-body">
         <div class="grid2">
           <label>Paket
             <select data-f="plan">
-              <option value="basic" ${c.plan === 'basic' ? 'selected' : ''}>Love Quest (Rp29rb)</option>
-              <option value="custom" ${c.plan === 'custom' ? 'selected' : ''}>Love Quest Premium</option>
+              ${Object.entries(NAMA_PAKET).filter(([k]) => k !== 'basic' || c.plan === 'basic').map(([k, n]) => `<option value="${k}" ${c.plan === k ? 'selected' : ''}>${n}</option>`).join('')}
             </select>
           </label>
           <label>Aktif sampai (${c.paid_until ? fmtDate(c.paid_until) : '♾️ selamanya'})<input type="date" data-f="paid_until" value="${c.paid_until || ''}"></label>
@@ -291,9 +307,9 @@ function renderOrders() {
     const [label, cls] = ORDER_LABEL[o.status] || [o.status, 'off'];
     return `<div class="order-row ${cls}">
       <span class="or-dot"></span>
-      <div class="or-main"><b>${esc(o.email)}</b><small>${esc(o.id)} · ${o.plan === 'custom' ? 'Premium' : 'Love Quest'} · Rp${(o.amount || 0).toLocaleString('id-ID')}</small>${o.note ? `<small class="or-note">${esc(o.note)}</small>` : ''}</div>
+      <div class="or-main"><b>${esc(o.email)}</b><small>${esc(o.id)} · ${esc(namaBarang(o))} · Rp${(o.amount || 0).toLocaleString('id-ID')}</small>${o.note ? `<small class="or-note">${esc(o.note)}</small>` : ''}</div>
       <div class="or-side"><span class="or-chip ${cls}">${label}</span><small>${timeAgo(o.paid_at || o.created_at)}</small>
-        ${o.status === 'need_help' ? `<span class="or-fix"><button type="button" class="link-btn" data-fix="link" data-id="${esc(o.id)}">Sambungin ke akun lama</button><button type="button" class="link-btn" data-fix="new" data-id="${esc(o.id)}">Akun baru (email lain)</button></span>` : ''}</div>
+        ${o.status === 'need_help' && o.plan !== 'toko' ? `<span class="or-fix"><button type="button" class="link-btn" data-fix="link" data-id="${esc(o.id)}">Sambungin ke akun lama</button><button type="button" class="link-btn" data-fix="new" data-id="${esc(o.id)}">Akun baru (email lain)</button></span>` : ''}</div>
     </div>`;
   }).join('');
 }
@@ -375,8 +391,7 @@ ${paid_until === 'forever' ? '\nAktif selamanya 💖' : paid_until ? `\nAktif sa
 }
 
 async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); toast('Pesan disalin, tinggal paste di WhatsApp 💬'); }
-  catch { toast('Nggak bisa nyalin otomatis, salin manual yaa'); }
+  toast((await salin(text)) ? 'Pesan disalin, tinggal tempel di WhatsApp' : 'Nggak bisa nyalin otomatis, salin manual yaa');
 }
 
 $('#cms-url').textContent = cmsUrl();
@@ -468,7 +483,7 @@ document.querySelector('.promo-presets').addEventListener('click', (e) => { cons
 $('#pf-reset').addEventListener('click', () => $('#promo-form').reset());
 $('#promo-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const plans = [$('#pf-basic').checked && 'basic', $('#pf-custom').checked && 'custom'].filter(Boolean);
+  const plans = [$('#pf-normal').checked && 'normal', $('#pf-custom').checked && 'custom'].filter(Boolean);
   if (!plans.length) { toast('Pilih minimal satu paket'); return; }
   const p = { code: $('#pf-code').value.trim().toUpperCase(), kind: $('#pf-kind').value, value: Number($('#pf-value').value), plans,
     starts_at: fromWib($('#pf-start').value), ends_at: fromWib($('#pf-end').value), max_uses: $('#pf-max').value || '', active: true,
@@ -484,7 +499,7 @@ $('#promo-list').addEventListener('click', async (e) => {
   const row = e.target.closest('.promo-row'); if (!row) return;
   const p = promos.find((x) => x.code === row.dataset.code); if (!p) return;
   if (e.target.closest('[data-pedit]')) { fillPromo(p); return; }
-  if (e.target.closest('[data-plink]')) { try { await navigator.clipboard.writeText(`${location.origin}/bayar?promo=${p.code}`); toast('Link promo disalin 🔗'); } catch { toast(`${location.origin}/bayar?promo=${p.code}`); } return; }
+  if (e.target.closest('[data-plink]')) { const l = `${location.origin}/bayar?promo=${p.code}`; toast((await salin(l)) ? 'Link promo disalin' : l); return; }
   if (e.target.closest('[data-pdel]') && !confirm(`Hapus kode ${p.code}?`)) return;
   if (PREVIEW) { if (e.target.closest('[data-pdel]')) promos = promos.filter((x) => x !== p); else p.active = !p.active; renderPromos(); return; }
   const { error } = e.target.closest('[data-pdel]')
@@ -497,7 +512,7 @@ $('#order-list').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-fix]'); if (!b) return;
   const o = orders.find((x) => x.id === b.dataset.id); if (!o) return;
   let email = null;
-  if (b.dataset.fix === 'link' && !confirm(`Sambungin pembayaran ${o.id} ke game lama milik ${o.email}?${o.plan === 'custom' ? ' Paketnya jadi Premium.' : ''}`)) return;
+  if (b.dataset.fix === 'link' && !confirm(`Sambungin pembayaran ${o.id} ke game lama milik ${o.email}?${['normal', 'custom'].includes(o.plan) ? ` Paketnya jadi ${NAMA_PAKET[o.plan]}.` : ''}`)) return;
   if (b.dataset.fix === 'new') { email = prompt('Email baru buat akun pembeli ini:'); if (!email) return; }
   if (PREVIEW) { toast('Mode contoh: nggak dijalanin'); return; }
   try {
@@ -561,19 +576,13 @@ async function refresh() {
 
 $('#form-login').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const { error } = await sb.auth.signInWithPassword({ email: $('#in-email').value.trim(), password: $('#in-pass').value });
-  if (error) { setStatus(error.message.includes('Invalid login') ? 'Email atau password salah.' : `Gagal: ${error.message}`); return; }
-  load();
+  const beres = sibuk(e.submitter || e.target.querySelector('.btn'), 'Masuk…');
+  try {
+    const { error } = await sb.auth.signInWithPassword({ email: $('#in-email').value.trim(), password: $('#in-pass').value });
+    if (error) { setStatus(error.message.includes('Invalid login') ? 'Email atau password salah.' : `Gagal: ${error.message}`); return; }
+    await load();
+  } finally { beres(); }
 });
 $('#btn-logout').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
 
 load();
-
-// Tombol mata: lihat / sembunyikan password
-document.querySelectorAll('.pass-eye').forEach((b) => b.addEventListener('click', () => {
-  const input = b.previousElementSibling;
-  const show = input.type === 'password';
-  input.type = show ? 'text' : 'password';
-  b.textContent = show ? '🙈' : '👁️';
-  b.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Lihat password');
-}));

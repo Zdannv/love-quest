@@ -1,5 +1,6 @@
 // Kartu Deep Talk: pilih topik dulu, terus kartunya dibuka satu-satu di depan api unggun, gantian yang jawab.
 // Kartu bawaan (talk-cards.js) + pertanyaan tambahan dari CMS (CONFIG.talkCustom). Yang belum pernah kebuka keluar duluan, yang disukai bisa disimpen.
+import { ikon as gambarIkon } from './ikon.js';
 import { CONFIG } from './config.js';
 import { TALK_CARDS, TALK_CATS } from './talk-cards.js';
 import { fill, getNames, getFace, getChars } from './personal.js';
@@ -41,7 +42,8 @@ export function initTalk({ sfx, bagi }) {
 
   const isi = (c) => (c === 'simpan' ? baca('simpan') : cards.filter((x) => c === 'semua' || x.cat === c));
   const nama = (c) => (c === 'semua' ? 'Campur semua' : c === 'simpan' ? 'Tersimpan' : fill(TALK_CATS[c].name));
-  const ikon = (c) => (c === 'semua' ? '🃏' : c === 'simpan' ? '💖' : TALK_CATS[c].icon);
+  const IKON_TOPIK = { semua: 'cards', simpan: 'heart', ringan: 'sun', kenangan: 'camera', deep: 'moon-stars', masadepan: 'house-line', receh: 'smiley-wink', custom: 'envelope-simple' };
+  const ikon = (c) => gambarIkon(IKON_TOPIK[c] || 'chat-circle-dots', '');
   const warna = (c) => (c === 'semua' ? 'var(--pink)' : c === 'simpan' ? '#ff6f8f' : TALK_CATS[c].color);
 
   // ---------- Api unggun 3D (js/layar3d.js), dimuat belakangan; tanpa itu langit malamnya tetap ada ----------
@@ -115,7 +117,7 @@ export function initTalk({ sfx, bagi }) {
     if (!scr.classList.contains('main')) masuk();
     balik((el) => {
       const info = TALK_CATS[card.cat] || TALK_CATS.ringan, r = siapa(); kartu = card;
-      el.style.setProperty('--talk', info.color); $('#talk-cat').className = cat === card.cat ? 'ikon' : ''; $('#talk-cat').innerHTML = cat === card.cat ? info.icon : `${info.icon} ${esc(fill(info.name))}`; $('#talk-q').textContent = fill(card.q);
+      el.style.setProperty('--talk', info.color); $('#talk-cat').className = cat === card.cat ? 'ikon' : ''; $('#talk-cat').innerHTML = cat === card.cat ? ikon(card.cat) : `${ikon(card.cat)} ${esc(fill(info.name))}`; $('#talk-q').textContent = fill(card.q);
       $('#talk-turn').innerHTML = `${muka(r)}<span><b>${esc(getNames()[r])}</b> jawab duluan</span>`;
       $('#talk-prog').style.width = `${Math.min(100, (drawn / Math.max(1, total)) * 100)}%`; $('#talk-left').textContent = sync ? `Bareng ${peerNet()?.name || ''}` : `${Math.min(drawn, total)}/${total}`;
       $('#tk-judul').textContent = nama(cat); $('#talk-next').textContent = 'Kartu berikutnya'; tombol(); api?.giliran(r === 'pasangan' ? 'f' : 'm');

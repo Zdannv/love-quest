@@ -2,13 +2,23 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { CONFIG, DEFAULT_LETTERS } from './config.js';
 import { LEVEL_MAP } from './level-map.js';
-import { DUO_LEVELS, DUO_NAMES, DUO_WORLDS, PER_WORLD, letterLevel, letterPath, msgPath, defaultDuoMessages } from './duo-levels.js';
+import { DUO_LEVELS, SEMUA_LEVEL, DUNIA_MAIN, DUO_NAMES, DUO_WORLDS, PER_WORLD, pakaiPaket, letterLevel, letterPath, msgPath, pesanLama } from './duo-levels.js';
+import { ISI, KE, hargaNaikDari } from './paket.js';
 import { TRACKS, createPlayer } from './music.js';
-import { THEMES, CHARACTERS, DEFAULT_THEME, DEFAULT_CHARACTERS } from './themes.js';
+import { THEMES, DEFAULT_THEME, DEFAULT_CHARACTERS } from './themes.js';
 import { esc } from './util.js';
 import { track } from './track.js';
 import { loadSite } from './site.js';
-import { MSG_IDEAS, QUIZ_IDEAS, pickIdea } from './cms-ideas.js';
+import { PESAN, pesanBawaan } from './pesan.js';
+import { CONTOH_PESAN, CONTOH_SURAT, CONTOH_TANYA, QUIZ_IDEAS, suratLama } from './cms-ideas.js';
+import { bukaContoh, bukaSurat, tandai } from './cms-lembar.js';
+import { aturGaya, gayaRingkas } from './cms-surat.js';
+import { pasangKarakter, pilihSiapa, siapaHtml, rupaCms, gambarKarakter } from './cms-karakter.js';
+import { gayaSurat } from './surat.js';
+import { ikon } from './ikon.js';
+import { pesanMasuk, sibuk } from './masuk.js'; // ikon [data-ikon], tombol mata & kartu masuk
+import { salinTombol } from './salin.js';
+import { kunci, muatPin, renderPin, lepasProfil } from './cms-pin.js';
 await loadSite();
 
 const $ = (s) => document.querySelector(s);
@@ -20,17 +30,22 @@ function show(name) {
   $('#btn-logout').hidden = ['login', 'forgot', 'newpass'].includes(name);
   $('#save-bar').hidden = name !== 'editor';
 }
-function setStatus(text) {
+/** pesan di atas halaman; di halaman masuk munculnya di dalam kartunya */
+function setStatus(text, jenis) {
   status.hidden = !text;
   status.textContent = text || '';
+  pesanMasuk(text, jenis);
 }
 let toastTimer = 0;
-function toast(text) {
+/** aksi: [tulisan tombol, fungsi], misal ['Urungkan', () => …] */
+function toast(text, aksi) {
   const el = $('#toast');
   el.textContent = text;
+  if (aksi) { const b = document.createElement('button'); b.type = 'button'; b.textContent = aksi[0]; b.onclick = () => { el.classList.remove('show'); aksi[1](); }; el.appendChild(b); }
+  el.classList.toggle('aksi', Boolean(aksi));
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+  toastTimer = setTimeout(() => el.classList.remove('show'), aksi ? 6000 : 3000);
 }
 
 // ?contoh = lihat editor tanpa login (nggak ada yang disimpan)
@@ -46,12 +61,13 @@ const sb = PREVIEW ? null : createClient(url, anonKey);
 
 // ---------- Data ----------
 let couple = null;   // baris dari tabel couples
+let lepas = { nama: false, muka: false }; // yang diganti pembelinya sendiri: nama / foto dari dalam game nggak dipakai lagi (js/cms-pin.js)
 let content = null;  // salinan content yang sedang diedit
 let dirty = false;
 
 function defaultContent() {
   const copy = (v) => JSON.parse(JSON.stringify(v));
-  return {
+  const d = {
     names: { pasangan: '', pengirim: '' },
     messages: copy(CONFIG.messages),
     stageMessages: copy(CONFIG.stageMessages),
@@ -59,14 +75,17 @@ function defaultContent() {
     quiz: copy(CONFIG.quiz),
     finalLetter: CONFIG.finalLetter,
     letters: copy(CONFIG.letters),
-    duoMessages: defaultDuoMessages(),
+    duoMessages: [],
     music: 'ceria',
     theme: DEFAULT_THEME,
     characters: { ...DEFAULT_CHARACTERS },
+    suratGaya: {},
     photos: { icon: null, letter: null, bonus: LEVEL_MAP.map(() => null), faces: { pasangan: null, pengirim: null } },
     talkCustom: [],
     profiles: { pasangan: null, pengirim: null },
   };
+  for (let i = 0; i < SEMUA_LEVEL.length; i++) setPath(d, msgPath(i), pesanBawaan(i)); // contoh pesan tiap level (js/pesan.js)
+  return d;
 }
 
 // Isi yang belum ada (misal game dibuat sebelum ada fitur baru) pakai bawaan
@@ -78,6 +97,8 @@ function withDefaults(c) {
   // Daftar pesan/kuis/foto yang lebih pendek (game lama sebelum ada dunia baru) diisi pakai bawaan
   const fill = (def, got) => def.map((x, i) => got?.[i] ?? x);
   for (const key of ['messages', 'stageMessages', 'bonusMessages', 'quiz', 'letters', 'duoMessages']) out[key] = fill(d[key], c[key]);
+  // Yang kosong / masih contoh versi lama ditampilin pakai contoh sekarang, sama kayak yang muncul di game (duoMsg)
+  for (let i = 0; i < SEMUA_LEVEL.length; i++) { const t = getPath(out, msgPath(i)); if (!t?.trim() || pesanLama(t)) setPath(out, msgPath(i), pesanBawaan(i)); }
   out.photos = {
     ...d.photos, ...(c.photos || {}),
     bonus: fill(d.photos.bonus, c.photos?.bonus),
@@ -85,6 +106,7 @@ function withDefaults(c) {
   };
   out.talkCustom = Array.isArray(c.talkCustom) ? c.talkCustom : [];
   out.profiles = { ...d.profiles, ...(c.profiles || {}) };
+  out.suratGaya = { ...(c.suratGaya || {}) }; // gaya tiap surat (js/surat.js)
   return out;
 }
 
@@ -115,42 +137,55 @@ function markDirty(on = true) {
   if (on) updateProgress();
 }
 
+// ---------- Paket pembeli (isi tiap paket: js/paket.js) ----------
+const paket = () => ISI[couple?.plan] || ISI.custom;
+const punya = (fitur) => paket().fitur.includes(fitur);
+const jmlSurat = () => Math.floor(paket().level / 12);
+const bolehMuka = () => couple.plan !== 'basic', bolehKuis = () => !paket().game;
+const SEMBUNYI = { letter: () => !jmlSurat(), quiz: () => !bolehKuis(), pin: () => !kunci, profile: () => Boolean(kunci) && (Boolean(kunci.pin) || !(content.profiles?.pasangan && content.profiles?.pengirim)) }; // udah ada PIN: tanggal lahir nggak dipakai lagi
+
 // ---------- Kelengkapan isi game (kartu atas) ----------
 const changed = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+/** udah ditulis / dipilih sendiri? (bukan contoh bawaan) */
+const pesanku = (i) => { const t = getPath(content, msgPath(i)); return Boolean(t?.trim()) && t !== pesanBawaan(i); };
+const suratku = (wi) => { const t = getPath(content, letterPath(wi)); return Boolean(t?.trim()) && t !== DEFAULT_LETTERS[wi] && !suratLama(t); };
 function updateProgress() {
   if (!content || !$('#dash-todo')) return;
-  const nm = content.names || {};
-  const msgs = [...content.messages, ...content.stageMessages, ...content.duoMessages], defMsgs = [...CONFIG.messages, ...CONFIG.stageMessages, ...defaultDuoMessages()];
-  const letterOwn = DEFAULT_LETTERS.filter((d, wi) => changed(getPath(content, letterPath(wi)), d)).length;
-  const own = msgs.filter((m, i) => changed(m, defMsgs[i])).length;
+  const nm = content.names || {}, f = content.photos?.faces || {};
+  const surat = [...Array(jmlSurat()).keys()].filter(suratku).length, own = DUO_LEVELS.filter((L) => pesanku(L.idx)).length;
   const quizOwn = content.quiz.filter((q, i) => changed(q, CONFIG.quiz[i])).length;
   const STEPS = [
-    { sec: 'names', t: 'Nama kalian', ok: !!(nm.pasangan?.trim() && nm.pengirim?.trim()) },
+    { sec: 'names', t: 'Nama', ok: !!(nm.pasangan?.trim() && nm.pengirim?.trim()) },
+    { sec: 'chars', t: 'Karakter', ok: !!content.siapa },
+    { sec: 'photos', t: 'Foto', ok: !!(content.photos?.letter || f.pasangan || f.pengirim) },
+    { sec: 'pin', t: 'PIN', ok: Boolean(kunci?.pin) },
     { sec: 'profile', t: 'Tanggal lahir', ok: !!(content.profiles?.pasangan && content.profiles?.pengirim) },
-    { sec: 'photos', t: 'Foto utama', ok: !!content.photos?.letter },
-    { sec: 'letter', t: `Surat rahasia (${letterOwn}/${DEFAULT_LETTERS.length})`, ok: letterOwn > 0 },
-    { sec: 'messages', t: `Pesan level (${own}/${msgs.length})`, ok: own >= 5 },
+    { sec: 'messages', t: 'Pesan', n: `${own}/${DUO_LEVELS.length}`, ok: own >= Math.min(5, DUO_LEVELS.length) },
+    { sec: 'letter', t: 'Surat', n: `${surat}/${jmlSurat()}`, ok: surat > 0 },
     { sec: 'quiz', t: 'Kuis', ok: quizOwn > 0 },
-  ];
+  ].filter((x) => !SEMBUNYI[x.sec]?.());
   const done = STEPS.filter((x) => x.ok).length, pct = Math.round((done / STEPS.length) * 100);
   $('#dash-pct').textContent = `${pct}%`;
-  $('#dash-ring').style.setProperty('--p', pct);
-  $('#dash-txt').textContent = done === STEPS.length
-    ? 'Semua udah diisi! Tinggal kirim link-nya ke pasanganmu 💌'
-    : `${done} dari ${STEPS.length} langkah selesai. Tap yang belum buat langsung ngisi.`;
-  $('#dash-todo').innerHTML = STEPS.map((x) => `<li><button type="button" class="${x.ok ? 'ok' : ''}" data-go-sec="${x.sec}">${x.ok ? '✓' : '○'} ${esc(x.t)}</button></li>`).join('');
-  const pn = nm.pengirim?.trim();
-  $('#dash-hi').textContent = pn ? `Hai, ${pn}! 👋` : 'Hai! 👋';
+  $('#dash-bar').style.width = `${pct}%`;
+  $('#dash-txt').textContent = done === STEPS.length ? 'Semua udah keisi. ' + (kunci?.pin ? 'Tinggal kirim link & PIN-nya!' : 'Tinggal kirim link-nya!') : 'Tap yang belum, langsung ke bagiannya.';
+  $('#dash-todo').innerHTML = STEPS.map((x) => `<li><button type="button" class="${x.ok ? 'ok' : ''}" data-go-sec="${x.sec}">${x.ok ? ikon('check-circle', '') : '<i></i>'}${esc(x.t)}${x.n ? ` <small>${x.n}</small>` : ''}</button></li>`).join('');
+  $('#dash-hi').textContent = nm.pengirim?.trim() ? `Hai, ${nm.pengirim.trim()}!` : 'Hai!';
   // tanda kecil di judul tiap bagian
-  const state = Object.fromEntries(STEPS.map((x) => [x.sec, x.ok]));
-  state.talk = content.talkCustom.length > 0 ? true : null;
-  state.music = state.look = null;
+  const state = Object.fromEntries(STEPS.map((x) => [x.sec, x]));
   document.querySelectorAll('.sec-state').forEach((el) => {
-    const v = state[el.dataset.state];
-    el.className = `sec-state ${v === true ? 'ok' : v === false ? 'todo' : 'opt'}`;
-    el.textContent = v === true ? 'Udah diisi' : v === false ? 'Belum' : 'Opsional';
+    const x = state[el.dataset.state] || { ok: el.dataset.state === 'talk' && content.talkCustom.length ? true : null };
+    el.className = `sec-state ${x.ok === true ? 'ok' : x.ok === false ? 'todo' : 'opt'}`;
+    el.textContent = x.n || (x.ok === true ? 'Udah' : x.ok === false ? 'Belum' : 'Opsional');
   });
+  document.querySelectorAll('[data-tab-n]').forEach((el) => { const [k, wi] = el.dataset.tabN.split('.'), n = k === 'msg' ? DUO_LEVELS.filter((L) => L.world === +wi && pesanku(L.idx)).length : suratku(+wi) ? 1 : 0; el.textContent = n ? (k === 'msg' ? n : '') : ''; el.classList.toggle('ada', n > 0); });
 }
+/** nama & muka kalian di seluruh halaman (kartu atas, judul foto, tombol sisip nama) */
+const namaOf = (r) => content?.names?.[r]?.trim() || (r === 'pasangan' ? 'pasanganmu' : 'kamu');
+function refreshNama() {
+  document.querySelectorAll('[data-nama]').forEach((el) => { el.textContent = namaOf(el.dataset.nama); });
+  document.querySelectorAll('[data-muka]').forEach((el) => { el.innerHTML = karakter(el.dataset.muka); });
+}
+const karakter = (r) => { const f = bolehMuka() && content.photos.faces[r]; return `<img src="${gambarKarakter(rupaCms(content)[r])}" alt="">${f ? `<i style="background-image:url('${esc(f)}')"></i>` : '<i class="senyum"></i>'}`; };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-go-sec]'); if (!b) return;
   const d = document.querySelector(`details[data-sec="${b.dataset.goSec}"]`); if (!d) return;
@@ -177,15 +212,13 @@ const todayWib = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakart
 
 function renderSubscription() {
   const panel = $('#sub-panel');
-  const planName = couple.plan === 'custom' ? 'Love Quest Premium' : 'Love Quest';
+  const planName = couple.plan === 'basic' ? 'Love Quest' : `Paket ${paket().nama}`;
   if (!couple.paid_until) {
-    // Sekali bayar, akses selamanya
-    const up = `Halo! Aku mau upgrade ke Love Quest Premium 💖\nKode game: ${couple.slug}\nEmail: ${couple.owner_email || '-'}`;
-    const wa = CONFIG.whatsapp && couple.plan !== 'custom' ? `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(up)}` : '';
-    panel.className = 'panel sub-panel';
+    // Gratis / sekali bayar: akses selamanya
+    panel.className = `panel sub-panel ${KE[couple.plan]?.length ? 'naik' : ''}`;
     panel.innerHTML = `
       <div><div class="muted small">${esc(planName)}</div><b><span class="dot ok"></span>Aktif selamanya</b></div>
-      ${couple.plan !== 'custom' ? (CONFIG.checkout?.enabled ? upgradeBtn() : wa ? `<a class="btn small-btn" href="${esc(wa)}" target="_blank" rel="noopener">Upgrade ke Premium</a>` : '') : ''}`;
+      <div class="row">${upgradeBtns()}</div>`;
     panel.hidden = !couple.active;
     return;
   }
@@ -208,6 +241,8 @@ function renderSubscription() {
 
 // ---------- Render editor ----------
 function renderEditor() {
+  pakaiPaket(ISI[couple.plan] ? couple.plan : 'custom');
+  Object.entries(SEMBUNYI).forEach(([sec, f]) => { const d = document.querySelector(`details[data-sec="${sec}"]`); if (d) d.hidden = f(); });
   renderSubscription();
   // Server lokal nggak kenal /c/<kode> (itu diatur vercel.json), jadi pakai ?c= kalau lagi tes lokal
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -215,28 +250,31 @@ function renderEditor() {
   $('#game-link').textContent = link;
   $('#game-link').href = link;
   $('#btn-open').href = link;
-  $('#btn-wa').href = `https://wa.me/?text=${encodeURIComponent(`Ada kado buat kamu 🎁💖 Buka ya: ${link}`)}`;
+  $('#btn-wa').href = `https://wa.me/?text=${encodeURIComponent(`Ada kado buat kamu 🎁💖 Buka ya: ${link}${kunci?.pin ? '\n\nPIN-nya tanya aku ya 😉' : ''}`)}`; // PIN-nya sengaja nggak ikut: kalau chat-nya keforward, orang lain tetap nggak bisa buka
 
   // Semua input berlabel data-path langsung terhubung ke `content`
   document.querySelectorAll('#view-editor [data-path]').forEach((el) => { el.value = getPath(content, el.dataset.path) ?? ''; });
 
-  $('#talk-custom').value = content.talkCustom.join('\n');
+  refreshNama(); renderPin();
+  $('#talk-contoh').hidden = !punya('tanya');
+  $('#talk-custom').value = content.talkCustom.join('\n'); $('#talk-custom').disabled = !punya('tanya'); $('#talk-kunci').innerHTML = punya('tanya') ? '' : upsellNote('Pertanyaan Deep Talk sendiri', 'custom');
   renderBirthdays();
   renderMusic();
   renderLook();
+  renderKarakter();
   renderPhotos();
   renderLetters();
   renderMessages();
   renderQuiz();
   updateProgress();
-  maybeTour();
+  mulaiAwal();
 }
 
 // ---------- Panduan singkat pas pertama kali masuk CMS ----------
 const TOUR = [
-  ['✍️', 'Isi yang paling penting dulu', 'Nama kalian, tanggal lahir, dan foto. Tap langkah di kartu ungu atas buat langsung ke bagiannya.'],
-  ['💌', 'Tulis pesan & surat', 'Pesan muncul tiap kalian beresin level, surat rahasia kebuka tiap satu dunia tamat. Nggak harus semua, yang penting dari hati.'],
-  ['👀', 'Cek, lalu kirim', 'Tap "Lihat sebagai pasangan" buat ngecek hasilnya. Kalau udah pas, tap "Kirim via WA". Semua tersimpan otomatis.'],
+  ['users', 'Mulai dari nama & foto', 'Muka kalian langsung jadi karakter di game-nya.'],
+  ['envelope-simple', 'Tulis pesan & surat', 'Bingung mulai dari mana? Tap "Pilih contoh", terus ubah dikit biar kamu banget.'],
+  ['eye', 'Cek, terus kirim', 'Tap "Lihat hasilnya" buat ngecek. Udah pas? Kirim link & PIN-nya. Semua kesimpen otomatis.'],
 ];
 function maybeTour(force = false) {
   const key = `lq-cms-tour-${couple?.slug || 'contoh'}`;
@@ -246,9 +284,9 @@ function maybeTour(force = false) {
   el.className = 'tour';
   const paint = () => {
     const [ic, t, d] = TOUR[i];
-    el.innerHTML = `<div class="tour-card"><span class="tour-ic">${ic}</span><small>Langkah ${i + 1} dari ${TOUR.length}</small><h3>${t}</h3><p>${d}</p>
+    el.innerHTML = `<div class="tour-card"><span class="tour-ic">${ikon(ic, '')}</span><small>Langkah ${i + 1} dari ${TOUR.length}</small><h3>${t}</h3><p>${d}</p>
       <div class="tour-dots">${TOUR.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
-      <div class="tour-act"><button type="button" class="link-btn" data-t="skip">Lewati</button><button type="button" class="btn small-btn" data-t="next">${i === TOUR.length - 1 ? 'Mulai ngisi 💖' : 'Lanjut'}</button></div></div>`;
+      <div class="tour-act"><button type="button" class="link-btn" data-t="skip">Lewati</button><button type="button" class="btn small-btn" data-t="next">${i === TOUR.length - 1 ? 'Mulai ngisi' : 'Lanjut'}</button></div></div>`;
   };
   paint();
   el.addEventListener('click', (e) => {
@@ -260,10 +298,34 @@ function maybeTour(force = false) {
 }
 document.addEventListener('click', (e) => { if (e.target.closest('#btn-tour')) maybeTour(true); });
 
-// Pesan & kuis ditampilin per dunia (tab), biar halamannya nggak kepanjangan
+// ---------- Karakter kalian ----------
+const ctxKarakter = (x = {}) => ({
+  isi: () => content, hewan: ISI[couple.plan]?.karakter || ['kelinci', 'beruang', 'kucing', 'anjing'], nama: namaOf, karakter,
+  berubah: () => { refreshNama(); if (jmlSurat()) renderLetters(); updateProgress(); markDirty(); }, ...x,
+});
+const renderKarakter = () => pasangKarakter($('#kr-editor'), ctxKarakter());
+/** pertama kali masuk: kamu cowok / cewek → karakternya → panduan singkat. Yang udah milih di halaman bayar langsung ke karakternya */
+function mulaiAwal() {
+  try { if (localStorage.getItem(`lq-cms-tour-${couple?.slug || 'contoh'}`)) return; } catch { return; }
+  if (content.siapa) { maybeTour(); return; }
+  let titip = null; try { titip = localStorage.getItem('lq-siapa'); } catch {}
+  const el = document.createElement('div'); el.className = 'tour';
+  const kartu = () => {
+    el.innerHTML = `<div class="tour-card awal"><h3>Pilih karakter kalian</h3><p>Ini yang main di semua game. Bisa diganti lagi kapan aja.</p><div class="awal-isi"></div><button type="button" class="btn" data-lanjut>Lanjut</button></div>`;
+    pasangKarakter(el.querySelector('.awal-isi'), ctxKarakter({ siapa: false }));
+  };
+  const pilih = (s) => { pilihSiapa(content, s); ctxKarakter().berubah(); renderKarakter(); kartu(); };
+  el.addEventListener('click', (e) => { const s = e.target.closest('.awal.satu [data-siapa]'); if (s) pilih(s.dataset.siapa); else if (e.target.closest('[data-lanjut]')) { el.remove(); renderKarakter(); maybeTour(); } });
+  if (['cowok', 'cewek'].includes(titip)) pilih(titip);
+  else el.innerHTML = `<div class="tour-card awal satu"><h3>Kamu yang mana?</h3><p>Biar karakternya nggak ketuker.</p>${siapaHtml(content)}</div>`;
+  document.body.appendChild(el);
+}
+
+// Pesan, surat & kuis dibagi pakai tab, biar halamannya nggak kepanjangan
 const worldOpen = { msg: 0, letter: 0, quiz: 0 };
+const NAMA_TAB = { msg: (wi) => `Level ${wi * PER_WORLD + 1}–${(wi + 1) * PER_WORLD}`, letter: (wi) => `Surat ${wi + 1}`, quiz: (wi) => `Kuis ${wi + 1}` };
 const worldTabs = (kind) => `<div class="world-tabs" role="tablist" data-tabs="${kind}">
-  ${(kind === 'quiz' ? LEVEL_MAP : DUO_WORLDS).map((w, wi) => `<button type="button" role="tab" data-world-tab="${wi}" aria-selected="${wi === worldOpen[kind]}">Dunia ${wi + 1}</button>`).join('')}</div>`;
+  ${(kind === 'quiz' ? LEVEL_MAP : DUO_WORLDS.slice(0, kind === 'letter' ? jmlSurat() : DUNIA_MAIN)).map((w, wi) => `<button type="button" role="tab" data-world-tab="${wi}" aria-selected="${wi === worldOpen[kind]}">${NAMA_TAB[kind](wi)}${kind === 'quiz' ? '' : `<i data-tab-n="${kind}.${wi}"></i>`}</button>`).join('')}</div>`;
 document.addEventListener('click', (e) => {
   const tab = e.target.closest('[data-world-tab]');
   if (!tab) return;
@@ -275,71 +337,111 @@ document.addEventListener('click', (e) => {
   box.scrollTo({ left: tab.offsetLeft - (box.clientWidth - tab.offsetWidth) / 2, behavior: 'smooth' });
 });
 
-// Pesan muncul tiap level Main Berdua selesai (120 level)
+// Tombol nyisipin nama: di teksnya jadi {pasangan} / {pengirim}, di game otomatis jadi nama kalian
+const sisipNama = () => `<span class="sisip"><small>Sebut nama</small>${['pasangan', 'pengirim'].map((r) => `<button type="button" data-sisip="{${r}}" data-nama="${r}">${esc(namaOf(r))}</button>`).join('')}</span>`;
+const cap = (punyaku) => `<em class="cap ${punyaku ? 'ok' : ''}">${punyaku ? 'Punyamu' : 'Contoh'}</em>`;
+const segarkan = (item, ok) => { const c = item?.querySelector('.cap'); if (c) c.outerHTML = cap(ok); };
+
+// Pesan yang muncul tiap level beres
 function renderMessages() {
-  $('#message-list').innerHTML = `<p class="hint">Muncul tiap kalian beresin level berdua (level 1–${DUO_LEVELS.length}). Yang dikosongin / nggak diubah pakai pesan bawaan.</p>` + worldTabs('msg') + DUO_WORLDS.map((w, wi) => `
+  $('#message-list').innerHTML = (DUO_LEVELS.length < SEMUA_LEVEL.length ? upsellNote(`Pesan level ${DUO_LEVELS.length + 1}–${KE[couple.plan][0] === 'normal' ? 60 : 120}`) : '') + (DUNIA_MAIN > 1 ? worldTabs('msg') : '') + DUO_WORLDS.slice(0, DUNIA_MAIN).map((w, wi) => `
     <div class="world-block" data-world="${wi}" ${wi === worldOpen.msg ? '' : 'hidden'}>
-      <h3>Dunia ${wi + 1} · ${esc(w.name)}</h3>
       ${DUO_LEVELS.filter((D) => D.world === wi).map((D) => {
         const path = msgPath(D.idx), txt = getPath(content, path) ?? '';
         return `
-        <div class="msg-item">
-          <div class="msg-top"><label for="msg-${path}"><em>Level ${D.num}</em> · ${esc(DUO_NAMES[D.type])}</label><button type="button" class="idea-btn" data-idea-msg="${path}">💡 Kasih ide</button></div>
+        <div class="msg-item" data-idx="${D.idx}">
+          <div class="msg-top"><label for="msg-${path}"><em>Level ${D.num}</em> ${esc(DUO_NAMES[D.type])}</label>${cap(pesanku(D.idx))}</div>
           <textarea id="msg-${path}" rows="2" data-path="${path}">${esc(txt)}</textarea>
           <small class="msg-prev" aria-live="polite">${esc(previewText(txt))}</small>
+          <div class="msg-alat"><button type="button" class="alat" data-contoh-msg>${ikon('lightbulb', '')}Pilih contoh</button><button type="button" class="alat bulat" data-acak-msg aria-label="Ganti acak">${ikon('arrows-clockwise', '')}</button>${sisipNama()}</div>
         </div>`;
       }).join('')}
     </div>`).join('');
 }
-// Surat rahasia: satu di akhir tiap dunia
+// Surat rahasia: satu tiap 12 level
 function renderLetters() {
-  $('#letter-list').innerHTML = worldTabs('letter') + DUO_WORLDS.map((w, wi) => `
+  $('#letter-list').innerHTML = (jmlSurat() && jmlSurat() < DUO_WORLDS.length ? upsellNote(`Surat ${jmlSurat() + 1}–${DUO_WORLDS.length}`) : '') + worldTabs('letter') + DUO_WORLDS.slice(0, jmlSurat()).map((w, wi) => `
     <div class="world-block" data-world="${wi}" ${wi === worldOpen.letter ? '' : 'hidden'}>
-      <label class="letter-item"><span><b>Surat ${wi + 1} · ${esc(w.name)}</b> Kebuka setelah level ${letterLevel(wi)}</span>
-        <textarea data-path="${letterPath(wi)}" rows="12">${esc(getPath(content, letterPath(wi)) ?? '')}</textarea></label>
+      <div class="letter-item" data-surat="${wi}">
+        <div class="msg-top"><label for="srt-${wi}"><em>Surat ${wi + 1}</em> Kebuka setelah level ${letterLevel(wi)}</label>${cap(suratku(wi))}</div>
+        <textarea id="srt-${wi}" data-path="${letterPath(wi)}" rows="12">${esc(getPath(content, letterPath(wi)) ?? '')}</textarea>
+        <div class="msg-alat"><button type="button" class="alat" data-contoh-surat>${ikon('lightbulb', '')}Pilih contoh</button><button type="button" class="alat" data-lihat-surat>${ikon('eye', '')}Lihat hasilnya</button>${sisipNama()}</div>
+        ${gayaRingkas(wi, content.suratGaya, namaOf('pasangan'), namaOf('pengirim'))}
+      </div>
     </div>`).join('');
 }
 
-// Preview pesan: {pasangan} / {pengirim} diganti nama beneran, biar kebayang muncul di game kayak apa
-function previewText(t) {
-  const n = content?.names || {};
-  return `Di game: ${String(t || '(pakai pesan bawaan)')
-    .replaceAll('{pasangan}', n.pasangan || CONFIG.defaultNames.pasangan).replaceAll('{pengirim}', n.pengirim || CONFIG.defaultNames.pengirim)
-    .replaceAll('{karakter2}', '🐻').replaceAll('{karakter}', '🐰')}`;
-}
+// {pasangan} / {pengirim} diganti nama beneran, biar kebayang muncul di game kayak apa
+const isiNama = (t) => { const n = content?.names || {}; return String(t).replaceAll('{pasangan}', n.pasangan || CONFIG.defaultNames.pasangan).replaceAll('{pengirim}', n.pengirim || CONFIG.defaultNames.pengirim).replaceAll('{karakter2}', '🐻').replaceAll('{karakter}', '🐰'); };
+const previewText = (t) => (/\{(pasangan|pengirim|karakter2?)\}/.test(t || '') ? `Di game: ${isiNama(t)}` : t?.trim() ? '' : 'Kosong, nanti pakai contoh');
 function refreshPreviews() {
   document.querySelectorAll('.msg-item textarea[data-path]').forEach((ta) => { ta.parentElement.querySelector('.msg-prev').textContent = previewText(ta.value); });
 }
-// Tombol "💡 Kasih ide": isi pesan / soal kuis dari bank ide, langsung kesimpen
+/** pasang teks ke kotaknya; ada tombol Urungkan. [kurung siku] pertama langsung kesorot buat diganti */
+function pasangTeks(ta, teks, pesan) {
+  const lama = ta.value, isi = (t) => { ta.value = t; ta.dispatchEvent(new Event('input', { bubbles: true })); ta.classList.remove('flash'); void ta.offsetWidth; ta.classList.add('flash'); };
+  isi(teks);
+  const a = teks.indexOf('['), z = teks.indexOf(']', a);
+  if (a >= 0 && z > a) setTimeout(() => { ta.focus(); ta.setSelectionRange(a, z + 1); }, 60);
+  toast(a >= 0 ? 'Ganti yang di [kurung] pakai cerita kalian' : pesan, ['Urungkan', () => isi(lama)]);
+}
+// Tombol nama jangan sampai ngambil fokus dari kotak teksnya
+document.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-sisip]')) e.preventDefault(); });
 document.addEventListener('click', (e) => {
-  const m = e.target.closest('[data-idea-msg]');
-  if (m) {
-    const ta = m.closest('.msg-item').querySelector('textarea');
-    ta.value = pickIdea(MSG_IDEAS, ta.value);
-    setPath(content, ta.dataset.path, ta.value);
-    ta.parentElement.querySelector('.msg-prev').textContent = previewText(ta.value);
-    ta.classList.remove('flash'); void ta.offsetWidth; ta.classList.add('flash');
-    markDirty();
-    if (ta.value.includes('[')) { ta.focus(); toast('Isi bagian [kurung siku] pakai cerita kalian ya ✍️'); }
-    return;
-  }
-  const q = e.target.closest('[data-idea-quiz]');
+  const item = e.target.closest('.msg-item, .letter-item'), ta = item?.querySelector('textarea'), kena = (x) => e.target.closest(`[data-${x}]`);
+  if (item && kena('sisip')) {
+    const k = kena('sisip').dataset.sisip, a = document.activeElement === ta ? ta.selectionStart : ta.value.length, z = document.activeElement === ta ? ta.selectionEnd : a;
+    const depan = a && !/\s$/.test(ta.value.slice(0, a)) ? ' ' : '';
+    ta.setRangeText(depan + k, a, z, 'end'); ta.focus(); ta.dispatchEvent(new Event('input', { bubbles: true }));
+  } else if (item && kena('contoh-msg')) {
+    bukaContoh({ judul: `Pesan level ${+item.dataset.idx + 1}`, sub: 'Tap buat masang. Bisa diubah lagi kok.', kategori: CONTOH_PESAN, kartu: (t) => `<span>${tandai(isiNama(t))}</span>`, dipakai: (t) => t === ta.value, buka: kategoriAkhir, pilih: (t, k) => { kategoriAkhir = k; pasangTeks(ta, t, 'Kepasang!'); } });
+  } else if (item && kena('acak-msg')) {
+    const semua = Object.values(PESAN).flat().filter((t) => t !== ta.value);
+    pasangTeks(ta, semua[Math.floor(Math.random() * semua.length)], 'Udah diganti');
+  } else if (item && kena('contoh-surat')) {
+    const lihat = (x) => tampilSurat(x.isi, +item.dataset.surat, { judul: x.judul, mundur: daftar, pakai: () => pasangTeks(ta, x.isi, 'Suratnya kepasang!') });
+    let kat = null;
+    const daftar = () => bukaContoh({ judul: `Surat ${+item.dataset.surat + 1}`, sub: 'Tap buat baca dulu', kategori: CONTOH_SURAT, buka: kat, kelas: 'daftar-surat', dipakai: (x) => x.isi === ta.value, kartu: (x) => `<span><b>${esc(x.judul)}</b><small>${tandai(isiNama(x.isi.split('\n\n').slice(1).join(' ').slice(0, 110)))}…</small></span>`, pilih: (x, k) => { kat = k; lihat(x); return false; } });
+    daftar();
+  } else if (item && kena('lihat-surat')) tampilSurat(ta.value || DEFAULT_LETTERS[+item.dataset.surat], +item.dataset.surat, { judul: `Surat ${+item.dataset.surat + 1}`, amplop: true });
+  else if (item && kena('gaya-surat')) bukaGaya(+item.dataset.surat, item);
+  const q = e.target.closest('[data-contoh-kuis]');
   if (q) {
-    const [wi, qi] = q.dataset.ideaQuiz.split('.').map(Number);
-    const idea = pickIdea(QUIZ_IDEAS, content.quiz[wi][qi]?.q);
-    content.quiz[wi][qi] = { ...content.quiz[wi][qi], q: idea.q, options: [...idea.options], answer: idea.answer, yes: idea.yes };
-    renderQuiz();
-    markDirty();
+    const [wi, qi] = q.dataset.contohKuis.split('.').map(Number);
+    bukaContoh({ judul: `Kuis ${wi + 1}, soal ${qi + 1}`, sub: 'Tap buat masang. Bisa diubah lagi kok.', kategori: { Kuis: QUIZ_IDEAS }, dipakai: (x) => x.q === content.quiz[wi][qi]?.q, kartu: (x) => `<span><b>${esc(isiNama(x.q))}</b><small>${x.options.map((o) => esc(isiNama(o))).join(' · ')}</small></span>`, pilih: (x) => {
+      const lama = content.quiz[wi][qi], isi = (v) => { content.quiz[wi][qi] = v; renderQuiz(); markDirty(); };
+      isi({ ...lama, q: x.q, options: [...x.options], answer: x.answer, yes: x.yes }); toast('Kepasang!', ['Urungkan', () => isi(lama)]);
+    } });
+  }
+  if (e.target.closest('#talk-contoh')) {
+    const kotak = $('#talk-custom'), tulis = (l) => { kotak.value = l.join('\n'); kotak.dispatchEvent(new Event('input', { bubbles: true })); }, baris = () => kotak.value.split('\n').map((x) => x.trim()).filter(Boolean);
+    bukaContoh({ judul: 'Contoh pertanyaan', sub: 'Tap yang kamu mau, bisa lebih dari satu', kategori: CONTOH_TANYA, banyak: true, kartu: (t) => `<span>${esc(t)}</span>`, dipakai: (t) => baris().includes(t), pilih: (t) => tulis(baris().includes(t) ? baris().filter((x) => x !== t) : [...baris(), t]) });
   }
 });
+let kategoriAkhir = null; // kategori yang terakhir dibuka, biar nggak milih ulang tiap level
+const namaSurat = () => ({ nama: content.names.pasangan || CONFIG.defaultNames.pasangan, dari: content.names.pengirim || CONFIG.defaultNames.pengirim });
+const tampilSurat = (isi, wi, o) => bukaSurat({ isi: isiNama(isi), foto: content.photos.letter, gaya: gayaSurat(wi, content.suratGaya), no: `Surat ${wi + 1} dari ${jmlSurat()}`, ...namaSurat(), ...o });
+/** lembar gaya surat: kertas, amplop, tulisan, stiker, foto, pesan rahasia */
+function bukaGaya(wi, item) {
+  const teks = () => item.querySelector('textarea').value || DEFAULT_LETTERS[wi];
+  aturGaya({
+    wi, ...namaSurat(), tandai, isi: () => isiNama(teks()), foto: () => content.photos.letter, semua: () => content.suratGaya,
+    simpan: (v) => {
+      const lama = content.suratGaya[wi]?.foto; content.suratGaya[wi] = { ...content.suratGaya[wi], ...v };
+      if ('foto' in v && lama && lama !== v.foto && !PREVIEW) { const p = storagePath(lama); if (p) sb.storage.from('photos').remove([p]); }
+      const k = item.querySelector('.srt-gaya'); if (k) k.outerHTML = gayaRingkas(wi, content.suratGaya, namaOf('pasangan'), namaOf('pengirim')); markDirty();
+    },
+    unggah: async (f) => { try { return await unggahFoto(f, 900); } catch (err) { console.error(err); toast('Fotonya gagal di-upload, coba lagi ya'); return null; } },
+    coba: (mundur) => tampilSurat(teks(), wi, { judul: `Surat ${wi + 1}`, amplop: true, mundur }),
+  });
+}
 
 function renderQuiz() {
   $('#quiz-list').innerHTML = worldTabs('quiz') + content.quiz.map((qs, wi) => `
     <div class="world-block" data-world="${wi}" ${wi === worldOpen.quiz ? '' : 'hidden'}>
-      <h3>Kuis Dunia ${wi + 1} · ${esc(LEVEL_MAP[wi].name)}</h3>
       ${qs.map((q, qi) => `
         <div class="quiz-item">
-          <div class="msg-top"><b class="q-num">Soal ${qi + 1}</b><button type="button" class="idea-btn" data-idea-quiz="${wi}.${qi}">💡 Kasih ide soal</button></div>
+          <div class="msg-top"><b class="q-num">Soal ${qi + 1}</b><button type="button" class="alat" data-contoh-kuis="${wi}.${qi}">${ikon('lightbulb', '')}Pilih contoh</button></div>
           <label class="q-label">Pertanyaan<input data-path="quiz.${wi}.${qi}.q" value="${esc(q.q)}"></label>
           <div class="opts">
             ${q.options.map((o, oi) => `<label>Pilihan ${'ABCD'[oi]}<input data-path="quiz.${wi}.${qi}.options.${oi}" value="${esc(o)}"></label>`).join('')}
@@ -388,54 +490,45 @@ $('#music-list').addEventListener('click', (e) => {
 });
 
 // ---------- Fitur paket Premium (tema, karakter, muka, lagu) ----------
-const isCustom = () => couple.plan === 'custom';
-// Tombol upgrade: bayar otomatis (kalau Midtrans aktif), kalau nggak lewat WhatsApp
-function upgradeBtn() {
-  if (CONFIG.checkout?.enabled) return `<button type="button" class="btn small-btn" data-upgrade>✨ Upgrade Rp${(CONFIG.prices?.upgrade || 20000).toLocaleString('id-ID')}</button>`;
-  const url = CONFIG.whatsapp ? `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(`Halo! Aku mau upgrade ke Love Quest Premium 💖\nKode game: ${couple.slug}`)}` : '';
-  return url ? `<a class="btn small-btn" href="${esc(url)}" target="_blank" rel="noopener">Upgrade via WhatsApp</a>` : '';
+const isCustom = () => punya('tema');
+// Tombol naik paket: bayar otomatis (kalau Midtrans aktif), kalau nggak lewat WhatsApp
+const harga = (ke) => `Rp${hargaNaikDari(couple.plan, ke).toLocaleString('id-ID')}`;
+function upgradeBtn(ke = 'custom') {
+  if (CONFIG.checkout?.enabled) return `<button type="button" class="btn small-btn ${ke === 'normal' ? 'ghost' : ''}" data-upgrade="${ke}">${ISI[ke].nama} ${harga(ke)}</button>`;
+  const url = CONFIG.whatsapp ? `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(`Halo! Aku mau naik ke Love Quest ${ISI[ke].nama} 💖\nKode game: ${couple.slug}\nEmail: ${couple.owner_email || '-'}`)}` : '';
+  return url ? `<a class="btn small-btn" href="${esc(url)}" target="_blank" rel="noopener">${ISI[ke].nama} via WhatsApp</a>` : '';
 }
-function upsellNote(what) {
-  return `<div class="locked-note">${ICON.lock}<span>${what} tersedia di paket <b>Premium</b>.</span>
-    ${upgradeBtn()}</div>`;
+const upgradeBtns = () => (KE[couple.plan] || []).map(upgradeBtn).join('');
+/** min = paket paling murah yang ngebuka ini */
+function upsellNote(what, min) {
+  const ke = min || KE[couple.plan]?.[0] || 'custom';
+  return `<div class="locked-note">${ICON.lock}<span>${what} ada di paket <b>${ISI[ke].nama}</b>.</span>
+    ${upgradeBtn(ke)}</div>`;
 }
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-upgrade]'); if (!b) return;
   track('upgrade_click');
   if (PREVIEW) { toast('Mode contoh: upgrade nggak bisa dicoba di sini'); return; }
   if (dirty) await save(null);
-  b.disabled = true; b.textContent = 'Nyiapin pembayaran…';
+  const teks = b.textContent; b.disabled = true; b.textContent = 'Nyiapin pembayaran…';
   try {
     const { data: { session } } = await sb.auth.getSession();
     const res = await fetch(`${url.replace(/\/$/, '')}/functions/v1/${CONFIG.checkout?.fn || 'checkout'}`, {
-      method: 'POST', headers: { apikey: anonKey, Authorization: `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'upgrade' }),
+      method: 'POST', headers: { apikey: anonKey, Authorization: `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'upgrade', ke: b.dataset.upgrade }),
     });
     const d = await res.json().catch(() => ({}));
     if (!res.ok || !d.redirect_url) throw new Error(d.error || `Error ${res.status}`);
     location.href = d.redirect_url;
-  } catch (x) { toast(x.message); b.disabled = false; b.textContent = `✨ Upgrade Rp${(CONFIG.prices?.upgrade || 20000).toLocaleString('id-ID')}`; }
+  } catch (x) { toast(x.message); b.disabled = false; b.textContent = teks; }
 });
 
 function renderLook() {
-  const isCustom = couple.plan === 'custom';
-  const opts = (sel) => Object.entries(CHARACTERS).map(([id, ch]) =>
-    `<option value="${id}" ${sel === id ? 'selected' : ''}>${ch.emoji} ${esc(ch.name)}</option>`).join('');
+  const isCustom = punya('tema');
   $('#look-editor').innerHTML = `
-    ${isCustom ? '' : `
-      <div class="locked-note">
-        ${ICON.lock}<span>Tema &amp; karakter tersedia di paket <b>Premium</b>.</span>
-        ${upgradeBtn()}
-      </div>`}
+    ${isCustom ? '' : upsellNote('Ganti tema')}
     <fieldset class="look-fields" ${isCustom ? '' : 'disabled'}>
-      <div class="field-label">Tema warna</div>
-      <div class="theme-chips">
-        ${Object.entries(THEMES).map(([id, t]) => `
-          <button type="button" class="theme-chip ${content.theme === id ? 'on' : ''}" data-theme-id="${id}" style="--c:${t.swatch}" title="${esc(t.name)}"></button>`).join('')}
-        <span class="small muted">${esc(THEMES[content.theme]?.name || '')}</span>
-      </div>
-      <div class="grid2">
-        <label>Karakter pasangan (pemandu & yang terbang)<select data-char="pasangan">${opts(content.characters.pasangan)}</select></label>
-        <label>Karakter kamu (yang bawa keranjang)<select data-char="pengirim">${opts(content.characters.pengirim)}</select></label>
+      <div class="tm-daftar">
+        ${Object.entries(THEMES).map(([id, t]) => `<button type="button" class="tm ${content.theme === id ? 'on' : ''}" data-theme-id="${id}" aria-pressed="${content.theme === id}" style="--c:${t.vars['--pink']};--cd:${t.vars['--pink-deep']};--cs:${t.vars['--pink-soft']};--cb:${t.vars['--bg1']}"><i><u></u><u></u><s></s></i><span>${esc(t.name)}</span></button>`).join('')}
       </div>
     </fieldset>`;
 }
@@ -446,46 +539,40 @@ $('#look-editor').addEventListener('click', (e) => {
   renderLook();
   markDirty();
 });
-$('#look-editor').addEventListener('change', (e) => {
-  const sel = e.target.closest('[data-char]');
-  if (!sel) return;
-  content.characters[sel.dataset.char] = sel.value;
-  markDirty();
-});
-
 // ---------- Foto ----------
+// Tiap foto: dipakai buat apa, contoh hasilnya, sama tips singkat. min = paket termurah yang ngebuka
+const adaGame = (...id) => !paket().game || id.some((x) => paket().game.includes(x));
+const paketFoto = { muka: () => (bolehMuka() ? null : KE[couple.plan][0]), surat: () => (jmlSurat() ? null : 'normal'), kenangan: () => (adaGame('puzzle', 'memory') ? null : 'custom') };
+const judulMuka = (r) => `Muka <span data-nama="${r}">${esc(namaOf(r))}</span>`;
 const PHOTO_SLOTS = [
-  { key: 'icon', label: 'Logo aplikasi', hint: 'Ikon di home screen', icon: true, premium: true },
-  { key: 'faces.pasangan', label: 'Muka pasangan', hint: 'Yang terbang & jalan di labirin', face: true, premium: true },
-  { key: 'faces.pengirim', label: 'Muka kamu', hint: 'Yang lari & jadi target', face: true, premium: true },
-  { key: 'letter', label: 'Foto utama', hint: 'Dipakai di surat' },
-  ...LEVEL_MAP.map((w, i) => ({ key: `bonus.${i}`, label: `Puzzle Dunia ${i + 1}`, hint: w.name })),
+  { key: 'faces.pasangan', jenis: 'muka', role: 'pasangan', judul: () => judulMuka('pasangan'), buat: () => (kunci?.muka && content.photos.faces.pasangan === kunci.muka ? `Ini foto yang dipasang sendiri sama ${esc(namaOf('pasangan'))} dari game.` : 'Jadi muka karakternya di semua game, Home, dan kamar pet.'), tips: 'Foto dekat, mukanya di tengah' },
+  { key: 'faces.pengirim', jenis: 'muka', role: 'pengirim', judul: () => judulMuka('pengirim'), buat: 'Jadi muka karakter kamu, tempatnya sama.', tips: 'Foto dekat, mukanya di tengah' },
+  { key: 'letter', jenis: 'surat', judul: () => 'Foto berdua', buat: () => `Ditempel di tiap surat rahasia${adaGame('puzzle') ? ', sama jadi gambar di Puzzle Bareng' : ''}.`, tips: 'Foto berdiri paling pas' },
+  ...LEVEL_MAP.map((w, i) => ({ key: `bonus.${i}`, jenis: 'kenangan', i })),
 ];
+const HASIL = { // contoh kecil: fotonya bakal keliatan kayak gimana
+  muka: (s) => `<span class="kar">${karakter(s.role)}</span>`,
+  surat: (s, src) => `<span class="ft-surat"><figure>${src ? `<img src="${esc(src)}" alt="">` : ikon('users', '')}</figure><u></u><u></u><u></u></span>`,
+};
+const tombolFoto = (key, src, teks = 'Pilih foto') => `<label class="btn small-btn file-btn ${src ? 'ghost' : ''}">${ikon('camera', '')}${src ? 'Ganti' : teks}<input type="file" accept="image/*" data-photo="${key}"></label>${src ? `<button class="link-btn" type="button" data-photo-del="${key}">Hapus</button>` : ''}`;
 
 function renderPhotos() {
-  const locked = !isCustom();
-  $('#photo-list').innerHTML = (locked ? upsellNote('Logo aplikasi & muka kalian jadi karakter game') : '') + PHOTO_SLOTS.map((s) => {
-    const src = getPath(content.photos, s.key);
-    const shape = s.icon ? 'app-icon' : s.face ? 'round' : ''; // jangan pakai class 'face' (bentrok sama kartu memory di style.css)
-    if (s.premium && locked) {
-      return `
-      <div class="photo-slot locked">
-        <div class="thumb ${shape}">${ICON.lock}</div>
-        <b>${esc(s.label)}</b>
-        <small class="muted">Paket Premium</small>
-      </div>`;
-    }
+  const kunci = [...new Set(Object.values(paketFoto).map((f) => f()).filter(Boolean))], kenangan = PHOTO_SLOTS.filter((s) => s.jenis === 'kenangan');
+  const kartu = PHOTO_SLOTS.filter((s) => s.jenis !== 'kenangan').map((s) => {
+    const min = paketFoto[s.jenis](), src = min ? null : getPath(content.photos, s.key);
     return `
-      <div class="photo-slot">
-        <div class="thumb ${shape}" style="${src ? `background-image:url('${esc(src)}')` : ''}">${src ? '' : s.face ? ICON.user : ICON.plus}</div>
-        <b>${esc(s.label)}</b>
-        <small class="muted">${esc(s.hint)}</small>
-        <div class="row">
-          <label class="btn ghost small-btn file-btn">${src ? 'Ganti' : 'Upload'}<input type="file" accept="image/*" data-photo="${s.key}"></label>
-          ${src ? `<button class="link-btn" type="button" data-photo-del="${s.key}">hapus</button>` : ''}
-        </div>
+      <div class="ft ${min ? 'kunci' : ''}" data-foto="${s.key}">
+        <div class="ft-lihat ${s.jenis}">${HASIL[s.jenis](s, src)}${min ? `<em>${ikon('gembok', '')}</em>` : ''}</div>
+        <div class="ft-isi"><b>${s.judul()}</b><p>${typeof s.buat === 'function' ? s.buat() : s.buat}</p>
+          ${min ? `<small>Ada di paket ${ISI[min].nama}</small>` : `<small>${s.tips}</small><div class="row">${tombolFoto(s.key, src)}</div>`}</div>
       </div>`;
   }).join('');
+  const min = paketFoto.kenangan();
+  $('#photo-list').innerHTML = `${kartu}
+    <div class="ft lebar ${min ? 'kunci' : ''}">
+      <div class="ft-isi"><b>Foto kenangan</b><p>Jadi gambar yang disusun di Puzzle Bareng, sama kartu di Kartu Kembar. Makin banyak, makin ganti-ganti.</p>${min ? `<small>Ada di paket ${ISI[min].nama}</small>` : ''}</div>
+      <div class="ft-kenangan">${kenangan.map((s) => { const src = min ? null : getPath(content.photos, s.key); return `<div class="fk ${src ? 'ada' : ''}" ${src ? `style="background-image:url('${esc(src)}')"` : ''}>${min ? ikon('gembok', '') : src ? `<button type="button" data-photo-del="${s.key}" aria-label="Hapus foto kenangan ${s.i + 1}">${ikon('trash', '')}</button>` : ICON.plus}${min ? '' : `<input type="file" accept="image/*" data-photo="${s.key}" aria-label="Foto kenangan ${s.i + 1}">`}</div>`; }).join('')}</div>
+    </div>` + kunci.map((k) => upsellNote(couple.plan === 'basic' ? 'Muka kalian' : k === 'custom' ? 'Foto kenangan' : 'Foto di surat', k)).join('');
 }
 
 function resizeImage(file, max = 800) {
@@ -505,68 +592,36 @@ function resizeImage(file, max = 800) {
   });
 }
 
-// Logo aplikasi: foto dipotong bulat di tengah, latar warna tema, ada 💖 kecil.
-// Semua isi ada di dalam "zona aman" ikon Android (lingkaran 80%), jadi nggak kepotong.
-function makeIcon(file, size = 512) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const t = (THEMES[content.theme] || THEMES[DEFAULT_THEME]).vars;
-      const c = document.createElement('canvas');
-      c.width = c.height = size;
-      const g = c.getContext('2d');
-      const bg = g.createLinearGradient(0, 0, size, size);
-      bg.addColorStop(0, t['--pink-soft']);
-      bg.addColorStop(1, t['--pink']);
-      g.fillStyle = bg;
-      g.fillRect(0, 0, size, size);
-      const mid = size / 2;
-      const r = size * 0.36;
-      g.beginPath(); g.arc(mid, mid, r + size * 0.025, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
-      g.save();
-      g.beginPath(); g.arc(mid, mid, r, 0, Math.PI * 2); g.clip();
-      const side = Math.min(img.width, img.height); // potong kotak di tengah
-      g.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, mid - r, mid - r, r * 2, r * 2);
-      g.restore();
-      g.font = `${Math.round(size * 0.17)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText('💖', size * 0.69, size * 0.7);
-      URL.revokeObjectURL(img.src);
-      c.toBlob((b) => (b ? resolve(b) : reject(new Error('gagal'))), 'image/jpeg', 0.9);
-    };
-    img.onerror = reject;
-    img.src = URL.createObjectURL(file);
-  });
-}
-
 function storagePath(publicUrl) {
   const marker = '/object/public/photos/';
   const i = publicUrl?.indexOf(marker) ?? -1;
   return i >= 0 ? decodeURIComponent(publicUrl.slice(i + marker.length)) : null;
 }
 
+/** kecilin & upload satu foto, balikin alamatnya (mode contoh: cuma ditampilin, nggak ke mana-mana) */
+async function unggahFoto(file, max = 800) {
+  const blob = await resizeImage(file, max); if (PREVIEW) return URL.createObjectURL(blob);
+  const path = `${couple.owner}/${Date.now()}-${randomSlug()}.jpg`, { error } = await sb.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' });
+  if (error) throw error;
+  return sb.storage.from('photos').getPublicUrl(path).data.publicUrl;
+}
 $('#photo-list').addEventListener('change', async (e) => {
   const input = e.target.closest('[data-photo]');
   const file = input?.files?.[0];
   if (!file) return;
-  if (PREVIEW) { toast('Mode contoh: upload foto butuh login'); input.value = ''; return; }
   const key = input.dataset.photo;
   const slot = PHOTO_SLOTS.find((x) => x.key === key);
-  if (slot?.premium && !isCustom()) { input.value = ''; return; }
+  if (paketFoto[slot.jenis]()) { input.value = ''; return; }
   toast('Lagi upload foto…');
   try {
-    const blob = slot?.icon ? await makeIcon(file) : await resizeImage(file, slot?.face ? 500 : 800);
-    const path = `${couple.owner}/${Date.now()}-${randomSlug()}.jpg`;
-    const { error } = await sb.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' });
-    if (error) throw error;
-    const old = storagePath(getPath(content.photos, key));
-    setPath(content.photos, key, sb.storage.from('photos').getPublicUrl(path).data.publicUrl);
-    if (old) sb.storage.from('photos').remove([old]);
-    renderPhotos();
-    await save('📸 Foto tersimpan!');
+    const url = await unggahFoto(file, slot.jenis === 'muka' ? 500 : 800), old = storagePath(getPath(content.photos, key));
+    setPath(content.photos, key, url); if (key === 'faces.pasangan') lepas.muka = true;
+    if (old && !PREVIEW) sb.storage.from('photos').remove([old]);
+    renderPhotos(); refreshNama(); renderKarakter(); if (PREVIEW) updateProgress();
+    await save('Foto tersimpan!');
   } catch (err) {
     console.error(err);
-    toast('Yahh upload gagal, coba lagi 🥺');
+    toast('Fotonya gagal di-upload, coba lagi ya');
   }
 });
 
@@ -575,9 +630,10 @@ $('#photo-list').addEventListener('click', async (e) => {
   if (!b) return;
   const key = b.dataset.photoDel;
   const old = storagePath(getPath(content.photos, key));
-  setPath(content.photos, key, null);
+  setPath(content.photos, key, null); if (key === 'faces.pasangan') lepas.muka = true;
   if (old) sb.storage.from('photos').remove([old]);
-  renderPhotos();
+  renderPhotos(); refreshNama();
+  if (PREVIEW) updateProgress();
   await save('Foto dihapus');
 });
 
@@ -586,8 +642,10 @@ $('#view-editor').addEventListener('input', (e) => {
   const el = e.target.closest('[data-path]');
   if (!el) return;
   setPath(content, el.dataset.path, el.hasAttribute('data-number') ? Number(el.value) : el.value);
-  if (el.dataset.path.startsWith('names.')) refreshPreviews();
+  if (el.dataset.path.startsWith('names.')) { refreshPreviews(); refreshNama(); if (el.dataset.path === 'names.pasangan') lepas.nama = true; }
   else el.parentElement.querySelector('.msg-prev')?.replaceChildren(previewText(el.value));
+  const m = el.closest('.msg-item'), l = el.closest('.letter-item');
+  if (m) segarkan(m, pesanku(+m.dataset.idx)); else if (l) segarkan(l, suratku(+l.dataset.surat));
   markDirty();
 });
 // Profil berdua: tanggal lahir → kode acak (sha256 dari kode game + tanggal), tanggal aslinya nggak disimpan
@@ -597,7 +655,7 @@ async function birthdayHash(date) {
 }
 function renderBirthdays() {
   for (const r of ['pasangan', 'pengirim']) {
-    $(`[data-bd-state="${r}"]`).textContent = content.profiles[r] ? '✓ Udah diisi (isi lagi kalau mau ganti)' : 'Belum diisi';
+    $(`[data-bd-state="${r}"]`).textContent = content.profiles[r] ? 'Udah diisi. Isi lagi kalau mau ganti' : 'Belum diisi';
     $(`[data-bd-state="${r}"]`).classList.toggle('ok', !!content.profiles[r]);
   }
 }
@@ -607,7 +665,7 @@ document.querySelectorAll('[data-birthday]').forEach((input) => input.addEventLi
   input.value = '';
   renderBirthdays();
   markDirty();
-  toast('Tanggal lahir tersimpan 🎂');
+  toast('Tanggal lahir tersimpan');
 }));
 
 // Kartu Deep Talk tambahan: satu pertanyaan per baris
@@ -623,8 +681,13 @@ $('#view-editor').addEventListener('change', (e) => {
 });
 
 let saving = null;
-async function save(message = 'Tersimpan 💖') {
-  if (PREVIEW) { if (message) toast('Mode contoh: perubahan nggak disimpan'); return false; }
+/** PIN + nama & foto yang diganti pasangannya dari dalam game: itu yang ditampilin di sini */
+async function siapPin() {
+  await muatPin({ sb, contoh: PREVIEW, nama: namaOf, toast, berubah: () => renderEditor() });
+  if (kunci?.nama) content.names.pasangan = kunci.nama; if (kunci?.muka) content.photos.faces.pasangan = kunci.muka;
+}
+async function save(message = 'Tersimpan') {
+  if (PREVIEW) { markDirty(false); if (message) toast('Mode contoh: perubahan nggak disimpan'); return false; }
   clearTimeout(autoSaveTimer);
   if (saving) await saving; // tunggu simpanan sebelumnya selesai
   saving = doSave(message);
@@ -636,12 +699,13 @@ async function doSave(message) {
   const pill = $('#save-bar');
   $('#save-state').textContent = 'Menyimpan…';
   pill.classList.remove('failed');
-  const { error } = await sb.from('couples').update({ content }).eq('id', couple.id);
-  if (error) {
+  const { error } = await sb.from('couples').update({ content }).eq('id', couple.id), L = lepas; lepas = { nama: false, muka: false };
+  if (error || !(await lepasProfil(L.nama, L.muka))) {
+    lepas = { nama: L.nama || lepas.nama, muka: L.muka || lepas.muka };
     console.error(error);
     pill.classList.add('failed');
     $('#save-state').textContent = 'Gagal nyimpen, tap buat coba lagi';
-    toast('Gagal nyimpen, cek internet terus coba lagi 🥺');
+    toast('Gagal nyimpen, cek internet terus coba lagi ya');
     return false;
   }
   dirty = false;
@@ -663,39 +727,36 @@ $('#btn-open').addEventListener('click', async (e) => {
   else if (ok) location.href = $('#btn-open').href;
 });
 
-$('#btn-copy').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText($('#game-link').textContent);
-    toast('Link disalin! Kirim ke pasanganmu 💌');
-  } catch {
-    toast('Nggak bisa nyalin otomatis, salin manual yaa');
-  }
+$('#btn-copy').addEventListener('click', async (e) => {
+  if (!(await salinTombol(e.currentTarget, $('#game-link').textContent, $('#game-link')))) toast('Tahan link-nya, terus pilih Salin');
 });
 
 // ---------- Akun ----------
 const waLink = (text) => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}`;
-$('#login-help').innerHTML = `Belum punya akun? <a href="/bayar">Pesan di sini</a> · <a href="#" id="go-forgot">Lupa password?</a>`;
+$('#masuk-wa').href = waLink('Halo! Aku mau masuk ke CMS Love Quest, tapi login-nya nggak ketemu 🙏');
 
 // ---------- Lupa password: link reset lewat email (Supabase Auth) ----------
 $('#go-forgot').addEventListener('click', (e) => { e.preventDefault(); setStatus(''); $('#fg-email').value = $('#in-email').value; show('forgot'); });
 $('#fg-back').addEventListener('click', (e) => { e.preventDefault(); setStatus(''); show('login'); });
 $('#form-forgot').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const btn = $('#fg-go'); btn.disabled = true;
+  const beres = sibuk($('#fg-go'), 'Ngirim…');
   const { error } = await sb.auth.resetPasswordForEmail($('#fg-email').value.trim(), { redirectTo: `${location.origin}/admin` });
-  btn.disabled = false;
+  beres('Kirim lagi');
   // Sengaja nggak bilang emailnya terdaftar atau nggak (biar nggak bisa dipakai nebak email orang)
   if (error && !/not found|user/i.test(error.message)) { setStatus(`Gagal ngirim: ${error.message}. Coba lagi bentar lagi, atau chat admin.`); return; }
-  setStatus('Kalau email itu terdaftar, link buat bikin password baru udah dikirim. Cek inbox & folder spam ya 📧');
+  setStatus('Kalau email itu terdaftar, link-nya udah dikirim. Cek inbox sama folder spam ya.', 'ok');
 });
 if (sb) sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') { setStatus(''); show('newpass'); } });
 $('#form-newpass').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const beres = sibuk(e.submitter || e.target.querySelector('.btn'), 'Nyimpen…');
   const { error } = await sb.auth.updateUser({ password: $('#np-pass').value });
+  beres();
   if (error) { setStatus(`Gagal: ${error.message}`); return; }
   history.replaceState(null, '', location.pathname);
   setStatus('');
-  toast('Password baru tersimpan 🔐');
+  toast('Password baru tersimpan');
   await loadMine();
 });
 $('#btn-create').href = waLink('Halo! Aku udah punya akun Love Quest tapi game-nya belum ada 🥺');
@@ -703,12 +764,12 @@ $('#btn-create').href = waLink('Halo! Aku udah punya akun Love Quest tapi game-n
 $('#form-login').addEventListener('submit', async (e) => {
   e.preventDefault();
   setStatus('');
-  const { error } = await sb.auth.signInWithPassword({ email: $('#in-email').value.trim(), password: $('#in-pass').value });
-  if (error) {
-    setStatus(error.message.includes('Invalid login') ? 'Email atau password salah.' : `Gagal: ${error.message}`);
-    return;
-  }
-  await loadMine();
+  const beres = sibuk(e.submitter || e.target.querySelector('.btn'), 'Masuk…');
+  try {
+    const { error } = await sb.auth.signInWithPassword({ email: $('#in-email').value.trim(), password: $('#in-pass').value });
+    if (error) { setStatus(error.message.includes('Invalid login') ? 'Email atau password salah. Coba dicek lagi ya.' : /fetch|network/i.test(error.message) ? 'Nggak bisa nyambung. Cek internet kamu ya.' : `Gagal: ${error.message}`); return; }
+    await loadMine();
+  } finally { beres(); }
 });
 
 $('#btn-logout').addEventListener('click', async () => {
@@ -727,23 +788,28 @@ async function loadMine() {
   if (error) { setStatus(`Gagal memuat: ${error.message}`); return; }
   if (!data) { show('create'); return; }
   couple = data;
-  content = withDefaults(data.content || {});
+  content = withDefaults(data.content || {}); await siapPin();
   show('editor');
   renderEditor();
   markDirty(false);
   checkUpgradeReturn();
 }
 
+// Paket baru udah aktif: kasih tau apa aja yang kebuka
+async function paketAktif(p) {
+  const [{ isiPaketList }, { confetti }] = await Promise.all([import('./offer.js'), import('./confetti.js')]);
+  const el = document.createElement('div'); el.className = 'tour';
+  el.innerHTML = `<div class="tour-card naik-kartu"><span class="tour-ic">${ikon('crown', '')}</span><h3>Paket ${ISI[p].nama} udah aktif!</h3><p>Yang sekarang bisa kamu pakai:</p>${isiPaketList(p)}<button type="button" class="btn">Mulai ngisi</button></div>`;
+  el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('.btn')) el.remove(); });
+  document.body.appendChild(el); confetti(120);
+}
 // Balik dari Midtrans setelah bayar upgrade: tunggu sampai paketnya jadi Premium
 let upgradeWatching = false;
 async function checkUpgradeReturn() {
   const id = new URLSearchParams(location.search).get('upgrade');
-  if (!id || upgradeWatching || couple.plan === 'custom') {
-    if (id && couple.plan === 'custom') { history.replaceState(null, '', location.pathname); toast('Premium udah aktif ✨ Tema, karakter, lagu & muka kebuka!'); }
-    return;
-  }
+  if (!id || upgradeWatching) return;
   upgradeWatching = true;
-  setStatus('Ngecek pembayaran upgrade… 💳');
+  setStatus('Ngecek pembayaran upgrade…');
   for (let i = 0; i < 30; i++) {
     await new Promise((r) => setTimeout(r, 3000));
     const { data: { session } } = await sb.auth.getSession();
@@ -751,9 +817,9 @@ async function checkUpgradeReturn() {
       method: 'POST', headers: { apikey: anonKey, Authorization: `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'upgrade_check', order_id: id }),
     }).then((r) => r.json()).catch(() => null);
     if (data?.status === 'failed') { setStatus('Pembayaran upgrade dibatalin atau kedaluwarsa. Coba upgrade lagi ya.'); history.replaceState(null, '', location.pathname); upgradeWatching = false; return; }
-    if (data?.plan === 'custom') {
-      couple.plan = 'custom'; setStatus(''); history.replaceState(null, '', location.pathname);
-      renderEditor(); toast('Premium udah aktif ✨ Tema, karakter, lagu & muka kebuka!');
+    if (data?.status === 'paid' && ISI[data.plan]) {
+      couple.plan = data.plan; setStatus(''); history.replaceState(null, '', location.pathname);
+      renderEditor(); paketAktif(data.plan);
       upgradeWatching = false; return;
     }
   }
@@ -762,11 +828,11 @@ async function checkUpgradeReturn() {
 }
 
 if (PREVIEW) {
-  couple = { id: 'contoh', slug: 'contohkode123', owner: 'contoh' };
-  content = defaultContent();
+  couple = { id: 'contoh', slug: 'contohkode123', owner: 'contoh', active: true, plan: ISI[new URLSearchParams(location.search).get('paket')] ? new URLSearchParams(location.search).get('paket') : 'custom' };
+  content = defaultContent(); await siapPin();
   show('editor');
   renderEditor();
-  setStatus('Mode contoh: kamu bisa lihat & coba editornya, tapi nggak ada yang disimpan.');
+  setStatus('Mode contoh: bebas dicoba, nggak ada yang disimpan.');
   $('#btn-logout').hidden = true;
 } else if (RECOVERY) {
   show('newpass'); // dibuka dari link reset password di email
@@ -775,13 +841,3 @@ if (PREVIEW) {
   // Balik ke halaman ini (misal tombol Back setelah buka game): muat ulang biar nggak pakai tampilan lama
   window.addEventListener('pageshow', (e) => { if (e.persisted && !dirty) loadMine(); });
 }
-
-// Tombol mata: lihat / sembunyikan password
-document.querySelectorAll('.pass-eye').forEach((b) => { b.innerHTML = ICON.eye; });
-document.querySelectorAll('.pass-eye').forEach((b) => b.addEventListener('click', () => {
-  const input = b.previousElementSibling;
-  const show = input.type === 'password';
-  input.type = show ? 'text' : 'password';
-  b.innerHTML = show ? ICON.eyeOff : ICON.eye;
-  b.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Lihat password');
-}));

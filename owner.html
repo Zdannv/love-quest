@@ -12,6 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/masuk.css">
 </head>
 <body class="admin">
   <header class="admin-top">
@@ -22,16 +23,21 @@
   <main class="admin-main">
     <p class="admin-status" id="status" hidden></p>
 
-    <section class="panel login-panel" id="view-login" hidden>
-      <div class="login-hero"><img src="/icons/icon-512.png" alt=""><span class="lh-b1">🔑</span><span class="lh-b2">📊</span></div>
-      <h1>Masuk sebagai owner</h1>
-      <p class="muted">Pakai akun CMS yang sudah dijadikan admin di database.</p>
-      <form id="form-login" class="form">
-        <label>Email<input type="email" id="in-email" required autocomplete="email"></label>
-        <label>Password<span class="pass-wrap"><input type="password" id="in-pass" required autocomplete="current-password"><button type="button" class="pass-eye" aria-label="Lihat password">👁️</button></span></label>
-        <button class="btn" type="submit">Masuk</button>
-      </form>
-    </section>
+    <div class="masuk" id="masuk" hidden>
+      <div class="masuk-kartu">
+        <div class="pang" aria-hidden="true"><img class="pang-logo" src="/icons/icon-192.png?v=2" alt=""><span class="pang-o f"><span class="kar"><img src="/img/cms/kelinci-ungu.webp" alt=""><i class="senyum"></i></span></span><span class="pang-o m"><span class="kar"><img src="/img/cms/beruang-biru.webp" alt=""><i class="senyum"></i></span></span></div>
+        <p class="masuk-pesan" id="masuk-pesan" role="alert" hidden></p>
+        <section id="view-login" hidden>
+          <h1>Masuk sebagai owner</h1>
+          <p class="masuk-sub">Khusus pengelola Love Quest.</p>
+          <form id="form-login" class="form">
+            <label>Email<input type="email" id="in-email" required autocomplete="email"></label>
+            <label>Password<span class="pass-wrap"><input type="password" id="in-pass" required autocomplete="current-password"><button type="button" class="pass-eye"></button></span></label>
+            <button class="btn" type="submit">Masuk</button>
+          </form>
+        </section>
+      </div>
+    </div>
 
     <div id="view-list" hidden>
       <section class="owner-hero">
@@ -78,7 +84,7 @@
           <div class="grid2">
             <label>Kuota pemakaian (kosongin = bebas)<input id="pf-max" type="number" min="1" placeholder="contoh: 100"></label>
             <div class="field-label pf-plans">Berlaku buat
-              <span class="row"><label class="check"><input type="checkbox" id="pf-basic" checked> Love Quest</label><label class="check"><input type="checkbox" id="pf-custom" checked> Premium</label></span>
+              <span class="row"><label class="check"><input type="checkbox" id="pf-normal" checked> Normal</label><label class="check"><input type="checkbox" id="pf-custom" checked> Premium</label></span>
             </div>
           </div>
           <label>Teks pita di halaman depan (opsional)<input id="pf-banner" maxlength="80" placeholder="contoh: Promo 11.11: hemat Rp11.000!"></label>
@@ -111,8 +117,9 @@
             <div class="grid2">
               <label>Paket
                 <select id="new-plan">
-                  <option value="basic">Love Quest (Rp29rb)</option>
-                  <option value="custom">Love Quest Premium (Rp49rb)</option>
+                  <option value="custom">Premium</option>
+                  <option value="normal">Normal</option>
+                  <option value="free">Gratis</option>
                 </select>
               </label>
               <label>Aktif selama

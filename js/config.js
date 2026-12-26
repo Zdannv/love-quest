@@ -34,22 +34,9 @@ export const CONFIG = {
   metaPixel: '1654558549096649',
   whatsapp: '6285136086902', // cuma buat kontak/bantuan (bayar semuanya otomatis lewat /bayar)
 
-  // Jualan sekarang cuma 1 paket: semua fitur (paket 'custom' di database), sekali bayar, selamanya.
-  // Harganya ikut pengaturan owner (prices.custom), cadangannya 99.000.
-  // `value` = nilai tiap fitur buat disusun di kartu harga (dicoret, lalu ditotal). Ini nilai fitur, bukan klaim "harga lama".
-  offer: {
-    name: 'Love Quest Lengkap',
-    price: 99000,
-    items: [
-      { icon: '🎮', text: '120 level petualangan + 20+ game duel & co-op berdua', value: 79000 },
-      { icon: '😆', text: 'Muka kalian jadi karakter di game', value: 49000 },
-      { icon: '💌', text: 'Pesan tiap level & surat rahasia, isi sendiri lewat CMS', value: 39000 },
-      { icon: '💬', text: '100+ kartu Deep Talk buat ngobrol berdua', value: 29000 },
-      { icon: '🐾', text: 'Pet 3D (16 hewan), streak & notif ngajak main', value: 29000 },
-      { icon: '🎨', text: 'Logo app pakai foto kalian, 7 tema & 4 lagu', value: 25000 },
-    ],
-    perks: ['Sekali bayar, akses selamanya', 'Akun langsung jadi otomatis', 'Bisa diedit kapan aja'],
-  },
+  // Harga Premium cadangan (yang dipakai: setelan owner, prices.custom). Nilai yang dicoret di kartu dihitung dari js/paket.js (BENEFIT).
+  // Isi tiap paket ada di js/paket.js
+  offer: { price: 99000 },
 
   // Coba gratis: 11 game unggulan lawan bot "pasanganmu", tiap game 20 detik. Sisanya kekunci.
   // how: 'solo' = versi sendirian yang udah ada lawan botnya, 'net' = versi berdua dengan bot pura-pura jadi pasangan
@@ -83,50 +70,6 @@ export const CONFIG = {
 
   // Model: sekali bayar, akses selamanya (nggak ada biaya bulanan).
   // Upgrade Love Quest → Premium = bayar selisihnya (Rp20.000).
-  packages: [
-    {
-      name: 'Love Quest',
-      price: 'Rp29.000',
-      per: 'sekali bayar',
-      note: 'Akses selamanya, tanpa biaya bulanan.',
-      tag: 'Paling pas buat mulai',
-      highlights: ['120 level game couple dimainin berdua', '21 game duel & kerja sama dari HP masing-masing', 'Isi sendiri lewat CMS: nama, pesan tiap level, foto, surat', 'Deep Talk 100+ kartu, peliharaan 3D & streak berdua', 'Pasangan lagi offline? Latihan lawan bot dulu'],
-      features: [
-        'Akun CMS (halaman admin) pribadi buat ngelola isi game sendiri, kapan aja, langsung dari HP',
-        'Yang bisa kamu ganti: nama kalian, pesan tiap level, kuis, surat, foto surat & foto puzzle',
-        'Foto kalian juga muncul di Puzzle Bareng & Kartu Kembar',
-        'Perubahan langsung muncul di game pasanganmu, nggak perlu kirim link baru',
-        'Petualangan berdua 120 level: 10 dunia, tiap level beres ada pesan dari kamu, surat rahasia kebuka tiap satu dunia tamat',
-        'Game couple dimainin bareng dari HP masing-masing: sumo, adu hitung, balon berdua, masak bareng, perang bantal, bom, penalti, balapan, gelut, jalan pulang berdua, tebak pasangan, dll.',
-        'Main bebas tanpa level: tiap main lagi makin susah, plus papan skor siapa yang paling sering menang',
-        'Pasangan lagi offline? Tetep bisa latihan lawan bot',
-        'Tebak Gambar & Gambar Udara: gambar pakai jari di depan kamera, pasangan nebak dari HP-nya',
-        'Kartu Deep Talk: 100 pertanyaan buat ngobrol berdua, bisa ditambah pertanyaan sendiri',
-        'Peliharaan 3D bareng (kucing): kasih makan, mandiin, ajak main tiap hari',
-        'Streak berdua + notifikasi pengingat jam 7 malam',
-        'Bisa dipasang di home screen & tetap bisa dimainin offline',
-      ],
-    },
-    {
-      name: 'Love Quest Premium',
-      price: 'Rp49.000',
-      per: 'sekali bayar',
-      note: 'Akses selamanya. Udah punya Love Quest? Upgrade ke Premium cukup Rp20.000.',
-      tag: 'Tampilan khusus buat kalian',
-      highlights: ['Semua isi paket Love Quest', 'Muka kalian jadi karakter game', 'Logo aplikasi pakai foto kalian', 'Semua 16 hewan peliharaan + tema, karakter & lagu', 'Upgrade dari paket biasa cukup Rp20.000'],
-      features: [
-        'Semua isi paket Love Quest',
-        'Muka, logo, tema, karakter & lagu juga bisa kamu atur dan ganti sendiri kapan aja di CMS',
-        'Muka kalian jadi karakter game: yang terbang, lari, target lempar hati, sampai yang muncul di Tap si Imut',
-        'Logo aplikasi di HP pakai foto kalian',
-        'Tema warna pilihan kalian (6 pilihan)',
-        'Karakter hewan kesukaan kalian (14 pilihan)',
-        'Bebas pilih peliharaan 3D: 16 hewan (panda, rubah, pinguin, dll.)',
-        '4 pilihan lagu',
-      ],
-    },
-  ],
-
   // Pertanyaan Kartu Deep Talk tambahan dari pembeli (lewat CMS), satu string per kartu
   talkCustom: [],
 
@@ -227,7 +170,7 @@ export const CONFIG = {
       { q: 'Kalau {pengirim} telat bales chat, artinya…', options: ['Lupa', 'Lagi sibuk tapi tetep mikirin {pasangan}', 'Ketiduran 😴', 'Lupa tapi boong'], answer: 1, yes: 'Selalu kepikiran kok 🧠💖' },
     ],
     [
-      { q: 'Emoji yang paling cocok buat {pasangan}?', options: ['🐰', '🌸', '☀️', 'Semuanya!'], answer: 3, yes: 'Lucu, cantik, dan bikin hangat ✨' },
+      { q: 'Emoji yang paling cocok buat {pasangan}?', options: ['🐰', '🌸', '☀️', 'Semuanya!'], answer: 3, yes: 'Lucu, manis, dan bikin hangat ✨' },
       { q: 'Cara paling ampuh baikan kalau lagi ngambek?', options: ['Minta maaf', 'Bawain jajan 🍰', 'Gombalin', 'Semua jurus sekaligus'], answer: 3, yes: 'Combo attack! 💥💖' },
       { q: 'Tempat terbaik di dunia menurut {pengirim}?', options: ['Pantai', 'Gunung', 'Di samping {pasangan} 🥹', 'Kasur'], answer: 2, yes: 'Di mana pun, asal sama {pasangan} 🥹' },
     ],
@@ -246,86 +189,82 @@ export const CONFIG = {
   // Pesan level 61–120 (dunia 6–10), diisi pembeli lewat CMS. Yang kosong pakai pesan bawaan (lihat duo-levels.js)
   duoMessages: [],
 
-  // Surat rahasia di akhir tiap dunia (urut dunia 1–10). Dunia 5 = `finalLetter` di bawah: dari dulu kebukanya di level 60,
+  // Surat rahasia di akhir tiap 12 level (urut 1–10), sengaja umum: nggak nyebut dunia di petanya. Dunia 5 = `finalLetter` di bawah: dari dulu kebukanya di level 60,
   // jadi surat yang udah ditulis pembeli lama tetap di tempatnya.
   letters: [
     `Hai {pasangan},
 
-Satu dunia beres! Jujur, aku kira kita bakal nyerah di tengah jalan gara-gara rebutan menang 😆
+Ini surat pertama dari aku. Sengaja aku umpetin, biar kamu punya alasan buat main terus sama aku 😆
 
-Ini surat pertama dari sepuluh. Sengaja aku umpetin, biar kamu punya alasan buat main terus sama aku.
+Aku tuh nggak jago ngomong manis langsung. Suka salah tingkah duluan. Jadi aku tulis di sini aja.
 
-Lanjut ya, masih banyak yang mau aku ceritain 💌`,
-    `Hai lagi, {pasangan} 🍬
-
-Dua puluh empat level bareng kamu, dan aku belum bosen sama sekali. Sama gamenya, apalagi sama kamu.
-
-Makasih ya udah nyempetin main, padahal harimu pasti udah panjang. Hal kecil kayak gini tuh berarti banget buat aku.
-
-Jangan lupa makan. Permen di game nggak dihitung 😤`,
+Makasih ya udah dateng ke hidup aku. Dari semua hal baik yang pernah aku dapet, kamu yang paling pengen aku jaga 💌`,
     `{pasangan},
 
-Bayangin kita lagi duduk di pinggir pantai, nggak ngapa-ngapain, cuma dengerin ombak. Buat aku, itu udah cukup banget.
+Kalau ada yang nanya kenapa aku suka kamu, biasanya aku cuma jawab "ya suka aja". Padahal jawabannya panjang.
 
-Aku nggak butuh tempat yang jauh atau mahal. Yang penting kamu di sebelah aku.
+Aku suka cara kamu ketawa. Cara kamu cerita sampai lupa napas. Cara kamu pura-pura nggak ngambek, padahal jelas banget ngambek.
 
-Nanti kita ke pantai beneran ya? Aku yang bawa tiker, kamu yang bawa jajan 🌊`,
+Kecil-kecil semua, ya? Tapi kalau dikumpulin, jadinya kamu. Dan aku suka semuanya 🤍`,
+    `Buat {pasangan},
+
+Makasih udah sabar sama aku. Sama chat aku yang kadang lama dibalesnya, sama mood aku yang kadang nggak jelas.
+
+Makasih udah dengerin cerita yang sama berkali-kali, terus tetep ketawa kayak baru pertama denger.
+
+Kamu mungkin ngerasa nggak ngelakuin apa-apa. Buat aku, itu udah banyak banget 🌷`,
     `{pasangan},
 
-Kalau malem ini kamu lagi capek, baca surat ini pelan-pelan aja ya.
+Kalau kamu baca ini pas lagi capek, bacanya pelan-pelan aja.
 
 Kamu nggak harus selalu kuat. Kalau lagi berat, cerita ke aku. Aku mungkin nggak selalu punya solusinya, tapi aku selalu punya waktu buat dengerin.
 
-Sekarang istirahat dulu. Besok kita main lagi 🌙`,
+Sekarang minum dulu, rebahan, terus bayangin aku lagi pukpuk kamu 🤗`,
     null,
     `{pasangan},
 
-Masuk hutan aja aku berani, asal bareng kamu. Sendirian mah ogah 🍄
+Kita pasti pernah salah paham. Diem-dieman, nunggu siapa yang chat duluan, padahal dua-duanya sama-sama kangen 😅
 
-Kadang kita juga suka nyasar, kan? Salah paham, diem-dieman, terus baikan lagi. Tapi ujungnya kita selalu ketemu jalan pulang.
+Maaf ya buat semua kata yang keluar pas aku lagi capek. Maaf kalau aku kadang telat ngertiin kamu.
 
-Makasih ya udah sabar jalan bareng aku.`,
+Aku masih belajar. Dan aku seneng, belajarnya bareng kamu.`,
     `{pasangan},
 
-Di luar mau sedingin apa pun, chat dari kamu tuh selalu bikin anget ❄️
+Aku lagi kangen. Nggak ada alasan khusus, tiba-tiba aja keinget kamu.
 
-Aku nggak selalu pinter ngomongnya, jadi aku tulis di sini aja: aku sayang kamu. Nggak pakai tapi.
+Keinget cara kamu manggil nama aku. Keinget ketawa kamu yang nular. Keinget jalan bareng yang nggak jelas tujuannya, tapi selalu pengen aku ulang.
 
-Sini, peluk dulu 🧣`,
+Kalau abis baca ini kamu juga kangen, chat aku ya. Aku balesnya cepet, janji 📱`,
     `{pasangan},
 
-Hubungan kita tuh mirip roller coaster. Ada naiknya, ada turunnya, ada teriaknya juga 🎢
+Aku punya banyak rencana yang belum sempet aku ceritain. Pengen jajan bareng di tempat yang belum pernah kita datengin. Pengen nonton film sampai ketiduran. Pengen foto-foto jelek yang nggak bakal kita upload.
 
-Tapi kalau disuruh antre lagi dari awal, aku tetep mau naik. Asal yang duduk di sebelahku tetep kamu.
+Nggak harus mahal, nggak harus jauh. Yang penting pas aku noleh ke samping, ada kamu.
 
-Habis ini kita ke taman hiburan beneran, yuk?`,
+Kita cicil satu-satu ya. Mulai dari yang paling gampang: ketemu 🤝`,
     `{pasangan},
 
-Seratus delapan level. Kita udah sampai luar angkasa 🚀
+Aku mau bilang sesuatu yang mungkin jarang kamu denger: kamu hebat.
 
-Dari miliaran orang di bumi, kok bisa ya aku ketemunya sama kamu? Aku juga nggak ngerti, tapi aku bersyukur banget.
+Kamu tetep jalan walau lagi berat. Kamu tetep baik ke orang, padahal hari kamu sendiri belum tentu enak. Aku lihat semuanya, walau nggak selalu aku bilang.
 
-Tinggal satu dunia lagi. Di ujungnya ada surat terakhir. Siap-siap tisu ya.`,
+Jadi kalau suatu hari kamu ragu sama diri kamu sendiri, buka surat ini lagi. Ada aku yang selalu percaya sama kamu 🌻`,
     `{pasangan} sayang,
 
-Seratus dua puluh level. Kita beneran nyelesain semuanya, berdua 👑
+Ini surat terakhir, dan aku nulisnya paling lama. Bukan karena bingung, tapi karena nggak ada kata yang pas buat bilang seberapa sayang aku sama kamu.
 
-Aku bikin semua ini cuma buat satu orang, yaitu kamu. Tiap pesan dan tiap surat, semuanya aku siapin sambil bayangin muka kamu pas bacanya.
+Aku bikin semua ini cuma buat satu orang, yaitu kamu. Biar tiap kamu buka game-nya, kamu inget ada yang selalu mikirin kamu.
 
-Makasih udah main sampai akhir. Makasih udah milih aku, tiap hari.
-
-Game-nya boleh tamat. Kitanya jangan ya 💍`,
+Makasih udah milih aku, tiap hari. Game-nya boleh tamat. Kitanya jangan ya 💍`,
   ],
 
   finalLetter: `Hai {pasangan} sayang,
 
-Kalau kamu lagi baca ini, berarti kamu udah main game kecil yang {pengirim} bikin khusus buat kamu. Hebat banget! 🥳
+Kalau kamu baca surat ini, berarti kita udah main sejauh ini, berdua. Hebat banget kita 🥳
 
-Setiap level, setiap pesan, dan setiap hati yang kamu tangkep, semuanya {pengirim} siapin sambil mikirin kamu.
+Tiap pesan di game ini aku siapin sambil bayangin muka kamu pas bacanya. Semoga ada satu dua yang bikin kamu senyum sendiri.
 
-Makasih ya udah jadi orang yang bikin hari-hari {pengirim} lebih berwarna.
-
-Sayang kamu, hari ini, besok, dan seterusnya 💖`,
+Aku nggak tau besok kayak apa. Tapi kalau boleh milih, aku mau besoknya tetep ada kamu. Lusa juga. Terus gitu aja sampai lama 💖`,
 };
 
 // Teks pesan bawaan (sebelum diganti isi CMS): pesan yang masih bawaan diganti pesan versi Main Berdua (lihat duo-levels.js)

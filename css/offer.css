@@ -1,27 +1,34 @@
-:root { --v-offer: 103; }
-/* Kartu harga 1 paket (nilai tiap fitur dicoret → total → harga bayar) + bar beli yang nempel di bawah.
-   Dipakai di landing, coba gratis & /bayar (lihat js/offer.js). */
-
-.of-card { position: relative; max-width: 470px; margin: 0 auto; padding: 22px 18px 20px; text-align: left; background: #fff; border-radius: 28px;
-  box-shadow: 0 0 0 3px var(--pink), 0 8px 0 var(--pink-deep), 0 22px 40px rgba(var(--sh), .2); }
-.of-kicker { display: inline-block; padding: 4px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--pink-deep); background: var(--t3); }
-.of-head h3 { margin: 8px 0 14px; font-size: 25px; line-height: 1.15; }
-.of-list { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 10px; }
-.of-list li { display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 10px; font-size: 14.5px; line-height: 1.3; color: var(--ink); }
-.of-ic { width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center; font-size: 17px; background: linear-gradient(145deg, var(--t4), #efe4ff); }
-.of-val { font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--ink-soft); text-decoration-color: #ff4d6d; text-decoration-thickness: 2px; }
-.of-total { position: relative; margin: 4px 0 12px; padding: 14px 16px 12px; border-radius: 20px; background: linear-gradient(160deg, var(--t2), var(--t3)); border: 2px dashed var(--accent-light); }
-.of-sum { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 600; color: var(--ink-soft); }
-.of-sum s { text-decoration-color: #ff4d6d; text-decoration-thickness: 2px; }
-.of-pay { display: flex; flex-direction: column; margin-top: 8px; }
-.of-pay span { font-size: 14px; font-weight: 700; color: var(--ink); }
-.of-pay b { margin: 2px 0 3px; font-size: 40px; line-height: 1; color: var(--pink-deep); letter-spacing: -.5px; }
-.of-pay em { font-style: normal; font-size: 12.5px; font-weight: 600; color: var(--ink-soft); }
-.of-badge { position: absolute; top: -13px; right: 14px; padding: 4px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 800; color: #6b4a00; background: #ffd34d; box-shadow: 0 2px 0 #e0b21f; rotate: 3deg; }
-.of-perks { list-style: none; padding: 0; margin: 0 0 14px; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; font-weight: 600; color: #23935b; }
-.of-perks li::before { content: '✓ '; font-weight: 800; }
+:root { --v-offer: 104; }
+/* Kartu 3 paket (landing & coba gratis) + bar yang nempel di bawah. Lihat js/offer.js */
+.pk3 { display: grid; gap: 16px; max-width: 470px; margin: 0 auto; text-align: left; color: var(--ink); }
+.pk { padding: 22px 20px 20px; border-radius: 30px; background: #fff; display: flex; flex-direction: column; }
+.pk header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; } .pk h3 { margin: 0; font-size: 26px; line-height: 1.1; } .pk header small { font-size: 15px; color: var(--ink-soft); }
+.pk-custom { background: #ffd45e; color: #3f2600; } .pk-custom header small, .pk-custom .pk-harga small, .pk-custom .pk-harga s { color: #6b4300; } .pk-hemat { padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 700; background: #4a2c00; color: #fff; }
+.pk-harga { margin: 14px 0 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; } .pk-harga b { font-size: 36px; line-height: 1.1; font-weight: 700; } .pk-harga s { font-size: 17px; font-weight: 600; color: var(--ink-soft); } .pk-harga small { flex-basis: 100%; font-size: 14.5px; color: var(--ink-soft); }
+.pk-isi { list-style: none; margin: 0 0 18px; padding: 0; display: grid; font-size: 16px; line-height: 1.32; flex: 1; align-content: start; }
+.pk-isi li { position: relative; padding: 5px 0 5px 29px; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.pk-isi li::before { content: ''; position: absolute; left: 7px; top: calc(5px + .24em); width: 6px; height: 12px; border: solid #1b8a5f; border-width: 0 3px 3px 0; transform: rotate(42deg); } .pk-custom .pk-isi li::before { border-color: #8a5200; }
+.pk-isi s { flex: none; font-weight: 600; font-size: .94em; color: var(--ink-soft); text-decoration: line-through 2px #e0244f; font-variant-numeric: tabular-nums; } .pk-custom .pk-isi s { color: #6b4300; }
+/* yang lebih dari paket di bawahnya: satu blok warna, tebel, panah naik */
+.pk-isi li.naik { margin-inline: -10px; padding: 8px 12px 8px 40px; font-weight: 700; background: var(--pink-soft); } .pk-custom .pk-isi li.naik { background: #fff3cf; }
+.pk-isi li.naik::before { left: 10px; top: 8px; width: 21px; height: 21px; border: 0; border-radius: 50%; transform: none; background: var(--pink-deep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 18V6.5M6.5 11.5 12 6l5.5 5.5'/%3E%3C/svg%3E") center/15px no-repeat; } .pk-custom .pk-isi li.naik::before { background-color: #a65800; }
+/* yang nggak didapet: redup, tanda silang */
+.pk-isi li.min { color: var(--ink-soft); } .pk-isi li.min::before { left: 5px; top: calc(5px + .3em); width: 12px; height: 12px; border: 0; transform: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' stroke='%236f6590' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M1.8 1.8l8.4 8.4M10.2 1.8l-8.4 8.4'/%3E%3C/svg%3E") center/12px no-repeat; }
+.pk-isi li.strip::before { background: linear-gradient(#6f6590, #6f6590) center/12px 3px no-repeat; }
+/* yang naik dikumpulin jadi satu blok di atas */
+.pk-isi li { order: 2; } .pk-isi .pk-judul { order: 0; } .pk-isi li.naik { order: 1; } .pk-isi li.min { order: 3; } .pk-isi .pk-total { order: 4; } .pk-isi li.naik:not(:has(~ .naik)) { border-radius: 0 0 18px 18px; margin-bottom: 4px; }
+.pk-isi .pk-judul { margin-inline: -10px; padding: 9px 12px 2px; border-radius: 18px 18px 0 0; font-size: 14.5px; font-weight: 700; background: var(--pink-soft); color: var(--pink-deep); } .pk-custom .pk-isi .pk-judul { background: #fff3cf; color: #8a4a00; } .pk-isi .pk-judul::before, .pk-isi .pk-total::before { display: none; }
+.pk-isi .pk-total { margin-top: 8px; padding: 10px 0 0; border-top: 2px dashed rgba(70, 40, 120, .2); font-weight: 700; } .pk-isi .pk-total s { font-size: 1em; font-weight: 700; } .pk-custom .pk-isi .pk-total { border-color: rgba(90, 55, 0, .3); }
+.pk .btn { width: 100%; font-size: 20px; white-space: nowrap; } .pk-free { background: transparent; box-shadow: inset 0 0 0 3px var(--t4); } .pk-free .btn { background: #fff; color: var(--pink-deep); }
+/* Layar lebar: tiga kartu sejajar, tiap fitur sebaris di semua kartu */
+@media (min-width: 900px) {
+  .pk3 { width: min(1080px, 100vw - 64px); max-width: none; margin-left: 50%; transform: translateX(-50%); grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 18px; align-items: stretch; }
+  /* di sini urutannya asli biar sebaris antar kartu, jadi bloknya bisa kepisah */
+  .pk3 .pk-isi li { order: 0; } .pk3 .pk-isi li.naik { border-radius: 0; margin-bottom: 0; } .pk3 .pk-isi li.naik:not(.naik + .naik) { border-top-left-radius: 18px; border-top-right-radius: 18px; } .pk3 .pk-isi li.naik:not(:has(+ .naik)) { border-bottom-left-radius: 18px; border-bottom-right-radius: 18px; }
+  .pk3 .pk-judul { display: none; } .pk3 .pk-isi li { align-items: center; } .pk3 .pk-isi li::before { top: calc(50% - 9px); } .pk3 .pk-isi li.naik::before { top: calc(50% - 10.5px); } .pk3 .pk-isi li.min::before { top: calc(50% - 6px); }
+  @supports (grid-template-rows: subgrid) { .pk { display: grid; grid-row: span 16; grid-template-rows: subgrid; row-gap: 0; } .pk3 .pk-isi { grid-row: span 13; grid-template-rows: subgrid; row-gap: 0; margin: 0; } .pk3 .pk .btn { align-self: end; margin-top: 18px; } }
+}
 a.btn { display: inline-block; text-align: center; text-decoration: none; }
-.btn.of-go { display: block; width: 100%; font-size: clamp(16px, 4.9vw, 19px); padding: 14px 12px; white-space: nowrap; }
 
 /* Bar beli nempel di bawah layar */
 .buy-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 18; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
@@ -36,5 +43,5 @@ a.btn { display: inline-block; text-align: center; text-decoration: none; }
 .bb-price small { font-size: 11.5px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bb-go { flex: none; font-size: 16.5px; padding: 12px 22px; }
 
-/* Landing: sekarang cuma 1 paket, jadi kartunya di tengah (bukan grid 2 kolom) */
+/* Landing: kartunya ngatur kolomnya sendiri */
 .lp-prices#lp-prices { display: block; grid-template-columns: none; }

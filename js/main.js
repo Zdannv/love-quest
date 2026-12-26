@@ -7,10 +7,17 @@ import { setupNav } from './nav.js';
 import { maybeWelcome } from './welcome.js';
 import { renderKoleksi, renderH2H } from './memories.js';
 import { bump, playedType, getStats } from './stats.js';
-import { duoParams, DUO_LEVELS, duoStars as duoStarsAll } from './duo-levels.js';
+import { duoParams, DUO_LEVELS, SEMUA_LEVEL, DUNIA_MAIN, duoStars as duoStarsAll } from './duo-levels.js';
+import { ISI, boleh, gameBoleh, paketku, paketLevel, jumlahSurat } from './paket.js';
 import { track } from './track.js';
 import { gameTile, gameHead, gameColor, sampul } from './game-look.js';
-import { initPet, grantCoins, partnerDaily, recordMatch, getShared, getSaver, hariSelamat } from './pet.js';
+import { initPet, grantCoins, partnerDaily, recordMatch, getShared, getSaver, hariSelamat, simpanRupa, isiDompet, beliPakaiKoin, klaimBelanja, namaPet, namaAcc } from './pet.js';
+import { rupaBerdua, setRupa } from './rupa.js';
+import { bukaKarakter } from './karakter.js';
+import { pasangBelanja, mulaiBelanja, bukaPaket, bukaBonus, adaBonus, muatPaketBaru } from './belanja.js';
+import { iklanBar, iklanHabisMain, tutupIklan } from './iklan.js';
+import { mulaiChat, bukaChat, tutupChat, lencana } from './chat.js';
+import { pasang, perluPasang, bisaLangsung, onPasang } from './pasang.js';
 import { renderRiwayat, bukaGame } from './riwayat.js';
 import { initSaver, barisSaver } from './penyelamat.js';
 import { RUMAH } from './peta-rumah.js';
@@ -20,7 +27,9 @@ import { THEMES, CHARACTERS, applyTheme } from './themes.js';
 import { SHOWCASES } from './showcase.js';
 import { initTalk, kartuHariIni } from './talk.js';
 import { initDraw } from './draw.js';
-import { mountOnline, enterLobby, refreshLobby, inviteGame, openFree, openAdventure, bukaPeta, pilihKategori, matchExtra, on as onNet, send as sendNet, me as meNet, peer as peerNet, playerLook } from './online.js';
+import { bukaHarta, kepingBaru } from './peta.js';
+import { pasangSurat, gayaSurat } from './surat.js';
+import { mountOnline, enterLobby, refreshLobby, inviteGame, openFree, openAdventure, bukaPeta, pilihKategori, matchExtra, kirimRupa, on as onNet, send as sendNet, me as meNet, peer as peerNet, playerLook } from './online.js';
 import { ONLINE_GAMES, LEVEL_GAMES } from './online-games.js';
 import { newSeries, addMatch, saveLast, lastScores, hudScore, matchHtml, finalHtml, finalTitle, tally, isTeam, cleanLog } from './series.js';
 import { DUO_NAMES, DUO_ICONS, DUO_WORLDS, trackLevel, recordDuo, duoUnlocked, getDuoLevel, nextDuoLevel, duoLabel, duoMsg, duoCleared, openAllDuo, isAction, PER_WORLD, letterLevel, letterOf } from './duo-levels.js';
@@ -31,10 +40,12 @@ import { mulaiSuara, stopSuara, celetuk, siapinSuara } from './suara.js';
 import { confetti } from './confetti.js';
 import { applySettings, openSettings } from './settings.js';
 import { esc, pick, shuffle } from './util.js';
-import { offerCard, buyBar, rp, offerPrice } from './offer.js';
+import { offerCard, buyBar, rp, offerPrice, hargaPaket, linkPaket } from './offer.js';
 import { initPixel, px, offerData } from './pixel.js';
 import { renderHub, mountBuyBar, makeClock, promoHtml, offerSheet, closeSheet, backOffer, lockedOffer, trialGame, lockedGame, markPlayed } from './trial.js';
 import { setRole } from './profile.js';
+import { jagaKunci } from './kunci.js';
+import { bukaProfil, gantiFoto, bisaGantiFoto, profilTeks } from './akun.js';
 
 // Coba gratis (/?lihat=coba): satu halaman utama, game lawan bot 20 detik, ujungnya ngajak beli
 const TRIAL = Boolean(CONFIG.trialMode);
@@ -42,6 +53,9 @@ let trialRoot = null, trialBack = false;
 import { COOP_LEVELS } from './games/coop.js';
 import { lazyStart, prefetchGame } from './game-loader.js';
 import { streakEnabled, getPlayer, setPlayer, clearPlayer, recordPlay, flushPlays, pendingPlays, loadStreak, notifyPlayed, pushState, enablePush, setBadge } from './streak.js';
+
+// Game yang pakai PIN: PIN-nya diganti pas game lagi kebuka → minta PIN lagi
+if (!CONFIG.demo && !CONFIG.showcase && CONFIG.slug) jagaKunci();
 
 // ---------- Dunia & level ----------
 // Di demo semua puzzle pakai foto yang diupload pengunjung (atau gambar contoh).
@@ -320,8 +334,9 @@ const SOLO_ON = false;
 
 // ---------- Layar ----------
 const $ = (s) => document.querySelector(s);
-const screens = { memo: $('#screen-memo'), home: $('#screen-home'), map: $('#screen-map'), game: $('#screen-game'), letter: $('#screen-letter'), talk: $('#screen-talk'), online: $('#screen-online'), draw: $('#screen-draw'), pet: $('#screen-pet') };
+const screens = { memo: $('#screen-memo'), chat: $('#screen-chat'), home: $('#screen-home'), map: $('#screen-map'), game: $('#screen-game'), letter: $('#screen-letter'), talk: $('#screen-talk'), online: $('#screen-online'), draw: $('#screen-draw'), pet: $('#screen-pet') };
 fxWatch(); // emoji di halaman → ikon 3D
+document.documentElement.classList.toggle('tanpa-bagi', !boleh('bagi')); // paket Gratis: semua tombol bagikan nggak ada (css/layar.css)
 const talk = initTalk({ sfx, bagi: (o) => bagikan(o) }); // Kartu Deep Talk
 let drawOpen = false;
 const draw = initDraw({ sfx, toast: (t) => toast(t), onClose: () => { drawOpen = false; }, bagi: (o) => bagikan(o), onDone: (r) => gambarBeres(r) }); // Tebak Gambar
@@ -330,10 +345,11 @@ const modal = $('#modal');
 const pet = initPet({ sfx, toast: (t) => toast(t) }); // Peliharaan Kita
 // Tantangan harian: tiap misi selesai → koin ke dompet peliharaan bareng + kabar kecil
 initDaily({
-  types: SOLO_ON ? SOLO_TYPES.filter((t) => t !== 'quiz' && t !== 'coop') : Object.keys(ONLINE_GAMES).filter((t) => !['talk', 'pictio', 'tebak', 'samaan', 'puzzle', 'memory'].includes(t)),
+  types: SOLO_ON ? SOLO_TYPES.filter((t) => t !== 'quiz' && t !== 'coop') : Object.keys(ONLINE_GAMES).filter((t) => !['talk', 'pictio', 'tebak', 'samaan', 'puzzle', 'memory'].includes(t) && gameBoleh(t)),
   duoOnly: !SOLO_ON,
   name: (t) => TYPE_NAME[t] || ONLINE_GAMES[t]?.name || t, icon: (t) => ONLINE_GAMES[t]?.icon || TYPE_ICON[t] || '🎮',
   onDone: ({ tasks, coins, bonus, count }) => {
+    if (!boleh('streak')) return; // paket Gratis: tanpa misi harian
     grantCoins(coins, { done: count }).catch(() => {});
     setTimeout(() => {
       toast(bonus ? `🎉 3 misi hari ini beres! +${coins} 🪙 buat peliharaan` : `🎯 Misi beres: ${tasks.map((t) => t.t).join(', ')} · +${coins} 🪙`);
@@ -364,8 +380,8 @@ let rumah = null, rumahKunci = '', rumahTunggu = 0;
 const SAPA = { f: ['hihi, geli!', 'peluk dong', 'main yuk!', 'kangen yaa?', 'sini duduk'], m: ['eh, apa?', 'gas main!', 'laper nih', 'cieee', 'sini sini'], p: ['main sama aku dong', 'laper…', 'elus lagi!'] };
 function jamLangit() { const j = window.__jam ?? new Date().getHours(); return j >= 5 && j < 10 ? 'pagi' : j >= 10 && j < 15 ? 'siang' : j >= 15 && j < 18 ? 'sore' : 'malam'; }
 function nyalainBeranda() {
-  if (CONFIG.demo || TRIAL) return;
-  const hero = $('#hm-hero'), view = $('#hm-view'), pet = getStats().pet?.kind || null, k = [getFace('pasangan'), getFace('pengirim'), getChars().pasangan.emoji, getChars().pengirim.emoji, pet, jamLangit(), getLook().theme].join('|');
+  if (CONFIG.demo || TRIAL || gantiBuka) return;
+  $('#hm-ganti').hidden = false; const hero = $('#hm-hero'), view = $('#hm-view'), pet = getStats().pet?.kind || null, k = [getFace('pasangan'), getFace('pengirim'), getChars().pasangan.emoji, getChars().pengirim.emoji, pet, jamLangit(), getLook().theme, JSON.stringify(rupaBerdua())].join('|');
   hero.dataset.langit = jamLangit(); if (rumah && rumahKunci === k) return; if (rumah) matiinBeranda(); if (rumahTunggu || navigator.connection?.saveData) return;
   const nanti = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1800 }) : (f) => setTimeout(f, 500);
   rumahTunggu = 1; nanti(async () => {
@@ -373,6 +389,19 @@ function nyalainBeranda() {
     try { const L = await import('./layar3d.js'); if (!aktif()) return; const b = await L.beranda(view, { pet, ruang: () => { const a = hero.getBoundingClientRect(), b = $('#btn-play').getBoundingClientRect(); return [$('.hm-top').offsetHeight + 4, b.left < a.right ? Math.max(0, a.bottom - b.top) : a.height * 0.12]; } }); if (!aktif()) { b?.destroy(); return; } rumah = b; rumahKunci = k; } catch (e) { console.warn('beranda 3D nggak jalan', e); } finally { rumahTunggu = 0; }
   });
 }
+// Ganti karakter (hewan & warna): js/karakter.js. Panggungnya gantian sama beranda (satu mesin gambar)
+let gantiBuka = false;
+async function gantiKarakter(coba) {
+  if (gantiBuka) return; gantiBuka = true; sfx('click');
+  const role = whoAmI() || (await askProfile({ sfx })); if (!role) { gantiBuka = false; return; }
+  matiinBeranda();
+  bukaKarakter({ role, sfx, toast, foto: bisaGantiFoto() ? () => gantiFoto({ sfx, toast }) : null, coba: typeof coba === 'string' ? coba : null, selesai: (r) => {
+    gantiBuka = false; if (r) { setRupa({ [role]: r }); kirimRupa(); toast('Karaktermu udah ganti! Kepakai di semua game'); confetti(60); simpanRupa(role).catch(() => toast('Belum kesimpen, nanti dicoba lagi pas ada internet')); }
+    updateHero();
+  } });
+}
+$('#hm-ganti')?.addEventListener('click', gantiKarakter);
+document.addEventListener('lq:rupa', () => { if (!gantiBuka && $('#screen-home').classList.contains('active')) updateHero(); });
 function matiinBeranda() { rumah?.destroy(); rumah = null; $('#hm-say').className = 'hm-say'; }
 $('#hm-view')?.addEventListener('click', (e) => {
   if (!rumah) return; const b = e.currentTarget.getBoundingClientRect(), k = rumah.tap(e.clientX - b.left), [x, y] = rumah.kepala(k), s = $('#hm-say');
@@ -381,16 +410,28 @@ $('#hm-view')?.addEventListener('click', (e) => {
 $('#talk-home')?.addEventListener('click', () => { sfx('click'); show('talk'); talk.hariIni(); });
 
 // Kartu besar di beranda: nunjukin level berikutnya & progres bintang
+function misiHarian() { if (!CONFIG.demo && boleh('streak')) renderDaily($('#daily-home')); kartuPaket(); }
+// Paket Gratis & Normal: ajakan naik paket di beranda
+function kartuPaket() {
+  const el = $('#hm-paket'); if (!el || CONFIG.demo || CONFIG.showcase) return;
+  const p = paketku(), t = { free: ['Paket Gratis', 'Buka 20+ game, pet & surat rahasia'], normal: ['Paket Normal', 'Buka 20+ game, chat & 2 Legendary'] }[p];
+  const b = p === 'custom' ? adaBonus() : [];
+  if (b.length) { el.hidden = false; el.innerHTML = `<span class="hp-ic" aria-hidden="true">👑</span><span class="hp-tx"><small>Bonus Premium</small><b>Pilih ${b.map((j) => (j === 'k' ? '1 karakter' : '1 pet')).join(' & ')} Legendary gratis</b></span><span class="hp-go">Pilih</span>`; return; }
+  el.hidden = !t; if (t) el.innerHTML = `<span class="hp-ic" aria-hidden="true">${p === 'free' ? '🔓' : '👑'}</span><span class="hp-tx"><small>${t[0]}</small><b>${t[1]}</b></span><span class="hp-go">Naik</span>`;
+}
+$('#hm-chat')?.addEventListener('click', () => { sfx('click'); if (boleh('chat')) show('chat'); else bukaPaket({ fitur: 'chat' }); });
+$('#hm-paket')?.addEventListener('click', () => { sfx('click'); if (paketku() === 'custom') bukaBonus(); else bukaPaket(); });
+document.addEventListener('lq:milik', kartuPaket);
 function updateHero() {
   const el = $('#hero-title'); if (!el) return;
   if (!SOLO_ON) {
-    const ds = duoStarsAll(), doneN = DUO_LEVELS.filter((L) => ds[L.id]).length, next = DUO_LEVELS.find((L) => !ds[L.id]);
-    el.textContent = next ? `Level ${next.num}` : 'Tamat semua!';
-    $('#hero-sub').textContent = next ? DUO_NAMES[next.type] : '120 level beres berdua';
-    $('#hero-ic').innerHTML = next ? sampul(next.type, DUO_ICONS[next.type], true) : '👑';
+    const ds = duoStarsAll(), doneN = DUO_LEVELS.filter((L) => ds[L.id]).length, next = DUO_LEVELS.find((L) => !ds[L.id]), lanjut = next ? null : SEMUA_LEVEL[DUO_LEVELS.length]; // lanjut = level berikutnya ada di paket atasnya
+    el.textContent = next || lanjut ? `Level ${(next || lanjut).num}` : 'Tamat semua!';
+    $('#hero-sub').textContent = next ? DUO_NAMES[next.type] : lanjut ? `Kebuka di paket ${ISI[paketLevel(lanjut.num)].nama}` : '120 level beres berdua';
+    $('#hero-ic').innerHTML = next ? sampul(next.type, DUO_ICONS[next.type], true) : lanjut ? '🔒' : '👑';
     // jejak dunia ini: 12 langkah, ujungnya surat
-    const wi = next ? next.world : DUO_WORLDS.length - 1, langkah = DUO_LEVELS.filter((L) => L.world === wi), sisa = langkah.filter((L) => !ds[L.id]).length;
-    $('#hero-bar').innerHTML = `<span class="hp-dots">${langkah.map((L) => `<i class="${ds[L.id] ? 'ok' : L === next ? 'now' : ''}"></i>`).join('')}</span><span class="hp-surat" aria-hidden="true">💌</span><small>${sisa ? `${sisa === 1 ? 'Sekali lagi' : `${sisa} level lagi`} kebuka surat dari ${esc(getNames().pengirim)}` : 'Semua surat udah kebuka'}</small>`;
+    const wi = next ? next.world : DUNIA_MAIN - 1, langkah = SEMUA_LEVEL.filter((L) => L.world === wi), sisa = langkah.filter((L) => !ds[L.id]).length;
+    $('#hero-bar').innerHTML = `<span class="hp-dots">${langkah.map((L) => `<i class="${ds[L.id] ? 'ok' : L === next ? 'now' : ''}"></i>`).join('')}</span><span class="hp-surat" aria-hidden="true"><img src="/img/peta/${wi}h.webp" alt="" width="34" height="34"></span><small>${!jumlahSurat() ? `Surat dari ${esc(getNames().pengirim)} ada di paket Normal` : sisa ? `${sisa === 1 ? 'Sekali lagi' : `${sisa} level lagi`} kebuka surat dari ${esc(getNames().pengirim)}` : 'Semua surat udah kebuka'}</small>`;
     const n = getNames(), c = getChars(), last = lastScores(seriesScope(), whoAmI()), g = last.last;
     const ava = (r) => { const f = getFace(r); return `<i>${f ? `<img src="${esc(f)}" alt="">` : c[r].emoji}</i>`; };
     $('#hm-avas').innerHTML = ava('pasangan') + ava('pengirim');
@@ -398,7 +439,7 @@ function updateHero() {
     if ($('#screen-home').classList.contains('active')) nyalainBeranda();
     $('#hm-names').textContent = `${n.pasangan} & ${n.pengirim}`;
     $('#free-sub').textContent = g && last.by[g] ? `${gameNameOf(g)} · ${last.by[g].toLowerCase()}` : 'Pilih 1 game, skornya jalan terus';
-    $('#free-ic').innerHTML = [...new Set([g, 'pillow', 'sumo', 'bomb'].filter((x) => ONLINE_GAMES[x]))].slice(0, 3).map((x) => `<i style="--g:${gameColor(x)}">${sampul(x, ONLINE_GAMES[x].icon, true)}</i>`).join('');
+    $('#free-ic').innerHTML = [...new Set([g, 'pillow', 'fight', 'sumo', 'bomb', 'balloon', 'race'].filter((x) => ONLINE_GAMES[x] && gameBoleh(x)))].slice(0, 3).map((x) => `<i style="--g:${gameColor(x)}">${sampul(x, ONLINE_GAMES[x].icon, true)}</i>`).join('');
     return;
   }
   const total = LEVELS.reduce((a, L) => a + starsOf(L), 0);
@@ -423,13 +464,13 @@ async function openMemories() {
       duoDone: DUO_LEVELS.filter((L) => (ds[L.id] || 0) > 0).length, duoTotal: DUO_LEVELS.length,
       ...(SOLO_ON ? {} : { // fokus berdua: petualangan = petualangan berdua
         duoOnly: true, letterAt: letterLevel(0),
-        worlds: DUO_WORLDS.map((w, wi) => { const lv = DUO_LEVELS.filter((L) => L.world === wi); return { name: w.name, icon: w.icon, done: lv.filter((L) => ds[L.id]).length, total: lv.length }; }),
+        worlds: DUO_WORLDS.slice(0, DUNIA_MAIN).map((w, wi) => { const lv = DUO_LEVELS.filter((L) => L.world === wi); return { name: w.name, icon: w.icon, done: lv.filter((L) => ds[L.id]).length, total: lv.length }; }),
         stars: DUO_LEVELS.reduce((a, L) => a + (ds[L.id] || 0), 0), maxStars: DUO_LEVELS.length * 3,
         levelsDone: DUO_LEVELS.filter((L) => ds[L.id]).length, levelsTotal: DUO_LEVELS.length,
       }),
       contoh: Boolean(TRIAL || CONFIG.demo || CONFIG.showcase),
       pesan: DUO_LEVELS.map((L) => { const ok = Boolean(ds[L.id]) || ((TRIAL || CONFIG.demo || CONFIG.showcase) && L.num <= 6); return { num: L.num, world: L.world, game: DUO_NAMES[L.type], ok, teks: ok ? fill(duoMsg(L)) : '' }; }), // versi coba: 6 pesan pertama jadi contoh
-      surat: DUO_WORLDS.map((w, wi) => ({ wi, world: w.name, level: letterLevel(wi), open: letterOpen(wi), read: read.includes(wi) })),
+      surat: DUO_WORLDS.slice(0, jumlahSurat()).map((w, wi) => ({ wi, world: w.name, level: letterLevel(wi), open: letterOpen(wi), read: read.includes(wi) })),
       bests: bestScores(),
       names: { pasangan: n.pasangan, pengirim: n.pengirim, pasanganEmoji: c.pasangan.emoji, pengirimEmoji: c.pengirim.emoji },
       faces: orang.faces,
@@ -444,7 +485,7 @@ async function openMemories() {
   alat.isiSkor = isiSkor; isiSkor();
   if (streakEnabled && getPlayer() && !streakData) { try { streakData = await loadStreak(hariSelamat()); renderKoleksi(root, ctx(), alat); isiSkor(); } catch {} }
 }
-$('#btn-memo')?.addEventListener('click', () => { sfx('click'); show('memo'); });
+$('#btn-memo')?.addEventListener('click', () => { sfx('click'); if (boleh('koleksi')) show('memo'); else bukaPaket({ fitur: 'koleksi' }); });
 // "Main lagi" dari riwayat skor
 function mainLagi(game, level) {
   show('online'); if (TRIAL) return;
@@ -456,16 +497,18 @@ function show(name) {
   if (TRIAL && (name === 'online' || name === 'map')) name = 'home'; // coba gratis: nggak ada lobby / peta, semua di halaman utama
   Object.entries(screens).forEach(([k, el]) => el.classList.toggle('active', k === name));
   document.body.classList.toggle('playing', name === 'game');
+  iklanBar(name);
   if (name !== 'home') matiinBeranda();
   unzoom();
   if (name === 'map') renderMap();
   if (name === 'home' || name === 'map') refreshStreak();
-  if (name === 'home') { updateHero(); if (!CONFIG.demo) renderDaily($('#daily-home')); }
+  if (name === 'home') { updateHero(); misiHarian(); lencana(); }
   if (name === 'letter') renderLetter();
   if (name === 'talk') talk.reset();
   else { talk.setSync(false); talk.tutup(); }
   if (name === 'online') enterLobby();
   if (name !== 'draw' && drawOpen) draw.close();
+  if (name === 'chat') bukaChat(); else tutupChat();
   if (name === 'pet') pet.open(); else pet.close();
   if (name === 'memo') openMemories();
   if (TRIAL && name === 'home') trialHome();
@@ -479,7 +522,13 @@ $('#btn-pet').addEventListener('click', () => { sfx('click'); show('pet'); });
 
 document.addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]');
-  if (go) { if (go.dataset.letter) { letterNo = +go.dataset.letter; asalSurat = $('#screen-memo').classList.contains('active') ? 'memo' : 'map'; } sfx('click'); closeModal(); stopGame(); show(go.dataset.go); }
+  if (!go) return;
+  sfx('click');
+  if (go.dataset.letter) {
+    letterNo = +go.dataset.letter; asalSurat = $('#screen-memo').classList.contains('active') ? 'memo' : 'map';
+    if (!CONFIG.demo && !CONFIG.showcase && !lettersRead().includes(letterNo)) { closeModal(); stopGame(); if (screens.game.classList.contains('active')) show('map'); bukaHarta(letterNo, { sfx, baca: () => show('letter') }); return; } // surat baru: ditemuin dulu
+  }
+  closeModal(); stopGame(); show(go.dataset.go);
 });
 
 // ---------- Home ----------
@@ -522,7 +571,7 @@ if (CONFIG.showcase) {
   bar.innerHTML = CONFIG.trialMode ? `
     <a href="/" class="sb-back" aria-label="Balik ke halaman depan">←</a>
     <span class="sb-txt"><b>Mode coba gratis</b></span>
-    <a class="btn small" href="/bayar" data-buy>Beli ${rp(offerPrice())}</a>` : `
+    <a class="btn small" href="${linkPaket('free')}" data-gratis>Bikin game gratis</a>` : `
     <a href="/" class="sb-back" aria-label="Balik ke halaman depan">←</a>
     <span class="sb-txt">Contoh: <b>${esc(CONFIG.names.pasangan)} & ${esc(CONFIG.names.pengirim)}</b></span>
     <button class="btn small" data-paket>💌 Bikin versi kalian</button>`;
@@ -537,10 +586,10 @@ document.querySelectorAll('.tutorial video').forEach((v) => {
   v.addEventListener('ended', () => holdMusic(false));
 });
 
-// ---------- Landing: 1 paket (nilai fitur dicoret → Rp99.000) + bar beli nempel di bawah ----------
+// ---------- Landing: 3 kartu paket + bar yang nempel di bawah ----------
 if (CONFIG.demo && $('#lp-prices')) $('#lp-prices').innerHTML = offerCard();
 if (CONFIG.demo && $('#buy-bar')) $('#buy-bar').innerHTML = buyBar();
-document.querySelectorAll('[data-offer-price]').forEach((el) => { el.textContent = rp(offerPrice()); });
+document.querySelectorAll('[data-harga]').forEach((el) => { el.textContent = rp(hargaPaket(el.dataset.harga)); });
 // Cuplikan game di landing (hemat kuota, tapi nggak kosong pas digeser):
 // - poster (webp kecil) baru dimuat pas bagian cuplikan udah deket
 // - video kartu yang kelihatan + 1 kartu di kanan/kirinya diunduh duluan
@@ -607,7 +656,9 @@ if (CONFIG.demo && !CONFIG.showcase && $('.lp')) {
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-try]')) { track('try_click'); px('KlikCoba'); $('#btn-play').click(); return; }
   if (e.target.closest('[data-try-link]')) { track('try_click'); px('KlikCoba'); } // link ke halaman coba gratis
-  if (e.target.closest('a[data-buy]')) { track('paket_open'); px('AddToCart', { ...offerData(offerPrice()), dari: CONFIG.showcase ? 'coba' : 'landing' }); sfx('click'); }
+  const beli = e.target.closest('a[data-buy]'), p = beli?.dataset.buy === 'normal' ? 'normal' : 'custom';
+  if (beli) { track('paket_open'); px('AddToCart', { ...offerData(hargaPaket(p), p), dari: CONFIG.showcase ? 'coba' : 'landing' }); sfx('click'); }
+  if (e.target.closest('a[data-gratis]')) { track('paket_open'); px('Lead', { content_name: 'Love Quest Gratis', dari: CONFIG.showcase ? 'coba' : 'landing' }); sfx('click'); }
 });
 // Bar beli di bawah landing: muncul setelah lewat tombol di hero, ngumpet pas kartu harga kelihatan (biar nggak dobel)
 if (CONFIG.demo && !CONFIG.showcase && $('#buy-bar') && 'IntersectionObserver' in window) {
@@ -655,7 +706,7 @@ if (CONFIG.slug) track('game_open', { once: true });
 // ---------- Paket ----------
 function showPackages() {
   modal.querySelector('.modal-card').innerHTML = `
-    <div class="pk-head"><h2>Bikin versi kalian 💖</h2><p class="detail">Sekali bayar, main selamanya. Akun CMS langsung jadi setelah bayar, isinya kamu yang atur.</p></div>
+    <div class="pk-head"><h2>Bikin versi kalian 💖</h2><p class="detail">Mulai gratis, naik paket kapan aja. Isinya kamu yang atur.</p></div>
     ${offerCard()}
     <div class="modal-actions"><button class="btn ghost" data-act="close">Nanti dulu</button></div>`;
   modal.classList.remove('hidden');
@@ -716,8 +767,11 @@ function settings() {
   openSettings({
     toast,
     resetTutorial: () => { try { Object.keys(localStorage).filter((k) => k.startsWith('lq-howto-')).forEach((k) => localStorage.removeItem(k)); } catch {} },
+    profil: CONFIG.kunci && me ? () => bukaProfil({ sfx, toast }) : null, profilTeks: profilTeks(),
     switchProfile: CONFIG.demo ? null : async () => { forgetProfile(); const role = await askProfile({ sfx }); if (role) toast(`Halo ${getNames()[role]}! 👋`); },
     profileName: me ? getNames()[me] : '',
+    karakter: CONFIG.demo || TRIAL || CONFIG.showcase || current ? null : gantiKarakter,
+    pasang: CONFIG.demo || TRIAL || CONFIG.showcase || !perluPasang() ? null : () => pasang({ sfx, toast }),
     resetProgress: () => { progress = { stars: {} }; saveProgress(); sfx('click'); toast('Progres di HP ini udah direset 🔄'); if (screens.home.classList.contains('active')) updateHero(); },
   });
 }
@@ -1113,15 +1167,20 @@ $('#btn-quit').addEventListener('click', () => {
 // ---------- Main Bareng (online) ----------
 mountOnline({
   sfx, toast, closeModal,
-  modal: (html) => { modal.querySelector('.modal-card').innerHTML = html; modal.classList.remove('hidden'); },
+  modal: (html) => { tutupIklan(); modal.querySelector('.modal-card').innerHTML = html; modal.classList.remove('hidden'); },
   startGame: (game, seed, extra) => { series = newSeries(game); series.peerName = peerNet()?.name; startOnline(game, seed, null, extra); },
   startLevel: (id, seed, extra) => { series = null; startOnline('level', seed, id, extra); },
   note: (L) => fill(duoMsg(L)), scope: seriesScope,
   openTalk: () => { show('talk'); talk.setSync(true); },
+  // Ajakan: lagi main apa, dan masih di game yang barusan diterima atau nggak
+  sibuk: () => Boolean(current || drawOpen),
+  masihMain: (a) => (current?.online ? current.seed === a.seed : a.game === 'pictio' ? drawOpen : a.game === 'talk' && screens.talk.classList.contains('active')),
+  batalMain: (teks) => { series = null; stopGame(); closeModal(); show('online'); toast(teks); },
   openDraw: (seed, extra) => { show('draw'); drawOpen = true; draw.open(true, seed ?? null, extra); },
   bot: (levelId, game) => startBot(levelId, game), canBot: (t) => canBot(t),
   openTalkSolo: () => show('talk'),
-  letters: () => { const read = lettersRead(); return DUO_WORLDS.map((w, wi) => ({ wi, level: letterLevel(wi), world: w.name, open: letterOpen(wi), read: read.includes(wi) })); },
+  naik: bukaPaket, paketBaru: muatPaketBaru,
+  letters: () => { const read = lettersRead(); if (!jumlahSurat()) return [{ wi: 0, paket: 'normal', open: false }]; return DUO_WORLDS.slice(0, jumlahSurat()).map((w, wi) => ({ wi, level: letterLevel(wi), world: w.name, open: letterOpen(wi), read: read.includes(wi) })); },
 });
 
 function onlineParams(game, L, tier = 0) {
@@ -1134,7 +1193,8 @@ function onlineParams(game, L, tier = 0) {
   if (game === 'flyco') game = 'fly';
   if (game === 'memoryco') game = 'memory';
   if (game === 'fly') return { ...LEVELS.find((L) => L.type === 'fly').params };
-  if (game === 'puzzle') return { image: photoFor(null), aspect: '3 / 4' };
+  // Puzzle gantian pakai foto berdua & foto kenangan (urutannya sama di dua HP)
+  if (game === 'puzzle') { const f = userPhotos().filter(Boolean); return { image: f.length ? f[(L ? L.idx ?? L.k ?? 0 : tier) % f.length] : photoFor(null), aspect: '3 / 4' }; }
   if (game === 'memory') {
     const photos = [...new Set([getFace('pasangan'), getFace('pengirim'), ...userPhotos()].filter(Boolean))];
     return { emojis: WORLDS[0].memory, photos };
@@ -1143,7 +1203,7 @@ function onlineParams(game, L, tier = 0) {
 }
 
 function startOnline(game, seed, levelId = null, extra = {}) {
-  stopGame();
+  stopGame(); tutupIklan();
   closeModal();
   const L = getDuoLevel(levelId);
   const G = L ? LEVEL_GAMES[L.type] : ONLINE_GAMES[game];
@@ -1215,7 +1275,7 @@ function catat(game, L, r, id) {
   const hasil = r.asli || (r.draw ? 'draw' : r.win ? 'win' : 'lose'), menang = !duel ? null : hasil === 'draw' ? 'draw' : hasil === 'win' ? me : other, iWrite = menang === me || (menang !== other && me === 'pasangan');
   const job = iWrite ? recordMatch({ id, game: type, menang, judul: r.title, detail: r.skor || r.detail, level: L?.id, nomor: L?.num, bintang: L ? r.stars : r.bintang, papan }) : new Promise((ok) => setTimeout(ok, 1500)).then(getShared);
   return job.then((s) => {
-    const g = { pasangan: 0, pengirim: 0, draw: 0, ...(s.h2h?.[game] || {}) }, e = (s.riw || []).find((x) => x.i === String(id)), koin = e?.c ? `<p class="koin-dapet">+${e.c} 🪙 <small>buat kalian berdua</small></p>` : '';
+    const g = { pasangan: 0, pengirim: 0, draw: 0, ...(s.h2h?.[game] || {}) }, e = (s.riw || []).find((x) => x.i === String(id)), koin = e?.c && paketku() !== 'free' ? `<p class="koin-dapet">+${e.c} 🪙 <small>buat kalian berdua</small></p>` : '';
     if (!papan) return koin;
     if (!iWrite && g.last !== id) { if (hasil === 'draw') g.draw++; else g[other]++; } // kemenangan lawan belum kesimpen: tampilin dulu
     const a = g[me], b = g[other], lead = a > b ? `${n[me]} unggul 👑` : b > a ? `${n[other]} unggul 👑` : 'Imbang! 🤝';
@@ -1235,7 +1295,7 @@ function duoGoal(L) {
 // Hasil level berdua (dipakai main bareng & latihan lawan bot di coba gratis)
 function duoResultHtml(L, r, { again, next, home = 'online', extraNote = '' }) {
   const msg = L && !L.track && r.win ? fill(duoMsg(L)) : '';
-  const letterNow = L && !L.track && r.win && !CONFIG.showcase && L.num % PER_WORLD === 0; // akhir dunia = ada suratnya
+  const letterNow = L && !L.track && r.win && !CONFIG.showcase && L.num % PER_WORLD === 0 && L.world < jumlahSurat(); // akhir dunia = ada suratnya
   const stars = L && r.win ? `<div class="stars">${[0, 1, 2].map((k) => `<span class="star ${k < r.stars ? 'on' : ''}" style="animation-delay:${0.25 + k * 0.25}s">★</span>`).join('')}</div>` : '';
   return `
       <div class="modal-emoji bounce">${r.icon || (r.win ? '🎉' : '💧')}</div>
@@ -1245,18 +1305,19 @@ function duoResultHtml(L, r, { again, next, home = 'online', extraNote = '' }) {
       <p class="detail">${esc(r.detail || '')}</p>
       ${msg ? `<div class="love-note"><span class="from">💌 dari ${esc(getNames().pengirim)}</span>${esc(msg)}</div>` : ''}
       ${extraNote}
+      ${r.win && !letterNow && kepingBaru(L) ? '<button type="button" class="rs-keping" data-go="online"><i aria-hidden="true">💌</i>Ada potongan surat muncul di peta</button>' : ''}
       <div data-h2h></div>
       ${r.win || r.draw ? shareBtn({ tab: 'Hasilnya', jenis: 'skor', label: L ? DUO_NAMES[L.type] : r.game || 'Main berdua', judul: L ? `${duoLabel(L)} beres!` : r.title || 'Beres!', bintang: L && r.win ? r.stars : null, ket: L ? '' : r.detail, pose: 'sorak' }, msg && isiPesan(L)) : ''}
       <div class="modal-actions">
         <button class="btn ghost" data-go="${home}">${L ? 'Peta' : 'Lobby'}</button>
         ${again}
-        ${letterNow ? `<button class="btn" data-go="letter" data-letter="${L.world}">Buka surat 💌</button>` : next}
+        ${letterNow ? `<button class="btn" data-go="letter" data-letter="${L.world}">Buka surat</button>` : next}
       </div>`;
 }
 // Tebak Gambar kelar 6 ronde: dihitung main bareng juga (streak & misi harian)
 function gambarBeres(r) { catat('pictio', null, { title: `${r.ok} dari ${r.n} ketebak!`, detail: `Kategori ${r.nama}`, bintang: r.stars }, r.id); bump('duoGames'); playedType('pictio'); trackDaily('duo'); trackDaily('duoFree'); trackDaily('type:pictio'); catatHari(); }
 // Hari ini udah main (buat streak) + kabarin pasangan kalau ini yang pertama hari ini
-function catatHari() { recordPlay().then((isNew) => { if (isNew) { refreshStreak(true); if (!pendingPlays()) notifyPlayed(); } }).catch(() => {}); }
+function catatHari() { recordPlay().then((isNew) => { if (isNew) { refreshStreak(true); if (!pendingPlays() && boleh('streak')) notifyPlayed(); } }).catch(() => {}); }
 function onlineFinish(token, game, r, L) {
   if (current?.token !== token) return;
   const h2h = !L && game === 'coop' ? Promise.resolve('') : catat(game, L, r, current.seed); // Jalan Pulang: tiap rumahnya udah dicatat sendiri (maju)
@@ -1272,12 +1333,12 @@ function onlineFinish(token, game, r, L) {
   if (!L && series) { series.h2h = h2h; seriesMatch(r); }
   setTimeout(() => {
     if (current?.token !== token) return;
-    stopGame();
+    stopGame(); iklanHabisMain();
     if (!L && series) { seriesSheet(r); return; }
     const next = L && r.win ? nextDuoLevel(L) : null;
     modal.querySelector('.modal-card').innerHTML = duoResultHtml(L, { ...r, game: ONLINE_GAMES[game]?.name }, {
-      again: L ? `<button class="btn ${next ? 'ghost' : ''}" data-ol-level="${L.id}">Ulangi</button>` : `<button class="btn" data-ol-again="${game}">Main lagi</button>`,
-      next: next && duoUnlocked(next) ? `<button class="btn" data-ol-level="${next.id}">Lanjut level ${next.num}</button>` : '',
+      again: L ? `<button class="btn ${r.win && L.num < SEMUA_LEVEL.length ? 'ghost' : ''}" data-ol-level="${L.id}">Ulangi</button>` : `<button class="btn" data-ol-again="${game}">Main lagi</button>`,
+      next: next && duoUnlocked(next) ? `<button class="btn" data-ol-level="${next.id}">Lanjut level ${next.num}</button>` : L && r.win && L.num === DUO_LEVELS.length && L.num < SEMUA_LEVEL.length ? `<button class="btn" data-naik-level="${L.num + 1}">Buka level ${L.num + 1}</button>` : '',
     });
     modal.classList.remove('hidden');
     h2h.then((html) => { const el = modal.querySelector('[data-h2h]'); if (el && html) el.innerHTML = html; });
@@ -1417,13 +1478,13 @@ function botFinish(token, L, r) {
   if (!D && series?.bot) seriesMatch(r);
   setTimeout(() => {
     if (current?.token !== token) return;
-    stopGame();
+    stopGame(); iklanHabisMain();
     if (!D && series?.bot) { seriesSheet({ ...r, title: r.draw ? 'Seri!' : r.win ? 'Kamu menang!' : isTeam(series.game) ? 'Yahh, belum berhasil' : 'Bot-nya menang!' }); return; }
     resultL = L;
     const other = getNames()[whoAmI() === 'pengirim' ? 'pasangan' : 'pengirim'];
     const next = D && r.win && trial ? nextDuoLevel(D) : null;
     const tip = trial
-      ? '<p class="bot-tip">Barusan lawan bot. <b>Lebih seru lawan pasanganmu beneran!</b> Di menu Main, bikin room terus kirim kodenya ke dia</p>'
+      ? '<p class="bot-tip">Barusan lawan bot. <b>Lebih seru lawan pasanganmu beneran!</b> Kirim link game-nya ke dia, terus main bareng</p>'
       : `<p class="bot-tip">Ini baru latihan. Bintang & pesannya kebuka kalau main bareng ${esc(other)} yaa</p>`;
     const res = { ...r, title: r.win ? (D ? `${duoLabel(D)} beres!` : 'Menang lawan bot!') : 'Yahh, belum berhasil', icon: r.win ? '🎉' : '💧' };
     modal.querySelector('.modal-card').innerHTML = duoResultHtml(trial || !D ? D : null, trial ? res : { ...res, win: r.win && !D ? r.win : false, stars: 0, title: r.win ? 'Latihan beres! 💪' : res.title }, {
@@ -1434,7 +1495,7 @@ function botFinish(token, L, r) {
     modal.classList.remove('hidden');
   }, 700);
 }
-if (window.__lqTest) Object.assign(window, { __bot: startBot, __startDuo: (id, seed) => startOnline('level', seed, id), __startFree: (g, seed, extra) => startOnline(g, seed, null, extra) });
+if (window.__lqTest) Object.assign(window, { __seed: () => current?.seed, __bot: startBot, __startDuo: (id, seed) => startOnline('level', seed, id), __startFree: (g, seed, extra) => startOnline(g, seed, null, extra) });
 // ---------- Coba gratis: tiap game lawan bot "pasanganmu", maksimal 20 detik ----------
 // how 'solo' = game sendirian yang udah ada lawan botnya; selain itu versi berdua + HP palsu (js/trial-bots.js)
 const TRIAL_NET = {
@@ -1600,7 +1661,7 @@ function onFinish(token, r) {
   if (r.win && !L.track && !L.bonus) trackDaily('level');
   if (r.win && r.stars >= 3) trackDaily('stars3');
   recordPlay()
-    .then((isNew) => { if (isNew) { refreshStreak(true); if (!pendingPlays()) notifyPlayed(); } })
+    .then((isNew) => { if (isNew) { refreshStreak(true); if (!pendingPlays() && boleh('streak')) notifyPlayed(); } })
     .catch(() => {});
   if (r.win) {
     progress.stars[L.id] = Math.max(starsOf(L), r.stars);
@@ -1648,12 +1709,14 @@ let resultL = null;
 // Tombol "Bagikan" di layar hasil: isinya disiapin pas layarnya muncul, gambarnya baru dibikin pas tombolnya dipencet (js/share.js)
 const PANAH = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7.5 8 12 3.6 16.5 8M5 12.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5.5"/></svg>';
 function bagikan(isi) {
+  if (!boleh('bagi')) { bukaPaket({ fitur: 'bagi' }); return Promise.resolve(); }
   const n = getNames(), c = getChars();
   return import('./share.js').then((m) => m.lembarBagi(isi, { names: { pasangan: n.pasangan, pengirim: n.pengirim }, faces: { pasangan: getFace('pasangan'), pengirim: getFace('pengirim') }, emoji: { pasangan: c.pasangan.emoji, pengirim: c.pengirim.emoji } }, { toast, sfx })).catch(() => toast('Lagi nggak bisa dibuka, cek internet yaa'));
 }
 const isiPesan = (L) => ({ tab: 'Pesannya', jenis: 'pesan', teks: fill(duoMsg(L)), label: `Pesan level ${L.num}`, dari: getNames().pengirim });
 let pendingShare = null;
-function shareBtn(...isi) { pendingShare = isi.filter(Boolean); return `<button class="share-btn" type="button" data-share>${PANAH}Bagikan</button>`; }
+function shareBtn(...isi) { if (!boleh('bagi')) return ''; pendingShare = isi.filter(Boolean); return `<button class="share-btn" type="button" data-share>${PANAH}Bagikan</button>`; } // paket Gratis: tombolnya nggak ada
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-naik-level]'); if (!b) return; sfx('click'); bukaPaket({ level: +b.dataset.naikLevel }); });
 document.addEventListener('click', (e) => { if (!e.target.closest('[data-share]') || !pendingShare) return; sfx('click'); bagikan(pendingShare); });
 function showTrackResult(L, r) {
   const next = r.win ? soloTrack(L.track, L.k + 1) : null;
@@ -1689,7 +1752,7 @@ function showResult(L, r) {
     : isLast
     ? `<button class="btn" data-go="map">Selesai 🏆</button>`
     : opensLetter
-      ? `<button class="btn" data-act="letter">Buka surat 💌</button>`
+      ? `<button class="btn" data-act="letter">Buka surat</button>`
       : `<button class="btn" data-act="next">Lanjut ▶</button>`;
 
   modal.querySelector('.modal-card').innerHTML = r.win ? `
@@ -1745,21 +1808,21 @@ modal.addEventListener('click', (e) => {
 function closeModal() { modal.classList.add('hidden'); }
 
 // ---------- Surat ----------
-$('#letter-share')?.addEventListener('click', () => { sfx('click'); bagikan({ jenis: 'surat', teks: fill(letterOf(letterNo)), buat: getNames().pasangan, dari: getNames().pengirim, label: CONFIG.showcase || CONFIG.demo ? 'Surat rahasia' : `Surat ${letterNo + 1} dari ${DUO_WORLDS.length}` }); });
+$('#letter-share')?.addEventListener('click', () => { sfx('click'); bagikan({ jenis: 'surat', gaya: gayaSurat(letterNo), teks: fill(letterOf(letterNo)), buat: getNames().pasangan, dari: getNames().pengirim, label: CONFIG.showcase || CONFIG.demo ? 'Surat rahasia' : `Surat ${letterNo + 1} dari ${jumlahSurat()}` }); });
+const GOSOK_KEY = () => `lq-gosok-${CONFIG.slug || 'contoh'}`; // pesan rahasia yang udah digosok (nomor surat)
+const gosokan = () => { try { return JSON.parse(localStorage.getItem(GOSOK_KEY())) || []; } catch { return []; } };
 function renderLetter() {
-  const wi = letterNo, no = $('#letter-no');
-  no.hidden = Boolean(CONFIG.demo || CONFIG.showcase);
-  no.textContent = `Surat ${wi + 1} dari ${DUO_WORLDS.length} · ${DUO_WORLDS[wi].name}`;
-  if (!no.hidden && !lettersRead().includes(wi)) { try { localStorage.setItem(LETTER_KEY, JSON.stringify([...lettersRead(), wi])); } catch {} }
-  $('#letter-body').innerHTML = fill(letterOf(wi))
-    .split(/\n\s*\n/)
-    .map((para, k) => `<p style="animation-delay:${0.3 + k * 0.45}s">${esc(para).replace(/\n/g, '<br>')}</p>`)
-    .join('');
-  $('#letter-from').textContent = getNames().pengirim;
-  $('#letter-photo').src = photoFor(null);
+  const wi = letterNo, asli = !CONFIG.demo && !CONFIG.showcase, pernah = asli && lettersRead().includes(wi), n = getNames(), tombol = $('.letter-actions');
+  if (asli && !pernah) { try { localStorage.setItem(LETTER_KEY, JSON.stringify([...lettersRead(), wi])); } catch {} }
   const balik = $('#letter-back'); if (balik) { balik.dataset.go = asalSurat; balik.textContent = asalSurat === 'memo' ? 'Ke koleksi' : 'Ke peta'; }
-  $('#letter-caption').textContent = fill('{pasangan} & {pengirim} 💖');
-  setTimeout(() => { confetti(140); sfx('win'); }, 300);
+  tombol.classList.add('nanti');
+  pasangSurat($('#surat'), {
+    isi: fill(letterOf(wi)), nama: n.pasangan, dari: n.pengirim, gaya: gayaSurat(wi), sfx, langsung: pernah,
+    foto: CONFIG.photos?.letter || (asli ? null : photoFor(null)), // foto contoh jangan nongol di surat punya pembeli
+    no: asli ? `Surat ${wi + 1} dari ${jumlahSurat() || DUO_WORLDS.length} · ${DUO_WORLDS[wi].name}` : '',
+    gosok: gosokan().includes(wi), digosok: () => { try { localStorage.setItem(GOSOK_KEY(), JSON.stringify([...new Set([...gosokan(), wi])])); } catch {} confetti(110); },
+    kebuka: () => { tombol.classList.remove('nanti'); if (!pernah) confetti(90); },
+  });
 }
 
 // ---------- Streak couple ----------
@@ -1809,8 +1872,9 @@ function streakCard() {
 
 function renderStreak() {
   for (const slot of streakSlots) {
-    slot.hidden = !streakEnabled;
-    if (streakEnabled) slot.innerHTML = streakCard();
+    slot.hidden = !streakEnabled || !boleh('streak');
+    if (slot.hidden) continue;
+    slot.innerHTML = streakCard();
   }
   const darurat = $('#hm-selamat'), putus = getPlayer() && saver && streakData?.putus; // streak baru putus: tawarin nyelamatin di paling atas
   if (darurat) { darurat.hidden = !putus; darurat.innerHTML = putus ? barisSaver(saver, putus) : ''; }
@@ -1819,7 +1883,7 @@ function renderStreak() {
   // di peta cukup pil kecil (kartu lengkapnya ada di beranda)
   const pill = $('#streak-pill');
   if (pill) {
-    pill.hidden = !streakEnabled || !getPlayer();
+    pill.hidden = !streakEnabled || !boleh('streak') || !getPlayer();
     if (!pill.hidden) { pill.textContent = `🔥 ${streakData?.count ?? '…'}`; pill.classList.toggle('lit', !!streakData?.litToday); pill.title = streakData ? streakMessage(getPlayer(), streakData) : ''; }
   }
 }
@@ -1834,10 +1898,13 @@ function toast(text) {
   toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
 }
 
+// Belanja karakter, hewan & koin (js/belanja.js). Habis bayar balik ke sini → dicek & langsung dibuka
+pasangBelanja({ sfx, toast, confetti, sibuk: () => Boolean(current || drawOpen || document.querySelector('#modal:not(.hidden)')), koin: isiDompet, beliKoin: beliPakaiKoin, klaim: klaimBelanja, namaPet, namaAcc, pakai: (id) => { if (id.startsWith('k:')) gantiKarakter(id.slice(2)); else { show('pet'); pet.tunjukin(id); } } });
+if (!CONFIG.demo && !CONFIG.showcase) mulaiBelanja();
 let saver = null; // Penyelamat Streak: { gratis, cadangan, hari, koin }
 initSaver({ sfx, toast, confetti, modal: (html) => { modal.querySelector('.modal-card').innerHTML = html; modal.classList.remove('hidden'); }, tutup: () => closeModal(), putus: () => streakData?.putus || null, segarkan: () => refreshStreak() });
 async function refreshStreak(justPlayed = false) {
-  if (!streakEnabled) return;
+  if (!streakEnabled || !boleh('streak')) return;
   renderStreak();
   if (!getPlayer()) return;
   const before = streakData;
@@ -1919,38 +1986,19 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').then(refreshPush).catch(() => {});
 }
 
-let installPrompt = null;
+// Pasang di HP: tombol di beranda (HP Android / kalau Chrome nawarin) & di Pengaturan (js/pasang.js)
 const installBtn = $('#btn-install');
-const isStandaloneApp = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-if (/Android/i.test(navigator.userAgent) && !isStandaloneApp) {
-  // Chrome kadang nggak langsung nawarin install; tombolnya tetap muncul, isinya petunjuk manual
-  installBtn.hidden = false;
-}
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  installPrompt = e;
-  installBtn.hidden = false;
-});
-// Halaman demo bukan game pembeli: tombol pasang ke home screen nggak ditampilin
-if (CONFIG.demo) installBtn.remove();
-installBtn.addEventListener('click', async () => {
-  sfx('click');
-  if (!installPrompt) {
-    toast('Buka menu ⋮ di pojok kanan atas Chrome, terus pilih "Instal aplikasi" / "Tambahkan ke Layar utama" 📲');
-    return;
-  }
-  installPrompt.prompt();
-  await installPrompt.userChoice.catch(() => {});
-  installPrompt = null;
-  installBtn.hidden = true;
-});
-window.addEventListener('appinstalled', () => { installBtn.hidden = true; });
+const cekPasang = () => { installBtn.hidden = !perluPasang() || !(bisaLangsung() || /Android/i.test(navigator.userAgent)); };
+if (CONFIG.demo) installBtn.remove(); // halaman demo bukan game pembeli
+else { cekPasang(); onPasang(cekPasang); }
+installBtn.addEventListener('click', () => { sfx('click'); pasang({ sfx, toast }); });
 
 refreshStreak();
 
 updateHero();
-if (!CONFIG.demo) renderDaily($('#daily-home'));
+misiHarian();
 setupNav();
+iklanBar(Object.keys(screens).find((k) => screens[k]?.classList.contains('active')));
 maybeWelcome({ sfx, onStart: () => { if (SOLO_ON) { if (!Object.keys(progress.stars).length) startLevel(0); } else show('online'); } });
 // Dibuka dari notifikasi "ngajak main" (?duo=1) → langsung ke menu Berdua
 function openFromInvite() { rememberMode('online'); show('online'); }
@@ -1958,7 +2006,13 @@ if (new URLSearchParams(location.search).get('duo') === '1') {
   history.replaceState(null, '', location.pathname + location.search.replace(/[?&]duo=1/, '').replace(/^&/, '?'));
   setTimeout(openFromInvite, 300);
 }
-navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'open-duo') openFromInvite(); });
+// Dibuka dari notifikasi chat (?chat=1)
+mulaiChat({ sfx, toast, buka: (l) => show(l) });
+if (new URLSearchParams(location.search).get('chat') === '1') {
+  history.replaceState(null, '', location.pathname + location.search.replace(/[?&]chat=1/, '').replace(/^&/, '?'));
+  if (boleh('chat')) setTimeout(() => show('chat'), 300);
+}
+navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'open-duo') openFromInvite(); if (e.data?.type === 'open-chat' && boleh('chat') && !current) show('chat'); });
 // Coba gratis dari halaman depan: ?main=<game> → langsung main game itu (lawan bot), selain itu halaman utama coba
 if (TRIAL) {
   setRole('pasangan'); // yang nyoba = "Kamu"

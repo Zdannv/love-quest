@@ -23,10 +23,12 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (!(await allowed(req))) return json({ error: 'Nggak boleh' }, 403);
   const since = new Date(Date.now() - 7 * 864e5).toISOString(), day = since.slice(0, 10);
-  const { data: orders } = await db.from('orders').select('plan, amount, status, promo_code').gte('created_at', since);
+  const { data: orders } = await db.from('orders').select('plan, amount, status, promo_code, item').gte('created_at', since);
   const paid = (orders || []).filter((o) => o.status === 'paid');
   const sum = paid.reduce((a, o) => a + (o.amount || 0), 0);
-  const by = (p: string) => paid.filter((o) => o.plan === p).length;
+  const naik = (o: { plan: string; item?: string | null }) => o.plan === 'upgrade' || String(o.item || '').startsWith('paket:');
+  const by = (p: string) => paid.filter((o) => (p === 'upgrade' ? naik(o) : o.plan === p && !naik(o))).length;
+  const { count: gratis } = await db.from('couples').select('id', { count: 'exact', head: true }).eq('plan', 'free').gte('created_at', since);
   const promos: Record<string, number> = {};
   paid.filter((o) => o.promo_code).forEach((o) => (promos[o.promo_code] = (promos[o.promo_code] || 0) + 1));
   const help = (orders || []).filter((o) => o.status === 'need_help').length;
@@ -37,7 +39,8 @@ Deno.serve(async (req) => {
     '📊 Laporan Love Quest 7 hari terakhir',
     '',
     `💰 Penjualan: ${paid.length} transaksi · ${rp(sum)}`,
-    `   Love Quest ${by('basic')} · Premium ${by('custom')} · Upgrade ${by('upgrade')}`,
+    `   Normal ${by('normal')} · Premium ${by('custom')} · Naik paket ${by('upgrade')} · Belanja di game ${by('toko')}`,
+    `🎁 Daftar gratis: ${gratis ?? 0}`,
     Object.keys(promos).length ? `🏷️ Promo: ${Object.entries(promos).map(([k, v]) => `${k} ${v}x`).join(', ')}` : '🏷️ Promo: belum ada yang dipakai',
     help ? `⚠️ ${help} pesanan perlu dibantu (cek /owner)` : '✅ Nggak ada pesanan yang nyangkut',
     '',

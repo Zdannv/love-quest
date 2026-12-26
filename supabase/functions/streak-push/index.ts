@@ -38,7 +38,7 @@ type Couple = { id: string; slug: string; plan: string; content: Record<string, 
 
 function people(c: Couple) {
   const names = c.content?.names ?? {};
-  const chars = c.plan === 'custom' ? (c.content?.characters ?? {}) : {};
+  const chars = ['normal', 'custom'].includes(c.plan) ? (c.content?.characters ?? {}) : {};
   const info = (p: Player) => ({
     name: String(names[p] || '').trim() || DEFAULT_NAME[p],
     emoji: EMOJI[chars[p]] ?? EMOJI[DEFAULT_CHAR[p]],
@@ -90,7 +90,7 @@ async function sendTo(c: Couple, player: Player, payload: Record<string, unknown
 
 async function activeCouples(filter?: { slug?: string; ids?: string[] }) {
   const today = fmt.format(new Date());
-  let q = db.from('couples').select('id, slug, plan, content').eq('active', true).gte('paid_until', today);
+  let q = db.from('couples').select('id, slug, plan, content').eq('active', true).or(`paid_until.is.null,paid_until.gte.${today}`); // null = akses selamanya
   if (filter?.slug) q = q.eq('slug', filter.slug);
   if (filter?.ids) q = q.in('id', filter.ids);
   const { data, error } = await q;
@@ -110,6 +110,7 @@ Deno.serve(async (req) => {
     if (!ids.length) return json({ ok: true, sent: 0 });
     let sent = 0;
     for (const c of await activeCouples({ ids })) {
+      if (c.plan === 'free') continue; // paket Gratis: streaknya belum kebuka
       const info = await streakInfo(c.id);
       const who = people(c);
       for (const p of PLAYERS) {
@@ -130,6 +131,7 @@ Deno.serve(async (req) => {
   if (body.type === 'played' && typeof body.slug === 'string' && PLAYERS.includes(body.player)) {
     const [c] = await activeCouples({ slug: body.slug });
     if (!c) return json({ error: 'game nggak aktif' }, 404);
+    if (c.plan === 'free') return json({ ok: true });
     const p = body.player as Player;
     const o = other(p);
     const info = await streakInfo(c.id);
@@ -157,6 +159,7 @@ Deno.serve(async (req) => {
   if (body.type === 'invite' && typeof body.slug === 'string' && PLAYERS.includes(body.player)) {
     const [c] = await activeCouples({ slug: body.slug });
     if (!c) return json({ error: 'game nggak aktif' }, 404);
+    if (c.plan === 'free') return json({ ok: true, sent: 0 }); // paket Gratis: tanpa notifikasi
     const p = body.player as Player, o = other(p), who = people(c);
     const now = new Date(), bucket = `invite:${Math.floor(now.getTime() / 120000)}`;
     if (!(await once(c.id, fmt.format(now), bucket, p))) return json({ ok: false, error: 'tunggu-dulu' }, 429);
@@ -166,6 +169,18 @@ Deno.serve(async (req) => {
       body: `Buka sekarang yuk, ${who[p].name} udah nunggu di menu Berdua 💞`,
       tag: 'invite', url: `/c/${c.slug}?duo=1`,
     });
+    return json({ ok: true, sent });
+  }
+
+  // Chat berdua (Premium): isi notifnya diambil dari database, jadi nggak bisa dipakai buat ngirim teks sembarangan
+  if (body.type === 'chat' && typeof body.slug === 'string' && PLAYERS.includes(body.player)) {
+    const [c] = await activeCouples({ slug: body.slug });
+    if (!c || c.plan !== 'custom') return json({ error: 'game nggak aktif' }, 404);
+    const p = body.player as Player, o = other(p), who = people(c), now = new Date();
+    const { data: m } = await db.from('chats').select('kind, body').eq('couple_id', c.id).eq('player', p).neq('kind', 'hapus').gte('created_at', new Date(now.getTime() - 120000).toISOString()).order('id', { ascending: false }).limit(1);
+    if (!m?.length) return json({ ok: true, sent: 0 });
+    if (!(await once(c.id, fmt.format(now), `chat:${Math.floor(now.getTime() / 30000)}`, p))) return json({ ok: true, sent: 0 }); // paling sering 1x per 30 detik
+    const sent = await sendTo(c, o, { title: `💬 ${who[p].name}`, body: m[0].kind === 'stiker' ? 'Ngirim stiker' : String(m[0].body).slice(0, 120), tag: 'chat', url: `/c/${c.slug}?chat=1` });
     return json({ ok: true, sent });
   }
 

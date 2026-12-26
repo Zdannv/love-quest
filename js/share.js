@@ -3,10 +3,14 @@
 // PENTING: link game pribadi (?c=…) nggak pernah ikut di gambar maupun teksnya, cuma lovequest.id.
 import { esc } from './util.js';
 import { fxSrc } from './fx.js';
+import { salin } from './salin.js';
+import { TULISAN, muatTulisan } from './surat.js';
 
 const W = 1080, SITUS = 'lovequest.id', { sin, cos, min, max, PI } = Math;
 const load = (src, cors) => new Promise((ok) => { if (!src) { ok(null); return; } const i = new Image(); if (cors && /^https?:/.test(src) && !src.startsWith(location.origin)) i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 const F = (n, w = 700) => `${w} ${n}px Fredoka, sans-serif`;
+// warna kertas surat di gambar: [kertas, tulisan, aksen, garis]
+const KERTAS_SURAT = { klasik: ['#fffaf0', '#43305f', '#6b3fe0', '#eadfc6'], buku: ['#ffffff', '#2b3a67', '#c33a4f', '#cfe0f6'], kebun: ['#f7fbf0', '#2f4a36', '#2f7d54', '#d5e8d3'], malam: ['#2a1d5e', '#f4eeff', '#ffd77a', '#4d3c8c'], pos: ['#fffefb', '#27395f', '#c9354a', '#d9dfec'], piknik: ['#fffaf3', '#5a2a33', '#cf3b50', '#f7cfd5'], laut: ['#eaf7ff', '#17405f', '#0f6ea8', '#c4e3f5'], jadul: ['#ecd9b6', '#48301c', '#8a3d22', '#d3ba90'], kotak: ['#fdfbff', '#3a2b63', '#6b3fe0', '#e4dbfa'], titik: ['#f3edff', '#40306b', '#6b3fe0', '#ddcffc'] };
 const kotak = (x, a, b, w, h, r) => { x.beginPath(); if (x.roundRect) x.roundRect(a, b, w, h, r); else x.rect(a, b, w, h); };
 const hati = (x, a, b, s) => { x.beginPath(); x.moveTo(a, b + s * 0.62); x.bezierCurveTo(a - s * 1.1, b - s * 0.1, a - s * 0.62, b - s * 0.95, a, b - s * 0.38); x.bezierCurveTo(a + s * 0.62, b - s * 0.95, a + s * 1.1, b - s * 0.1, a, b + s * 0.62); x.closePath(); };
 function baris(x, teks, lebar) { // potong per baris; enter dari tulisannya tetap dihormati, kata kepanjangan dipatahin
@@ -63,20 +67,22 @@ async function gambar(o) {
   }
 
   if (o.jenis === 'surat') {
+    const K = KERTAS_SURAT[o.gaya?.kertas] || KERTAS_SURAT.klasik, T = TULISAN[o.gaya?.tulisan] || TULISAN.tangan, skala = T.z / 20.5, S = (n) => `${T.font === 'Caveat' ? 500 : 400} ${n * skala}px '${T.font}', Caveat, cursive`, SB = (n) => `700 ${n * skala}px '${T.font}', Caveat, cursive`;
+    muatTulisan(o.gaya?.tulisan); try { await Promise.race([new Promise((ok) => setTimeout(ok, 2500)), (async () => { for (let i = 0; i < 12; i++) { const f = await document.fonts.load(S(40)); if (f.length) return; await new Promise((ok) => setTimeout(ok, 200)); } })()]); } catch {}
     const awal = o.teks.trim().split('\n')[0]; if (awal.length <= 40 && awal.toLowerCase().includes(String(o.buat).toLowerCase())) o = { ...o, teks: o.teks.trim().slice(awal.length) }; // sapaannya udah ada di judul kertas
     // tulisannya ditata dulu, baru dibagi per halaman
-    const [, u] = baru(), lw = 920, lx = 80, lebar = lw - 150, tOrang = tinggi ? 330 : 270, tinggiKertas = bawah - atas - tOrang, tata = (k) => { u.font = F(k, 500); const semua = baris(u, o.tutup ? '' : o.teks.trim(), lebar); return semua.filter((t, i) => t.trim() || (i && semua[i - 1].trim())); };
+    const [, u] = baru(), lw = 920, lx = 80, lebar = lw - 150, tOrang = tinggi ? 330 : 270, tinggiKertas = bawah - atas - tOrang, tata = (k) => { u.font = S(k); const semua = baris(u, o.tutup ? '' : o.teks.trim(), lebar); return semua.filter((t, i) => t.trim() || (i && semua[i - 1].trim())); };
     let n = tinggi ? 44 : 42, rapi = tata(n); while (n > 34 && rapi.length * n * 1.42 > tinggiKertas - 366) { n -= 2; rapi = tata(n); } // sebisa mungkin muat satu gambar
     if (rapi.length * n * 1.42 > tinggiKertas - 366) { n = 42; rapi = tata(n); }
     const h = n * 1.42, hal = []; let sisa = [...rapi], pertama = true;
     do { const kap = Math.floor((tinggiKertas - (pertama ? 236 : 120) - 130) / h); hal.push(sisa.splice(0, max(4, kap))); while (sisa.length && !sisa[0].trim()) sisa.shift(); pertama = false; } while (sisa.length && hal.length < 9);
     const out = []; for (let p = 0; p < hal.length; p++) {
       const [c, x] = baru(); latar(x, H, C, 'hati'); const kepala = p === 0 ? 236 : 120, isi = o.tutup ? 5 * 84 : hal[p].length * h, hk = hal.length > 1 ? tinggiKertas : max(520, isi + kepala + 150), y = atas + tOrang + (tinggiKertas - hk) / 2;
-      kertas(x, lx, y, lw, hk, 44, '#fffdf8'); x.save(); kotak(x, lx, y, lw, hk, 44); x.clip(); x.strokeStyle = C.muda; x.lineWidth = 3; for (let q = y + kepala + h - 8; q < y + hk - 96; q += h) { x.beginPath(); x.moveTo(lx + 60, q); x.lineTo(lx + lw - 60, q); x.stroke(); } x.restore(); await berdua(x, 'duduk', W / 2, y, tinggi ? 380 : 310, true);
-      x.textAlign = 'left'; x.textBaseline = 'middle'; if (p === 0) { x.font = F(66, 700); x.fillStyle = C.aksen; x.fillText(`Buat ${o.buat},`, lx + 75, y + 104, lw - 150); x.font = F(32, 600); x.fillStyle = '#8b7aa6'; x.fillText(o.label || '', lx + 75, y + 174, lw - 150); }
+      kertas(x, lx, y, lw, hk, 44, K[0]); x.save(); kotak(x, lx, y, lw, hk, 44); x.clip(); x.strokeStyle = K[3]; x.lineWidth = 3; for (let q = y + kepala + h - 8; q < y + hk - 96; q += h) { x.beginPath(); x.moveTo(lx + 60, q); x.lineTo(lx + lw - 60, q); x.stroke(); } x.restore(); await berdua(x, 'duduk', W / 2, y, tinggi ? 380 : 310, true);
+      x.textAlign = 'left'; x.textBaseline = 'middle'; if (p === 0) { x.font = SB(66); x.fillStyle = K[2]; x.fillText(`Buat ${o.buat},`, lx + 75, y + 104, lw - 150); x.font = F(32, 600); x.fillStyle = K[1]; x.globalAlpha = .7; x.fillText(o.label || '', lx + 75, y + 174, lw - 150); x.globalAlpha = 1; }
       if (o.tutup) { coret(x, lx + 75, y + kepala + 50, lebar, 4, C.muda); x.textAlign = 'center'; x.font = F(44, 700); x.fillStyle = C.aksen; x.fillText('Isinya cuma buat kita berdua', W / 2, y + kepala + 50 + 4 * 84); x.textAlign = 'left'; }
-      else { x.font = F(n, 500); x.fillStyle = '#3a2a5c'; hal[p].forEach((t, i) => x.fillText(t, lx + 75, y + kepala + h / 2 + i * h)); }
-      x.font = F(40, 700); x.fillStyle = C.aksen; if (p === hal.length - 1) { x.textAlign = 'right'; x.fillText(`dari ${o.dari}`, lx + lw - 75, y + hk - 56, 620); } if (hal.length > 1) { x.textAlign = 'left'; x.font = F(32, 700); x.fillStyle = '#8b7aa6'; x.fillText(`${p + 1}/${hal.length}`, lx + 75, y + hk - 56); }
+      else { x.font = S(n); x.fillStyle = K[1]; hal[p].forEach((t, i) => x.fillText(t, lx + 75, y + kepala + h / 2 + i * h)); }
+      x.font = SB(42); x.fillStyle = K[2]; if (p === hal.length - 1) { x.textAlign = 'right'; x.fillText(`dari ${o.dari}`, lx + lw - 75, y + hk - 56, 620); } if (hal.length > 1) { x.textAlign = 'left'; x.font = F(32, 700); x.fillStyle = K[1]; x.fillText(`${p + 1}/${hal.length}`, lx + 75, y + hk - 56); }
       tanda(x, H, C); out.push(c);
     } return out;
   }
@@ -156,7 +162,7 @@ export async function lembarBagi(isi, dasar, { toast, sfx } = {}) {
     if (d.shTab != null) { S.i = +d.shTab; S.warna = null; buat(); } else if (d.shWarna) { S.warna = d.shWarna; buat(); } else if (d.shH) { S.H = +d.shH; buat(); } else if (d.shHal != null) { S.hal = +d.shHal; tampil(); }
     else if (d.sh === 'x') tutup(); else if (d.sh === 'kirim') { try { await navigator.share({ files: files() }); toast?.('Asik, udah dibagiin!'); } catch (err) { if (err?.name !== 'AbortError') toast?.('Nggak bisa dibagiin dari sini, simpen dulu gambarnya ya'); } }
     else if (d.sh === 'simpan') { hasil.forEach((h, i) => setTimeout(() => { const a = document.createElement('a'); a.href = h.url; a.download = h.file.name; document.body.appendChild(a); a.click(); a.remove(); }, i * 350)); toast?.(hasil.length > 1 ? `${hasil.length} gambar disimpen` : 'Gambarnya disimpen'); }
-    else if (d.sh === 'salin') { try { await navigator.clipboard.writeText(teks(kini())); toast?.('Teksnya udah disalin'); } catch { toast?.('Nggak bisa nyalin di browser ini'); } }
+    else if (d.sh === 'salin') toast?.((await salin(teks(kini()))) ? 'Teksnya udah disalin' : 'Nggak bisa nyalin di browser ini');
   });
   $('[data-sh-tutup]').addEventListener('change', (e) => { S.tutup = e.target.checked; sfx?.('click'); buat(); });
   await buat(); return { tutup };

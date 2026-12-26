@@ -3,6 +3,7 @@
 import { CONFIG } from './config.js';
 import { getNames, getChars, getFace } from './personal.js';
 import { esc } from './util.js';
+import { isi, boleh, paketku } from './paket.js';
 
 const KEY = () => `lq-welcome-${CONFIG.slug || CONFIG.showcase}`;
 
@@ -15,10 +16,10 @@ export function maybeWelcome({ sfx, onStart } = {}) {
   const face = (src, emoji) => (src ? `<img src="${esc(src)}" alt="">` : `<span>${emoji}</span>`);
   const fromName = n.raw?.pengirim ? esc(n.pengirim) : 'Seseorang yang sayang kamu';
   const SLIDES = [
-    { ic: '🗺️', t: 'Petualangan', d: `120 level buat berdua. Tiap level beres, ada pesan dari ${fromName} yang kebuka.` },
+    { ic: '🗺️', t: 'Petualangan', d: `${paketku() === 'free' ? '' : `${isi().level} level buat berdua. `}Tiap level beres, ada pesan dari ${fromName} yang kebuka.` },
     { ic: '🎮', t: 'Main Terus', d: 'Pilih satu game, adu skor sampai bosen. Yang kalah traktir ya.' },
-    { ic: '🔥', t: 'Main tiap hari', d: 'Main berdua tiap hari biar streak kalian nyala terus.' },
-  ];
+    boleh('streak') && { ic: '🔥', t: 'Main tiap hari', d: 'Main berdua tiap hari biar streak kalian nyala terus.' },
+  ].filter(Boolean);
   const el = document.createElement('div');
   el.className = 'welcome';
   el.innerHTML = `

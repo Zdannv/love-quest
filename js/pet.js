@@ -2,6 +2,7 @@
 // Status (kenyang/bersih/senang/energi) turun pelan sesuai waktu nyata. Tiap rawat dapet XP & koin 🪙 → beli aksesoris 3D & karpet di toko.
 // Kalau dua-duanya ngerawat di hari yang sama: bonus XP "kompak".
 // Disimpen di Supabase per pasangan (supabase/migration-7.sql). Demo & contoh: disimpen di HP ini aja.
+import { ikon } from './ikon.js';
 import { CONFIG } from './config.js';
 import { whoAmI } from './profile.js';
 import { getNames, getFace, getPhoto } from './personal.js';
@@ -10,6 +11,12 @@ import { createPet3D } from './pet3d.js';
 import { SHOP, RUGS, upgradeShop, rugHex, shopHTML, shopTabs } from './pet-shop.js';
 import { track as trackDaily } from './daily.js';
 import { setPet } from './stats.js';
+import { dariServer, pilihan, tungguKirim, versiCms } from './rupa.js';
+import { kepala } from './kunci.js';
+import { gradeOf, harga, terbuka, milik, dariKoin, segarkanMilik, bisaUang, rupiah, sisaBonus } from './etalase.js';
+import { GRADE, GRADE_PET, KOIN } from './grade.js';
+import { bukaBeli, bukaKoin, bukaPaket } from './belanja.js';
+import { boleh } from './paket.js';
 
 const { url = '', anonKey = '' } = CONFIG.cloud || {};
 const SIM = CONFIG.demo || Boolean(CONFIG.showcase);
@@ -19,15 +26,15 @@ const FOODS = [
   { em: '🍗', name: 'Ayam', h: 28 }, { em: '🍭', name: 'Permen', h: 8, f: 10 },
 ];
 // Pilihan hewan: model 3D-nya di pet-model.js (dicari pakai k), gambar kecil buat menu pilih di img/pets/muka/<k>.webp
-const ANIMALS = [
-  { k: 'ayam', m: 'chick', em: '🐥', label: 'Anak Ayam', name: 'Mochi' }, { k: 'kucing', m: 'cat', em: '🐱', label: 'Kucing', name: 'Oyen' },
-  { k: 'anjing', m: 'dog', em: '🐶', label: 'Anjing', name: 'Choco' }, { k: 'kelinci', m: 'bunny', em: '🐰', label: 'Kelinci', name: 'Bunny' },
+const ANIMALS = [ // urut grade: Normal, Rare, Epic, Legendary (js/grade.js)
+  { k: 'kucing', m: 'cat', em: '🐱', label: 'Kucing', name: 'Oyen' }, { k: 'anjing', m: 'dog', em: '🐶', label: 'Anjing', name: 'Choco' },
+  { k: 'kelinci', m: 'bunny', em: '🐰', label: 'Kelinci', name: 'Bunny' }, { k: 'ayam', m: 'chick', em: '🐥', label: 'Anak Ayam', name: 'Mochi' },
   { k: 'panda', m: 'panda', em: '🐼', label: 'Panda', name: 'Bambu' }, { k: 'pinguin', m: 'penguin', em: '🐧', label: 'Pinguin', name: 'Pingu' },
   { k: 'rubah', m: 'fox', em: '🦊', label: 'Rubah', name: 'Rubi' }, { k: 'koala', m: 'koala', em: '🐨', label: 'Koala', name: 'Kolo' },
-  { k: 'babi', m: 'pig', em: '🐷', label: 'Babi', name: 'Pinky' }, { k: 'harimau', m: 'tiger', em: '🐯', label: 'Harimau', name: 'Belang' },
-  { k: 'singa', m: 'lion', em: '🦁', label: 'Singa', name: 'Leo' }, { k: 'beruang', m: 'polar', em: '🐻', label: 'Beruang Kutub', name: 'Salju' },
-  { k: 'monyet', m: 'monkey', em: '🐵', label: 'Monyet', name: 'Momo' }, { k: 'gajah', m: 'elephant', em: '🐘', label: 'Gajah', name: 'Dumbo' },
-  { k: 'rusa', m: 'deer', em: '🦌', label: 'Rusa', name: 'Rudi' }, { k: 'landak', m: 'hog', em: '🦔', label: 'Landak', name: 'Duri' },
+  { k: 'babi', m: 'pig', em: '🐷', label: 'Babi', name: 'Pinky' }, { k: 'monyet', m: 'monkey', em: '🐵', label: 'Monyet', name: 'Momo' }, { k: 'landak', m: 'hog', em: '🦔', label: 'Landak', name: 'Duri' },
+  { k: 'harimau', m: 'tiger', em: '🐯', label: 'Harimau', name: 'Belang' }, { k: 'singa', m: 'lion', em: '🦁', label: 'Singa', name: 'Leo' },
+  { k: 'beruang', m: 'polar', em: '🐻', label: 'Beruang Kutub', name: 'Salju' }, { k: 'gajah', m: 'elephant', em: '🐘', label: 'Gajah', name: 'Dumbo' }, { k: 'rusa', m: 'deer', em: '🦌', label: 'Rusa', name: 'Rudi' },
+  { k: 'naga', em: '🐲', label: 'Naga', name: 'Ryu' }, { k: 'dino', em: '🦖', label: 'Dino', name: 'Rexi' }, { k: 'unicorn', em: '🦄', label: 'Unicorn', name: 'Luna' }, { k: 'phoenix', em: '🐦‍🔥', label: 'Phoenix', name: 'Ember' },
 ];
 const animalOf = (s) => ANIMALS.find((a) => a.k === s.kind);
 // Paket biasa cuma dapet kucing; Premium (dan versi contoh) bebas pilih semua
@@ -35,7 +42,7 @@ const FREE_PET = 'kucing';
 const isBasic = () => CONFIG.plan === 'basic' && !CONFIG.showcase;
 // Coba gratis: cuma beberapa hewan & barang toko yang kebuka, sisanya buat versi lengkap
 const trial = () => Boolean(CONFIG.showcase);
-const TRIAL_PETS = () => [FREE_PET, ...ANIMALS.filter((a) => a.k !== FREE_PET).slice(0, 3).map((a) => a.k)];
+const TRIAL_PETS = () => ANIMALS.filter((a) => !GRADE_PET[a.k]).map((a) => a.k);
 let askFull = () => {}; // diisi di initPet (butuh toast)
 const NM = () => getNames();
 const ACT = { makan: 'kasih makan', mandi: 'mandiin', main: 'ngajak main', tidur: 'nidurin', bangun: 'bangunin' };
@@ -59,7 +66,7 @@ const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 
 
 async function rpc(name, body) {
   if (SIM || !url || !CONFIG.slug) throw new Error('lokal');
-  const res = await fetch(`${url.replace(/\/$/, '')}/rest/v1/rpc/${name}`, { method: 'POST', headers: { apikey: anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_slug: CONFIG.slug, ...body }) });
+  const res = await fetch(`${url.replace(/\/$/, '')}/rest/v1/rpc/${name}`, { method: 'POST', headers: { apikey: anonKey, 'Content-Type': 'application/json', ...kepala() }, body: JSON.stringify({ p_slug: CONFIG.slug, ...body }) });
   if (!res.ok) throw new Error(`pet ${res.status}`);
   return res.status === 204 ? null : res.json();
 }
@@ -71,7 +78,7 @@ async function load() {
 }
 async function loadRaw() {
   if (!local) {
-    try { const s = await rpc('pet_get', {}); return decay(s || fresh()); } catch { local = true; }
+    try { const s = await rpc('pet_get', {}); dariServer(s?.rp); dariKoin(s?.mk); return decay(s || fresh()); } catch { local = true; }
   }
   try { return decay(JSON.parse(localStorage.getItem(LOCAL)) || fresh()); } catch { return fresh(); }
 }
@@ -88,7 +95,7 @@ const WHO = () => whoAmI() || 'pasangan';
 const pakaiHP = SIM || !url || !CONFIG.slug;
 async function baca() {
   if (pakaiHP) { try { return decay(JSON.parse(localStorage.getItem(LOCAL)) || fresh()); } catch { return fresh(); } }
-  return decay((await rpc('pet_get', {})) || fresh());
+  const s = await rpc('pet_get', {}); dariServer(s?.rp); dariKoin(s?.mk); return decay(s || fresh());
 }
 async function tulis(s) {
   if (s.riw && JSON.stringify(s).length > 17000) s.riw = s.riw.slice(0, 12); // batas server 20.000 huruf
@@ -128,6 +135,30 @@ export async function recordMatch({ id, game, menang = null, judul = '', detail 
   return s;
 }
 export const getShared = () => baca();
+/** simpan karakter pilihan (js/rupa.js) ke data bareng, biar HP pasangan ikut lihat. Gagal = dicoba lagi pas aplikasinya dibuka */
+export function simpanRupa(role) {
+  tungguKirim(role); const cocok = (s) => (Number(s.rp?.v) || 0) === versiCms, sama = (s) => { const a = cocok(s) && s.rp?.[role], b = pilihan(role); return !b || (a?.h === b.h && a?.w === b.w); };
+  return ubah((s) => { if (sama(s)) return false; s.rp = { ...(cocok(s) ? s.rp : {}), ...(versiCms ? { v: versiCms } : {}), [role]: pilihan(role) }; }, sama).then(() => tungguKirim(null));
+}
+if (tungguKirim()) setTimeout(() => simpanRupa(tungguKirim()).catch(() => {}), 4000);
+
+// ---------- Belanja (tampilannya di js/belanja.js) ----------
+export const isiDompet = async () => (await baca()).coins || 0;
+export const namaPet = (k) => ANIMALS.find((a) => a.k === k)?.label || k;
+export const namaAcc = (id) => SHOP.find((x) => x.id === id)?.name || id;
+/** buka karakter / hewan / aksesoris pakai koin bareng. true = berhasil */
+export async function beliPakaiKoin(id) {
+  const h = harga(id).koin, ada = (s) => (s.mk || []).includes(id); if (!h) return false;
+  const { s, ok } = await ubah((s) => { if (ada(s) || (s.coins || 0) < h) return false; s.coins -= h; s.mk = [...(s.mk || []), id]; if (id[0] === 'a' && !s.owned.includes(id.slice(2))) s.owned.push(id.slice(2)); }, ada);
+  dariKoin(s.mk); if (ok) document.dispatchEvent(new Event('lq-koin')); return ok;
+}
+/** yang dibayar pakai uang → masukin ke data bareng: koinnya ditambah (tiap pesanan cuma sekali), aksesorisnya masuk lemari */
+export async function klaimBelanja() {
+  const m = milik(), acc = m.beli.filter((x) => x.startsWith('a:')).map((x) => x.slice(2)); if (!m.koin.length && !acc.length) return false;
+  const sudah = (s) => m.koin.every((k) => (s.kb || []).includes(k.id)) && acc.every((x) => s.owned.includes(x));
+  const { ok } = await ubah((s) => { if (sudah(s)) return false; for (const k of m.koin) if (!(s.kb || []).includes(k.id)) { s.coins = (s.coins || 0) + k.n; s.kb = [...(s.kb || []), k.id]; } for (const x of acc) if (!s.owned.includes(x)) s.owned.push(x); }, sudah);
+  if (ok) document.dispatchEvent(new Event('lq-koin')); return ok;
+}
 
 // ---------- Penyelamat streak (tampilannya di js/penyelamat.js) ----------
 export const HARGA_SAVER = 120, MAKS_SAVER = 3;
@@ -157,14 +188,21 @@ export async function getH2H() { const s = await load(); return s.h2h || {}; }
 export async function partnerDaily(role) { const s = await load(); return s.dq?.d === today() ? s.dq[role] || 0 : 0; }
 
 const THUMB = (a) => `/img/pets/muka/${a.k}.webp`;
+// Hewan Legendary: tombol jurusnya, bunyinya [detik, suara], sama mainan khususnya (tangkap yang ini, hindari yang itu)
+const JURUS = {
+  naga: { em: '🔥', t: 'Semburan api', bunyi: [[0.1, 'whoosh'], [1, 'api']], main: 'Berburu permata', ambil: ['💎', '💎', '🪙'], hindar: '💣' },
+  dino: { em: '💥', t: 'Auman raksasa', bunyi: [[0.55, 'aum'], [2.6, 'thud'], [3.1, 'thud']], main: 'Hujan daging', ambil: ['🍖', '🍖', '🍗'], hindar: '🌋' },
+  unicorn: { em: '🌈', t: 'Jembatan pelangi', bunyi: [[0.35, 'pelangi'], [1.7, 'ding']], main: 'Tangkap bintang', ambil: ['🌟', '🌟', '💖'], hindar: '💣' },
+  phoenix: { em: '🔥', t: 'Lahir kembali', bunyi: [[0.2, 'api'], [2.5, 'boom'], [2.7, 'gold']], main: 'Kumpulin api', ambil: ['🔥', '🔥', '🌟'], hindar: '🌊' },
+};
 const PENCIL = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 20l1-4.2L16.2 4.6a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.2 19z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/></svg>';
 const CLOSE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
 // 4 tombol rawat: meterannya nempel di tombol. w = kata buat kondisi [penuh, lumayan, tipis]
 const CARE = [
-  { k: 'makan', em: '🍙', t: 'Makan', s: 'hunger', c: '#ff9a3d', w: ['kenyang', 'mulai laper', 'laper!'] },
-  { k: 'mandi', em: '🛁', t: 'Mandi', s: 'clean', c: '#3fa9ff', w: ['wangi', 'agak bau', 'bau!'] },
-  { k: 'main', em: '⚽', t: 'Main', s: 'fun', c: '#3dbb63', w: ['seneng', 'biasa aja', 'bosen!'] },
-  { k: 'tidur', em: '💤', t: 'Tidur', s: 'energy', c: '#8c6df0', w: ['seger', 'mulai capek', 'ngantuk!'] },
+  { k: 'makan', em: '🍙', ik: 'bowl-food', t: 'Makan', s: 'hunger', c: '#ff9a3d', w: ['kenyang', 'mulai laper', 'laper!'] },
+  { k: 'mandi', em: '🛁', ik: 'bathtub', t: 'Mandi', s: 'clean', c: '#3fa9ff', w: ['wangi', 'agak bau', 'bau!'] },
+  { k: 'main', em: '⚽', ik: 'soccer-ball', t: 'Main', s: 'fun', c: '#3dbb63', w: ['seneng', 'biasa aja', 'bosen!'] },
+  { k: 'tidur', em: '💤', ik: 'moon-stars', t: 'Tidur', s: 'energy', c: '#8c6df0', w: ['seger', 'mulai capek', 'ngantuk!'] },
 ];
 
 export function initPet({ sfx, toast }) {
@@ -208,7 +246,8 @@ export function initPet({ sfx, toast }) {
     if (s.fun < 30) return { em: '⚽', t: 'Bosen, ajak main dong' };
     return { em: '💖', t: 'Seneng banget!' };
   }
-  const locked = (a) => { const cur = st?.kind; if (trial() && !TRIAL_PETS().includes(a.k) && a.k !== cur) return 'trial'; return isBasic() && a.k !== FREE_PET && a.k !== cur ? '1' : ''; };
+  const intip = () => !boleh('pet'); // paket Gratis: hewannya bisa dilihat & digoyang aja
+  const locked = (a) => { const cur = st?.kind; if (intip()) return 'paket'; if (trial() && !TRIAL_PETS().includes(a.k) && a.k !== cur) return 'trial'; if (isBasic() && a.k !== FREE_PET && a.k !== cur) return '1'; return a.k !== cur && !terbuka(`p:${a.k}`) ? 'beli' : ''; };
 
   // ---------- Kerangka layar: panggung 3D di atas, panel di bawah. Dibikin sekali, isinya aja yang ganti ----------
   function shell() {
@@ -239,10 +278,11 @@ export function initPet({ sfx, toast }) {
         <span class="petx-lv" style="--v:${xp}"><b>${lvl}</b></span>
         <span class="petx-nm"><b>${esc(s.name)}</b><small>Level ${lvl}</small></span>${PENCIL}
       </button>
-      <span class="pet-coins" id="pet-coins"><i>🪙</i><b>${s.coins}</b></span>
+      <button class="pet-coins" id="pet-coins" data-pet="koin" aria-label="Koin kalian ${s.coins}, tap buat tambah"><i>🪙</i><b>${s.coins}</b><u aria-hidden="true">+</u></button>
       <div class="petx-rail">
         <button data-pet="toko"><span>🛍️</span>Toko</button>
         <button data-pet="swap"><span>🐾</span>Ganti</button>
+        ${GRADE_PET[s.kind] === 3 && !s.sleep ? `<button data-pet="jurus" class="petx-jurus"><span>${JURUS[s.kind].em}</span>Jurus</button>` : ''}
         ${giftOk ? '<button data-pet="gift" class="petx-gift"><span>🎁</span>Kado</button>' : ''}
       </div>`;
   }
@@ -258,7 +298,7 @@ export function initPet({ sfx, toast }) {
     return `
       <div class="petx-care">${CARE.map((c) => {
     const v = Math.round(s[c.s]), low = v < 30, off = c.k !== 'tidur' && (s.sleep || (c.k === 'main' && s.energy < 10)), up = c.k === 'tidur' && s.sleep;
-    return `<button data-pet="${c.k}" class="${low ? 'low' : ''}" style="--v:${v};--c:${low ? '#ff4d6d' : c.c};--b:${c.c}" ${off ? 'disabled' : ''} aria-label="${up ? 'Bangunin' : c.t}, ${v} persen"><span class="pc-ring"><span>${up ? '☀️' : c.em}</span></span><b>${up ? 'Bangun' : c.t}</b><small>${v < 30 ? c.w[2] : v < 65 ? c.w[1] : c.w[0]}</small></button>`;
+    return `<button data-pet="${c.k}" class="${low ? 'low' : ''}" style="--v:${v};--c:${low ? '#ff4d6d' : c.c};--b:${c.c}" ${off ? 'disabled' : ''} aria-label="${up ? 'Bangunin' : c.t}, ${v} persen"><span class="pc-ring"><span>${ikon(up ? 'sun' : c.ik, '')}</span></span><b>${up ? 'Bangun' : c.t}</b><small>${v < 30 ? c.w[2] : v < 65 ? c.w[1] : c.w[0]}</small></button>`;
   }).join('')}</div>
       <div class="petx-duo">
         <span class="petx-faces">${['pasangan', 'pengirim'].map((w) => `<i class="${D[w] ? 'ok' : ''}">${face(w)}</i>`).join('')}</span>
@@ -271,35 +311,43 @@ export function initPet({ sfx, toast }) {
       <div class="petx-foods">${FOODS.map((f, i) => `<button data-food="${i}"><span>${f.em}</span><b>${f.name}</b></button>`).join('')}</div>`;
   const dockBath = (s) => `${headRow(`Gosok ${esc(s.name)} pakai jari`, 'Sampai badannya penuh busa')}<div class="petx-meter air" style="--v:0"><b></b></div>`;
   const dockPlay = () => `${headRow('Jangan sampai bolanya jatuh!', 'Tap bolanya terus')}<div class="petx-score"><span><b id="pet-score">0</b> sundulan</span><span><b id="pet-time">12</b> detik</span></div>`;
+  const dockMain = (s) => `${headRow(`Main apa sama ${esc(s.name)}?`)}<div class="petx-foods dua"><button data-pet="terbang"><span>${JURUS[s.kind].ambil[0]}</span><b>${JURUS[s.kind].main}</b></button><button data-pet="bola"><span>⚽</span><b>Sundul bola</b></button></div>`;
   const dockName = (s) => `${headRow('Ganti nama')}<form class="petx-form" id="pet-form"><input id="pet-nama" maxlength="16" value="${esc(s.name)}" autocomplete="off" aria-label="Nama peliharaan"><button class="btn">Simpan</button></form>`;
   function dockShop(s, lvl) {
     const it = coba && (coba.t === 'acc' ? SHOP : RUGS).find((x) => x.id === coba.id);
     const kurang = it ? it.price - s.coins : 0;
     return `<div class="petx-head">${shopTabs(shopTab)}<button class="petx-x" data-pet="tutup" aria-label="Tutup toko">${CLOSE}</button></div>
       ${shopHTML(s, lvl, shopTab, trial(), coba)}
-      ${it ? `<div class="petx-buy"><span><b>${esc(it.name)}</b><small>${kurang > 0 ? `Koinnya kurang ${kurang} 🪙` : 'Cocok nggak?'}</small></span><button class="btn" data-pet="beli" ${kurang > 0 ? 'disabled' : ''}>Beli 🪙 ${it.price}</button></div>` : ''}`;
+      ${it ? `<div class="petx-buy"><span><b>${esc(it.name)}</b><small>${it.g < 2 && kurang > 0 ? `Koinnya kurang ${kurang} 🪙` : 'Cocok nggak?'}</small></span><button class="btn" data-pet="beli">${it.g >= 2 ? 'Lihat harga' : kurang > 0 ? 'Tambah koin' : `Beli 🪙 ${it.price}`}</button></div>` : ''}`;
   }
   function dockPick() {
-    const cur = st?.kind, a = ANIMALS.find((x) => x.k === pickKind) || ANIMALS[1], first = !cur;
+    const cur = st?.kind, a = ANIMALS.find((x) => x.k === pickKind) || ANIMALS[0], first = !cur, l = locked(a), h = harga(`p:${a.k}`);
+    const kunci = (x) => { const v = locked(x); return `<button data-pick="${x.k}" class="${pickKind === x.k ? 'on' : ''} ${v ? 'locked' : ''}" aria-label="${x.label}${v ? ', masih dikunci' : ''}"><img src="${THUMB(x)}" alt="" width="72" height="72" loading="lazy">${v ? '<i>🔒</i>' : ''}<b>${x.label}</b></button>`; };
+    const grup = GRADE.map((G, g) => { const isi = ANIMALS.filter((x) => GRADE_PET[x.k] === g), buat = isi.find((x) => locked(x) === 'beli'), ada = Boolean(buat), hp = harga(`p:${(buat || isi[0]).k}`), rp = bisaUang() && hp.rp ? rupiah(hp.rp) : ''; return `<h3 style="--g:${G.c}"><span>${G.n}</span>${ada ? `<small>${[hp.koin ? `${hp.koin} 🪙` : '', rp].filter(Boolean).join(' atau ')}</small>` : ''}</h3>${isi.map(kunci).join('')}`; }).join('');
+    const tombol = !l ? `<button class="btn">${first ? 'Rawat' : 'Ganti jadi'} ${a.label}</button>`
+      : l === 'trial' ? '<button class="btn" type="button" data-pet="versi">Ada di versi kalian 💌</button>'
+      : l === 'paket' ? '<button class="btn" type="button" data-pet="paket">Pelihara bareng</button>'
+      : l === '1' ? '<button class="btn" type="button" data-pet="hewan">Buka semua hewan</button>'
+      : `<button class="btn" type="button" data-pet="bukapet">Buka ${a.label} · ${sisaBonus('p') && GRADE_PET[a.k] === 3 ? 'gratis' : h.koin ? `${h.koin} 🪙` : bisaUang() ? rupiah(h.rp) : 'segera'}</button>`;
     return `
-      <div class="petx-head"><div><h2>${first ? 'Pilih peliharaan kalian' : 'Ganti hewan'}</h2><p>${first ? 'Dirawat berdua dari HP masing-masing' : 'Level & koinnya tetap kebawa'}</p></div>${first ? '' : `<button class="petx-x" data-pet="tutup" aria-label="Tutup">${CLOSE}</button>`}</div>
-      ${isBasic() ? '<p class="pet-lock-note">Paket kalian dapet <b>Kucing</b>. Upgrade ke <b>Premium</b> buat buka semua 16 hewan.</p>' : ''}
-      <div class="petx-pets pet-choose">${ANIMALS.map((x) => { const l = locked(x); return `<button data-pick="${x.k}" class="${pickKind === x.k ? 'on' : ''} ${l ? 'locked' : ''}" ${l ? `data-locked="${l}"` : ''}><img src="${THUMB(x)}" alt="" width="72" height="72" loading="lazy">${l ? '<i>🔒</i>' : ''}<b>${x.label}</b></button>`; }).join('')}</div>
-      <form class="petx-form" id="pet-pick">${first || !st.named ? `<input id="pet-nama" maxlength="16" placeholder="Namanya ${a.name}?" autocomplete="off" aria-label="Nama peliharaan">` : ''}<button class="btn">${first ? 'Rawat' : 'Ganti jadi'} ${a.label}</button></form>`;
+      <div class="petx-head"><div><h2>${intip() ? 'Intip dulu pet-nya' : first ? 'Pilih peliharaan kalian' : 'Ganti hewan'}</h2><p>${intip() ? 'Dirawat berdua mulai dari paket Normal' : first ? 'Dirawat berdua dari HP masing-masing' : 'Level & koinnya tetap kebawa'}</p></div>${first || intip() ? '' : `<button class="petx-x" data-pet="tutup" aria-label="Tutup">${CLOSE}</button>`}</div>
+      ${isBasic() ? '<p class="pet-lock-note">Paket kalian dapet <b>Kucing</b>. Hewan lain ada di <b>Premium</b>.</p>' : ''}
+      <div class="petx-pets pet-choose">${grup}</div>
+      <form class="petx-form" id="pet-pick">${!l && (first || !st.named) ? `<input id="pet-nama" maxlength="16" placeholder="Namanya ${a.name}?" autocomplete="off" aria-label="Nama peliharaan">` : ''}${tombol}</form>`;
   }
 
   function render() {
     shell();
     if (!st) return;
     const s = st;
-    if (!s.kind || !animalOf(s)) mode = 'pick';
+    if (!s.kind || !animalOf(s) || intip()) mode = 'pick';
     if (mode === 'pick' && !pickKind) pickKind = animalOf(s)?.k || FREE_PET;
     const lvl = levelOf(s.xp || 0), pt = $('.petx'), form = $('#pet-nama')?.value;
     pt.dataset.mode = mode || 'care';
     put('.petx-hud', s.kind && mode !== 'pick' ? hud(s, lvl) : '');
-    if (mode !== 'bath' && mode !== 'play') put('.petx-dock', mode === 'feed' ? dockFeed(s) : mode === 'shop' ? dockShop(s, lvl) : mode === 'name' ? dockName(s) : mode === 'pick' ? dockPick() : dockCare(s));
+    if (mode !== 'bath' && mode !== 'play' && mode !== 'fly') put('.petx-dock', mode === 'feed' ? dockFeed(s) : mode === 'shop' ? dockShop(s, lvl) : mode === 'name' ? dockName(s) : mode === 'pick' ? dockPick() : mode === 'pilihmain' ? dockMain(s) : dockCare(s));
     if (mode === 'pick' && form && $('#pet-nama')) $('#pet-nama').value = form;
-    $('.pet-bubble').hidden = mode === 'pick' || mode === 'bath' || mode === 'play';
+    $('.pet-bubble').hidden = mode === 'pick' || mode === 'pilihmain' || (mode === 'shop' && Boolean(coba)) || mode === 'bath' || mode === 'play' || mode === 'fly';
     $('#pet-zzz').hidden = !s.sleep || mode === 'pick';
     stage(s, lvl);
     if (!mode) chatter(true);
@@ -328,7 +376,7 @@ export function initPet({ sfx, toast }) {
     P.setStats(mode === 'pick' ? { hunger: 90, clean: 90, fun: 90, energy: 90 } : s);
     P.setRug(coba?.t === 'rug' ? RUGS.find((r) => r.id === coba.id).hex : rugHex(s));
     P.setSleep(Boolean(s.sleep) && mode !== 'pick', fresh3d || !opened);
-    P.setView({ bath: 'mandi', play: 'main', shop: 'toko', pick: 'pilih' }[mode] || 'home');
+    P.setView({ bath: 'mandi', play: 'main', fly: 'main', pilihmain: 'main', shop: 'toko', pick: 'pilih' }[mode] || 'home');
     P.setOutfit(mode === 'pick' ? null : coba?.t === 'acc' ? coba.id : s.outfit);
     try { await P.load(kind); } catch { return; }
     opened = true; slot.classList.add('on'); P.start();
@@ -418,6 +466,41 @@ export function initPet({ sfx, toast }) {
   }
   function poor(price) { sfx('bad'); const c = $('#pet-coins'); c?.classList.remove('shake'); void c?.offsetWidth; c?.classList.add('shake'); toast(`Koinnya kurang ${price - st.coins} 🪙 Rawat ${st.name} dulu biar dapet koin!`); }
   function cheer() { sfx('win'); p3?.act('dance'); burst('✨', 10); }
+  // ---------- Jurus hewan Legendary (gerakannya di pet3d.js). Sekali sehari per orang dapet hadiah ----------
+  let jurusT = 0;
+  function jurus() {
+    const J = JURUS[st?.kind]; if (!J || !p3 || mode || st.sleep || performance.now() < jurusT) return;
+    const d = p3.jurus(); if (!d) return; jurusT = performance.now() + d * 1000; const pt = $('.petx'), k = `jr_${WHO()}`; pt.dataset.jurus = '1';
+    for (const [t, n] of J.bunyi) setTimeout(() => sfx(n), t * 1000);
+    setTimeout(() => { delete pt.dataset.jurus; if (st && !st.daily[k] && !mode) act('jurus', (s) => { if (s.daily[k]) return false; s.daily[k] = true; s.fun = clamp(s.fun + 10); s.xp += 5; s.coins += 5; return `${J.t}! +5 XP · +5 🪙`; }); }, d * 1000);
+  }
+  // Lagi dilihat-lihat di menu pilih: hewan Legendary pamer jurusnya sekali
+  let pamerT = 0;
+  function pamer(k) {
+    clearTimeout(pamerT); if (GRADE_PET[k] !== 3) return; const boleh = () => mode === 'pick' && pickKind === k && p3?.info.kind === k;
+    pamerT = setTimeout(() => { if (!boleh() || !p3.jurus()) return; for (const [t, n] of JURUS[k].bunyi) setTimeout(() => { if (boleh()) sfx(n); }, t * 1000); }, 1500);
+  }
+  // ---------- Mainan khusus Legendary: geser jari, hewannya terbang nangkep yang jatuh ----------
+  function terbang() {
+    const room = $('#pet-room'), layer = $('#pet-layer'), J = JURUS[st.kind];
+    mode = 'fly'; memo.delete('.petx-dock'); $('.petx-dock').innerHTML = `${headRow(J.main, 'Geser jari ke kiri & kanan')}<div class="petx-score"><span><b id="pet-score">0</b> ${J.ambil[0]}</span><span><b id="pet-nyawa">3</b> ❤️</span><span><b id="pet-time">20</b> detik</span></div>`; render();
+    layer.innerHTML = '<div class="pet-fly-area"></div>'; const area = layer.firstChild, jatuh = []; let score = 0, nyawa = 3, last = performance.now(), muncul = 500, aman = 0; const t0 = last;
+    const geser = (e) => { e.preventDefault(); p3?.terbang(e.clientX); }; area.addEventListener('pointerdown', geser); area.addEventListener('pointermove', geser);
+    { const r = room.getBoundingClientRect(); p3?.terbang(r.left + r.width / 2); }
+    cleanup = () => { cancelAnimationFrame(raf); p3?.terbang(null); layer.innerHTML = ''; cleanup = () => {}; };
+    const tick = (now) => {
+      if (mode !== 'fly') return; const dt = Math.min(0.04, (now - last) / 1000), t = (now - t0) / 1000; last = now; const r = room.getBoundingClientRect(), h = p3?.headPos(true);
+      muncul -= dt * 1000; if (muncul <= 0) { muncul = Math.max(330, 720 - t * 20) * (0.8 + Math.random() * 0.4); const buruk = Math.random() < 0.24 + t * 0.006, o = document.createElement('span'); o.className = `pet-jatuh ${buruk ? 'buruk' : ''}`; o.textContent = buruk ? J.hindar : J.ambil[(Math.random() * J.ambil.length) | 0]; layer.append(o); jatuh.push({ o, buruk, x: 34 + Math.random() * (r.width - 68), y: -40, v: 190 + t * 7 + Math.random() * 60, r: Math.random() * 360 }); }
+      for (let i = jatuh.length - 1; i >= 0; i--) { const j = jatuh[i]; j.y += j.v * dt; j.r += dt * 70; j.o.style.transform = `translate(${(j.x - 24).toFixed(1)}px, ${(j.y - 24).toFixed(1)}px) rotate(${j.buruk ? 0 : Math.sin(j.r / 40) * 14}deg)`;
+        const kena = h && Math.abs(j.x - h.x) < 66 && Math.abs(j.y - (h.y - 18)) < 58;
+        if (kena && (!j.buruk || now > aman)) { jatuh.splice(i, 1); j.o.remove(); if (j.buruk) { nyawa--; aman = now + 900; sfx('thud'); p3?.act('shake'); $('#pet-nyawa').textContent = nyawa; bub('💥', j.x, j.y); } else { score++; sfx('coin'); $('#pet-score').textContent = score; bub('✨', j.x, j.y); if (score % 5 === 0) p3?.act('happy'); } }
+        else if (j.y > r.height + 50) { jatuh.splice(i, 1); j.o.remove(); } }
+      $('#pet-time').textContent = Math.max(0, Math.ceil(20 - t));
+      if (t >= 20 || nyawa <= 0) { mode = null; cleanup(); sfx(nyawa > 0 ? 'win' : 'lose'); act('main', (s) => { s.fun = clamp(s.fun + 14 + score * 2); s.energy = clamp(s.energy - 8); s.xp += 5 + score; const c = 2 + Math.min(12, Math.floor(score / 2)); s.coins += c; return `${s.name} nangkep ${score} ${J.ambil[0]} +${5 + score} XP · +${c} 🪙`; }).then(() => p3?.act('dance')); return; }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  }
   // Hiasan terbang (hati, kilau, gelembung)
   function bub(em, x, y) { const room = $('#pet-room'); if (!room) return; const b = document.createElement('span'); b.className = 'pet-bub'; b.textContent = em; b.style.left = `${x}px`; b.style.top = `${y}px`; b.style.setProperty('--dx', `${((Math.random() - 0.5) * 50).toFixed(0)}px`); room.append(b); setTimeout(() => b.remove(), 1200); }
   function burst(em, n, x0, y0) {
@@ -487,6 +570,7 @@ export function initPet({ sfx, toast }) {
     p3.act('happy'); sfx('pop'); burst('💖', 3, e.clientX - r.left, e.clientY - r.top - 30);
   });
 
+  document.addEventListener('lq:milik', () => { if (st && document.querySelector('#screen-pet.active') && !['bath', 'play', 'fly'].includes(mode)) render(); });
   function tutup() { cleanup(); mode = null; coba = null; pickKind = null; render(); }
   document.addEventListener('lq-koin', async () => { if (!st || !document.querySelector('#screen-pet.active')) return; st = await load(); render(); }); // koinnya kepakai di luar toko (Penyelamat Streak)
   root.addEventListener('submit', (e) => {
@@ -501,9 +585,7 @@ export function initPet({ sfx, toast }) {
   root.addEventListener('click', (e) => {
     const pick = e.target.closest('[data-pick]');
     if (pick) {
-      if (pick.dataset.locked === 'trial') { sfx('bad'); askFull('Di coba gratis cuma 4 hewan. Semua 16 hewan kebuka di versi kalian 💌'); return; }
-      if (pick.dataset.locked) { sfx('bad'); toast('Hewan ini buat paket Premium ✨ Minta yang ngasih game ini buat upgrade ya!'); return; }
-      sfx('click'); if (pickKind !== pick.dataset.pick) { pickKind = pick.dataset.pick; const y = $('.petx-pets').scrollTop; render(); $('.petx-pets').scrollTop = y; }
+      sfx('click'); if (pickKind !== pick.dataset.pick) { pickKind = pick.dataset.pick; const y = $('.petx-pets').scrollTop; render(); $('.petx-pets').scrollTop = y; pamer(pickKind); }
       return;
     }
     const f = e.target.closest('[data-food]');
@@ -527,24 +609,41 @@ export function initPet({ sfx, toast }) {
     if (!b || busy || !st) return;
     const k = b.dataset.pet; sfx('click');
     if (k === 'tutup') { tutup(); return; }
-    if (k === 'beli') { if (coba) beli(); return; }
+    if (k === 'versi') { askFull('Hewan ini bisa kalian pelihara di versi kalian 💌'); return; }
+    if (k === 'paket' || k === 'hewan') { bukaPaket({ fitur: k === 'paket' ? 'pet' : 'hewan' }); return; }
+    if (k === 'bukapet') { const id = `p:${pickKind}`; bukaBeli(id, { beres: async () => { st = await load(); if (mode === 'pick') { render(); p3?.act('dance'); } } }); return; }
+    if (k === 'koin') { if (trial()) { askFull('Koinnya dikumpulin dari main di versi kalian 💌'); return; } bukaKoin(); return; }
+    if (k === 'jurus') { jurus(); return; }
+    if (k === 'bola') { mode = null; play(); return; }
+    if (k === 'terbang') { mode = null; terbang(); return; }
+    if (k === 'beli') { const it = coba && (coba.t === 'acc' ? SHOP : RUGS).find((x) => x.id === coba.id); if (!it) return; if (it.g >= 2) bukaBeli(`a:${it.id}`, { beres: async () => { st = await load(); coba = null; act('pakai', (s) => { s.outfit = it.id; return ''; }); } }); else if (it.price > st.coins) bukaKoin({ kurang: it.price - st.coins }); else beli(); return; }
     if (mode) { tutup(); if (!['toko', 'swap', 'rename'].includes(k)) return; }
     if (k === 'makan') { mode = 'feed'; render(); }
     if (k === 'mandi') bath();
-    if (k === 'main') play();
+    if (k === 'main') { if (GRADE_PET[st.kind] === 3 && p3) { mode = 'pilihmain'; render(); } else play(); }
     if (k === 'tidur') act(st.sleep ? 'bangun' : 'tidur', (s) => { s.sleep = !s.sleep; s.xp += 3; return s.sleep ? `${s.name} bobo dulu 💤` : `${s.name} bangun! ☀️`; });
     if (k === 'gift') openGift(b);
     if (k === 'toko') { mode = 'shop'; render(); }
     if (k === 'rename') { mode = 'name'; render(); const i = $('#pet-nama'); i?.focus(); i?.select(); }
-    if (k === 'swap') { mode = 'pick'; pickKind = st.kind; render(); const g = $('.petx-pets'), on = g?.querySelector('.on'); if (on) g.scrollTop = on.offsetTop - g.offsetTop - 8; }
+    if (k === 'swap') { mode = 'pick'; pickKind = st.kind; render(); const g = $('.petx-pets'), on = g?.querySelector('.on'); if (on) g.scrollTop = Math.max(0, on.offsetTop - g.offsetTop - 44); }
   });
 
+  let lagiBuka = null;
   return {
-    async open() {
+    /** habis beli: langsung dipelihara / dipakai (id: "p:naga", "a:berlian", "koin:500") */
+    async tunjukin(id) {
+      await lagiBuka; if (!st) return; const [j, x] = id.split(':');
+      if (j === 'koin' || !st.kind) { mode = st.kind ? 'shop' : 'pick'; if (j === 'p') pickKind = x; render(); return; }
+      if (j === 'p') { const a = ANIMALS.find((q) => q.k === x); await act('pilih', (s) => { s.kind = x; if (!s.named) s.name = a.name; return `Halo, ${s.name}! Rawat bareng yaa 💞`; }); burst('💖', 10); }
+      if (j === 'a') await act('pakai', (s) => { if (!s.owned.includes(x)) s.owned.push(x); s.outfit = x; return ''; });
+      setTimeout(() => p3?.act('dance'), 400);
+    },
+    open() { return (lagiBuka = this.buka()); },
+    async buka() {
       const d = new Date(); mode = null; coba = null; pickKind = null; opened = false;
       shell(); ensure3d().then((P) => P?.setHour(d.getHours() + d.getMinutes() / 60));
       cancelAnimationFrame(follow); followLoop();
-      st = await load(); render();
+      const srv = segarkanMilik(); st = await load(); if (!st.kind) await srv; render(); srv.then(() => klaimBelanja()).catch(() => {});
       clearInterval(poll); clearInterval(chatPoll);
       chatPoll = setInterval(() => chatter(false), 1000);
       poll = setInterval(async () => { if (mode || busy || document.hidden) return; const s = await load(); if (mode || busy) return; st = s; render(); }, 20000);

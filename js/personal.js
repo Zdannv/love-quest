@@ -1,6 +1,7 @@
 // Nama & foto yang diisi pengunjung demo. Semua cuma disimpan di browser ini.
 import { CONFIG } from './config.js';
 import { THEMES, CHARACTERS, DEFAULT_THEME, DEFAULT_CHARACTERS, charOf } from './themes.js';
+import { HEWAN, pilihan, BAWAAN, dariCms } from './rupa.js';
 
 const NAMES_KEY = 'lq-demo-names';
 const PHOTO_KEY = 'lq-demo-photo';
@@ -44,11 +45,8 @@ export function setLook(look) {
   try { localStorage.setItem(LOOK_KEY, JSON.stringify(look)); } catch {}
 }
 export function getChars() {
-  const { characters } = getLook();
-  return {
-    pasangan: charOf(characters.pasangan, DEFAULT_CHARACTERS.pasangan),
-    pengirim: charOf(characters.pengirim, DEFAULT_CHARACTERS.pengirim),
-  };
+  const { characters } = getLook(), q = (r) => { const p = pilihan(r) || (dariCms ? BAWAAN[r] : null); return charOf(p ? HEWAN[p.h].c : characters[r], DEFAULT_CHARACTERS[r]); }; // yang dipilih di "Ganti karakter" / CMS didahuluin
+  return { pasangan: q('pasangan'), pengirim: q('pengirim') };
 }
 
 // Ganti {pasangan}, {pengirim} (nama), {karakter}, {karakter2} (emoji hewan), {suara} (suara hewan pemandu)

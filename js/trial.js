@@ -4,7 +4,7 @@
 // - Nggak ada menu bawah, kode room, atau pilihan mode: tombol yang nempel cuma "Beli".
 import { CONFIG } from './config.js';
 import { esc } from './util.js';
-import { offerList, offerTotalBox, offerCard, buyBar, rp, offerPrice, offerTotal, BUY_URL } from './offer.js';
+import { isiPaketList, offerCard, buyBar, rp, offerPrice, offerTotal, linkPaket } from './offer.js';
 
 const T = () => CONFIG.trial;
 export const TRIAL_GAMES = () => T().games;
@@ -30,7 +30,7 @@ export function renderHub(root) {
           <figure class="bot"><img src="${FACE_BOT}" alt=""><figcaption>Pasanganmu</figcaption></figure>
         </div>
         <h1>Coba main berdua 🎮</h1>
-        <p>Di sini kamu main lawan <b>bot</b> yang jadi "pasanganmu". Kalau udah beli, lawannya <b>pasanganmu beneran</b>, main bareng dari HP masing-masing.</p>
+        <p>Di sini kamu main lawan <b>bot</b> yang jadi "pasanganmu". Di game kalian sendiri, lawannya <b>pasanganmu beneran</b>, main bareng dari HP masing-masing.</p>
       </header>
 
       <section class="tr-sec">
@@ -45,7 +45,7 @@ export function renderHub(root) {
       </section>
 
       <section class="tr-sec">
-        <h2>🔒 120 level & 20+ game <small>kebuka setelah beli</small></h2>
+        <h2>🔒 120 level & 20+ game <small>kebuka di Premium</small></h2>
         <ul class="tr-games tr-locked">${locked.map((g) => `
           <li><button type="button" data-trial-lock="${g.id}">
             <img src="${IMG(g)}" alt="" loading="lazy" decoding="async" width="320" height="400">
@@ -69,7 +69,7 @@ export function renderHub(root) {
 export function mountBuyBar() {
   let bar = document.querySelector('#trial-buy');
   if (!bar) { bar = document.createElement('div'); bar.id = 'trial-buy'; bar.className = 'buy-bar trial-buy'; document.body.appendChild(bar); }
-  bar.innerHTML = buyBar({ note: 'sekali bayar, semua fitur' });
+  bar.innerHTML = buyBar();
   return bar;
 }
 
@@ -127,7 +127,8 @@ export function promoHtml({ game, reason = 'time', result = null }) {
         <li>✅ Deep Talk, pet 3D, surat rahasia</li>
       </ul>
       <div class="pm-price"><s>${rp(offerTotal())}</s><b>${rp(offerPrice())}</b><small>sekali bayar, selamanya</small></div>
-      <a class="btn big pm-go" href="${BUY_URL}" data-buy>💌 Beli sekarang</a>
+      <a class="btn big pm-go" href="${linkPaket('custom')}" data-buy="custom">Ambil Premium</a>
+      <a class="btn ghost pm-gratis" href="${linkPaket('free')}" data-gratis>Bikin game gratis dulu</a>
       <button type="button" class="link-btn pm-back" data-trial-home>Balik ke menu coba</button>
     </div>`;
 }
@@ -145,9 +146,10 @@ export function offerSheet({ kicker = '💞 Penawaran buat kamu', title, sub = '
       <span class="os-kick">${esc(kicker)}</span>
       <h3>${esc(title)}</h3>
       ${sub ? `<p class="os-sub">${sub}</p>` : ''}
-      ${offerList()}
-      ${offerTotalBox()}
-      <a class="btn big os-go" href="${BUY_URL}" data-buy>Beli sekarang · ${rp(offerPrice())}</a>
+      <p class="pk-harga"><s>${rp(offerTotal())}</s><b>${rp(offerPrice())}</b><small>sekali bayar, selamanya</small></p>
+      ${isiPaketList('custom')}
+      <div class="os-kaki"><a class="btn big os-go" href="${linkPaket('custom')}" data-buy="custom">Ambil Premium</a></div>
+      <a class="btn ghost os-gratis" href="${linkPaket('free')}" data-gratis>Bikin game gratis dulu</a>
       <button type="button" class="link-btn os-later" data-os-close>Nanti dulu, coba game lain</button>
     </div>`;
   document.body.appendChild(sheetEl);
@@ -171,5 +173,5 @@ let backN = 0;
 export function backOffer() { const o = BACK_OFFERS[backN++ % BACK_OFFERS.length]; offerSheet(o); }
 export function lockedOffer(id) {
   const g = lockedGame(id);
-  offerSheet({ kicker: '🔒 Kekunci di mode coba', title: `${g ? g.name : 'Game ini'} kebuka setelah beli`, sub: 'Di versi lengkap semua 20+ game & 120 level bisa dimainin bareng pasanganmu.' });
+  offerSheet({ kicker: '🔒 Kekunci di mode coba', title: `${g ? g.name : 'Game ini'} ada di versi lengkap`, sub: 'Di versi lengkap semua 20+ game & 120 level bisa dimainin bareng pasanganmu.' });
 }

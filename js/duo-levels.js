@@ -5,7 +5,9 @@
 // - Level `t-<jenis>-<nomor>` (dulu tab "Per game") udah nggak ada di menu, tapi id-nya tetep kebaca (progres lama & coba gratis).
 // Progres (bintang) disimpan di HP masing-masing, lalu disamain tiap kalian nyambung.
 import { CONFIG, DEFAULT_MSG, DEFAULT_LETTERS } from './config.js';
+import { pesanBawaan } from './pesan.js';
 import { LEVEL_MAP, levelList } from './level-map.js';
+import { ISI, GAME_GRATIS, GAME_NORMAL, paketku } from './paket.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -78,15 +80,30 @@ Object.assign(DUO_DESC, {
 });
 export const TRACK_LEN = 10;
 
-export const DUO_LEVELS = DUO_WORLDS.flatMap((w, wi) => {
-  let p = wi * 3;
-  return [...Array(PER_WORLD)].map((_, k) => {
-    const c = CHILL_AT.indexOf(k);
-    const type = c >= 0 ? CHILL[wi][c] : PARTY[p++ % PARTY.length];
-    const idx = wi * PER_WORLD + k;
-    return { id: `a${wi}-${k}`, idx, world: wi, num: idx + 1, type, params: duoParams(type, wi * 0.5 + (k >= 6 ? 0.25 : 0)) };
+// Susunan 120 level. Paket Normal isinya 10 game, jadi 60 levelnya disusun dari 10 game itu aja (tiap 10 level semuanya kebagian sekali).
+// Gratis: 2 levelnya ya 2 game gratisnya.
+const LVL = { fly: 'flyco', memory: 'memoryco' }; // di level, game ini punya versi sendiri
+function susun(paket) {
+  const N = GAME_NORMAL.length;
+  return DUO_WORLDS.flatMap((w, wi) => {
+    let p = wi * 3;
+    return [...Array(PER_WORLD)].map((_, k) => {
+      const c = CHILL_AT.indexOf(k), idx = wi * PER_WORLD + k, putar = Math.floor(idx / N);
+      const punya = paket === 'normal' && idx < ISI.normal.level ? GAME_NORMAL[((idx % N) + putar * 3) % N] : paket === 'free' ? GAME_GRATIS[idx] : null, type = punya ? LVL[punya] || punya : c >= 0 ? CHILL[wi][c] : PARTY[p++ % PARTY.length];
+      return { id: `a${wi}-${k}`, idx, world: wi, num: idx + 1, type, params: duoParams(type, wi * 0.5 + (k >= 6 ? 0.25 : 0)) };
+    });
   });
-});
+}
+export const SEMUA_LEVEL = []; // 120 level, termasuk yang belum kebuka di paket ini (buat ditampilin di peta)
+export const DUO_LEVELS = []; // yang bisa dimainin di paket ini
+export let DUNIA_MAIN = 0; // berapa dunia yang (sebagian) kebuka
+/** dipanggil otomatis pas dimuat; CMS manggil lagi setelah tau paket pembelinya */
+export function pakaiPaket(paket = paketku()) {
+  SEMUA_LEVEL.splice(0, SEMUA_LEVEL.length, ...susun(paket));
+  DUO_LEVELS.splice(0, DUO_LEVELS.length, ...SEMUA_LEVEL.slice(0, ISI[paket].level));
+  DUNIA_MAIN = Math.ceil(DUO_LEVELS.length / PER_WORLD);
+}
+pakaiPaket();
 
 // ---------- Surat rahasia: satu di akhir tiap dunia ----------
 const OLD_LETTER = 4; // dunia 5 (level 60) = `finalLetter`, satu-satunya surat sebelum ada 10
@@ -99,11 +116,11 @@ export const letterOf = (wi) => {
 
 // ---------- Pesan tiap level ----------
 // Level 1–60 di `messages` / `stageMessages` (urut kayak di CMS), level 61–120 di `duoMessages`.
-// Kalau masih teks bawaan / kosong, pakai pesan bawaan versi berdua.
+// Kalau kosong / masih teks bawaan (termasuk bawaan versi lama yang kesimpen), pakai contoh dari js/pesan.js.
 const CMS_SLOTS = levelList().filter((it) => !it.bonus);
 // Letak pesan level ke-idx di isi CMS, misal 'messages.3' atau 'duoMessages.0'
 export const msgPath = (idx) => (CMS_SLOTS[idx] ? `${CMS_SLOTS[idx].field}.${CMS_SLOTS[idx].index}` : `duoMessages.${idx - CMS_SLOTS.length}`);
-const DUO_MSG = [
+const BAWAAN_LAMA = new Set([...DEFAULT_MSG,
   'Level pertama beres berdua! Ternyata kita kompak juga ya hehe 💞',
   'Main bareng kamu tuh selalu seru, menang kalah tetep ketawa 😆',
   'Satu level lagi beres. Satu kenangan lagi kita bikin bareng 🫶',
@@ -124,19 +141,14 @@ const DUO_MSG = [
   'Dari semua co-op di dunia, partner terbaikku tetep kamu 🎮',
   'Bintangnya buat kita berdua, sayangnya buat kamu semua ⭐',
   'Nggak sabar main level berikutnya bareng kamu 💫',
-];
-export function defaultDuoMsg(idx) {
-  if (idx + 1 === DUO_LEVELS.length) return 'SEMUA 120 level tamat berdua!! Kalian pasangan paling kompak sedunia 👑💞';
-  if ((idx + 1) % PER_WORLD === 0 && !CONFIG.showcase) return `Dunia ${(idx + 1) / PER_WORLD} tamat berdua! Ada surat rahasia yang nunggu kamu buka sekarang 💌`;
-  return DUO_MSG[idx % DUO_MSG.length];
-}
-// Isi awal pesan level 61–120 di CMS
-export const defaultDuoMessages = () => DUO_LEVELS.slice(CMS_SLOTS.length).map((L) => defaultDuoMsg(L.idx));
+]);
+export const pesanLama = (t) => BAWAAN_LAMA.has(t) || /^(Dunia \d+ tamat berdua! Ada surat rahasia|SEMUA \d+ level tamat berdua)/.test(t);
+export const defaultDuoMsg = pesanBawaan;
 export function duoMsg(L) {
   if (!L || L.track) return '';
   const [field, i] = msgPath(L.idx).split('.');
   const custom = CONFIG[field]?.[i];
-  return custom?.trim() && !DEFAULT_MSG.has(custom) ? custom : defaultDuoMsg(L.idx);
+  return custom?.trim() && !pesanLama(custom) ? custom : defaultDuoMsg(L.idx);
 }
 
 // Level per game: id `t-<jenis>-<nomor 0..9>`
@@ -164,7 +176,7 @@ function migrate(all) {
   let moved = false;
   for (const [id, s] of Object.entries(all)) {
     const m = /^d(\d)-(\d)$/.exec(id); if (!m) continue;
-    const L = DUO_LEVELS[+m[1] * 6 + +m[2]];
+    const L = SEMUA_LEVEL[+m[1] * 6 + +m[2]];
     if (L && s > (all[L.id] || 0)) all[L.id] = s;
     delete all[id]; moved = true;
   }

@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Love Quest · Pesan</title>
+  <title>Love Quest · Bikin game kalian</title>
   <meta name="robots" content="noindex">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Love Quest">
-  <meta property="og:title" content="Pesan Love Quest 💖">
-  <meta property="og:description" content="Bayar sekali pakai QRIS, e-wallet, atau transfer. Akun CMS langsung jadi otomatis.">
+  <meta property="og:title" content="Bikin Love Quest kalian 💖">
+  <meta property="og:description" content="Mulai gratis, atau ambil paket Normal & Premium sekali bayar. Game kalian langsung jadi.">
   <meta property="og:image" content="https://lovequest.id/img/og/lovequest.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -21,6 +21,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/offer.css">
+  <link rel="stylesheet" href="/css/masuk.css">
   <link rel="stylesheet" href="/css/bayar.css">
 </head>
 <body class="pay">
@@ -28,59 +29,79 @@
   <main class="pay-main">
     <!-- 1. Formulir pesan -->
     <form class="pay-card" id="pay-form" hidden>
-      <h1>Bikin Love Quest kalian 💖</h1>
-      <p class="pay-sub">Bayar sekali, akun CMS langsung jadi otomatis. Nggak perlu nunggu admin.</p>
-      <div class="pay-plans" id="pay-plans"></div>
-      <button type="button" class="pay-promo-toggle" id="pay-promo-toggle">🏷️ Punya kode promo?</button>
+      <h1>Bikin Love Quest kalian</h1>
+      <p class="pay-sub">Pilih paketnya, game kalian langsung jadi.</p>
+      <div class="pay-plans" id="pay-plans" role="radiogroup" aria-label="Pilih paket"></div>
+      <button type="button" class="pay-promo-toggle" id="pay-promo-toggle" data-ikon="tag">Punya kode promo?</button>
       <div class="pay-promo" id="pay-promo" hidden>
         <label for="pay-code" class="sr-only">Kode promo</label>
         <input id="pay-code" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Punya kode promo?">
         <button type="button" class="btn ghost" id="pay-apply">Pakai</button>
       </div>
       <p class="pay-promo-msg" id="pay-promo-msg" hidden></p>
-      <label>Email kamu <small>buat login CMS</small><input type="email" id="pay-email" required autocomplete="email" placeholder="nama@email.com"></label>
+      <label>Email kamu <small>buat masuk & ngisi game-nya</small><input type="email" id="pay-email" required autocomplete="email" placeholder="nama@email.com"></label>
+      <label id="pay-sandi" hidden>Bikin password <small>minimal 8 huruf/angka</small><span class="pay-mata"><input type="password" id="pay-pass" minlength="8" maxlength="72" autocomplete="new-password"><button type="button" class="pass-eye" id="pay-mata" aria-label="Lihat password" data-ikon="eye"></button></span></label>
+      <input class="pay-web" id="pay-web" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div class="pay-siapa"><b>Kamu yang mana?</b><div id="pay-siapa"></div></div>
       <div class="pay-row">
         <label>Nama kamu<input id="pay-pengirim" maxlength="40" placeholder="contoh: Raka"></label>
         <label>Nama pasangan<input id="pay-pasangan" maxlength="40" placeholder="contoh: Nadia"></label>
       </div>
-      <small class="pay-note">Nama bisa diganti lagi nanti di CMS. Bayar pakai QRIS, GoPay, virtual account bank, dan lainnya.</small>
+      <small class="pay-note" id="pay-cara">Bayar pakai QRIS, GoPay, virtual account bank, dan lainnya. Nama bisa diganti lagi nanti.</small>
       <p class="pay-err" id="pay-err" hidden></p>
-      <button class="btn big" id="pay-go" type="submit">Bayar <span id="pay-amt"></span> ▶</button>
-      <small class="pay-note">Dengan membayar, kamu setuju dengan <a href="/syarat" target="_blank">Syarat &amp; Ketentuan</a>, <a href="/privasi" target="_blank">Kebijakan Privasi</a>, dan <a href="/refund" target="_blank">Kebijakan Refund</a>.</small>
+      <button class="btn big" id="pay-go" type="submit">Bayar <span id="pay-amt"></span></button>
+      <small class="pay-note">Dengan lanjut, kamu setuju dengan <a href="/syarat" target="_blank">Syarat &amp; Ketentuan</a>, <a href="/privasi" target="_blank">Kebijakan Privasi</a>, dan <a href="/refund" target="_blank">Kebijakan Refund</a>.</small>
       <p class="pay-help">Ada yang mau ditanyain dulu? <a id="pay-help" target="_blank" rel="noopener">Chat admin di WhatsApp</a></p>
     </form>
 
     <!-- 2. Habis bayar: nunggu / berhasil / gagal -->
-    <section class="pay-card" id="pay-wait" hidden>
+    <section class="pay-card pay-status" id="pay-wait" hidden>
       <div class="pay-spin" id="pay-spin"></div>
+      <div class="pay-lencana kuning" id="pay-jam" data-ikon="hourglass-medium" hidden></div>
       <h1 id="pay-wait-title">Ngecek pembayaran…</h1>
       <p class="pay-sub" id="pay-wait-txt">Biasanya cuma beberapa detik. Jangan tutup halaman ini ya.</p>
       <div class="pay-wait-act">
-        <a class="btn big" id="pay-resume" hidden>Lanjut bayar ▶</a>
+        <a class="btn big" id="pay-resume" hidden>Lanjut bayar</a>
         <button class="btn ghost" id="pay-recheck" type="button" hidden>Udah bayar? Cek lagi</button>
         <a class="link-btn" id="pay-new" href="/bayar?baru=1" hidden>Bikin pesanan baru</a>
       </div>
     </section>
+
     <section class="pay-card pay-done" id="pay-done" hidden>
-      <div class="pay-big">🎉</div>
-      <h1>Pembayaran berhasil!</h1>
-      <p class="pay-sub">Game kalian udah jadi. <b>Simpan login ini</b> (screenshot aja), passwordnya cuma muncul di sini.</p>
-      <dl class="pay-login">
-        <dt>Halaman CMS</dt><dd><a id="pd-cms" target="_blank" rel="noopener"></a></dd>
-        <dt>Email</dt><dd id="pd-email"></dd>
-        <dt>Password</dt><dd><code id="pd-pass"></code></dd>
-        <dt>Link game buat pasangan</dt><dd><a id="pd-game" target="_blank" rel="noopener"></a></dd>
-      </dl>
-      <div class="pay-actions"><button class="btn" id="pd-copy" type="button">📋 Salin semua</button><a class="btn ghost" id="pd-open" target="_blank" rel="noopener">✍️ Buka CMS</a></div>
-      <small class="pay-note">Isi nama, pesan, foto & surat di CMS dulu, baru kirim link game-nya ke pasanganmu 💌</small>
+      <div class="pang" aria-hidden="true"><span class="pang-o f"><span class="kar"><img src="/img/cms/kelinci-ungu.webp" alt=""><i class="senyum"></i></span><b id="pd-n-pasangan"></b></span><span class="pang-o m"><span class="kar"><img src="/img/cms/beruang-biru.webp" alt=""><i class="senyum"></i></span><b id="pd-n-pengirim"></b></span></div>
+      <div class="pay-lencana" data-ikon="check"></div>
+      <h1 id="pd-judul">Pembayaran berhasil!</h1>
+      <p class="pay-sub" id="pd-sub">Game kalian udah jadi. Tinggal diisi.</p>
+
+      <div class="pd-blok">
+        <h2>Login kamu</h2>
+        <p id="pd-simpan">Simpan dulu ya, nanti dipakai buat masuk lagi.</p>
+        <div class="slr"><span><small>Halaman masuk</small><a id="pd-cms"></a></span><button type="button" class="tb-salin" data-salin="pd-cms" data-ikon="copy">Salin</button></div>
+        <div class="slr"><span><small>Email</small><b id="pd-email"></b></span><button type="button" class="tb-salin" data-salin="pd-email" data-ikon="copy">Salin</button></div>
+        <div class="slr" data-pd-pass><span><small>Password</small><b class="sandi" id="pd-pass"></b></span><button type="button" class="tb-salin" data-salin="pd-pass" data-ikon="copy">Salin</button></div>
+        <div class="pd-dua"><button class="btn ghost" id="pd-copy" type="button" data-ikon="copy">Salin semua</button><button class="btn ghost" id="pd-bagi" type="button" data-ikon="share" hidden>Bagikan</button></div>
+      </div>
+
+      <a class="btn big" id="pd-open">Isi game kalian</a>
+
+      <div class="pd-blok">
+        <h2>Link game buat <span id="pd-dia">pasanganmu</span></h2>
+        <p>Kirim kalau foto & pesannya udah kamu isi. PIN buat bukanya ada di halaman isi game.</p>
+        <div class="slr"><span><a id="pd-game" target="_blank" rel="noopener"></a></span><button type="button" class="tb-salin" data-salin="pd-game" data-ikon="copy">Salin</button></div>
+      </div>
+
+      <dl class="pd-nota" id="pd-nota"></dl>
+      <p class="pay-help">Ada kendala? <a id="pd-wa" target="_blank" rel="noopener">Chat admin</a></p>
     </section>
-    <section class="pay-card" id="pay-fail" hidden>
-      <div class="pay-big">🥲</div>
+
+    <section class="pay-card pay-status" id="pay-fail" hidden>
+      <div class="pay-lencana merah" id="pf-ikon" data-ikon="warning"></div>
       <h1 id="pf-title">Pembayaran belum masuk</h1>
       <p class="pay-sub" id="pf-txt">Kalau tadi dibatalin atau waktunya habis, kamu bisa pesan ulang.</p>
-      <div class="pay-actions"><a class="btn" href="/bayar">Pesan ulang</a><a class="btn ghost" id="pf-wa" target="_blank" rel="noopener">Tanya admin</a></div>
+      <div class="pay-actions"><a class="btn" id="pf-ulang" href="/bayar">Pesan ulang</a><a class="btn ghost" id="pf-wa" target="_blank" rel="noopener" data-ikon="whatsapp">Tanya admin</a></div>
     </section>
   </main>
+  <canvas id="confetti"></canvas>
   <script type="module" src="/js/bayar.js"></script>
 </body>
 </html>

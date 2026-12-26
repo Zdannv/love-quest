@@ -1,5 +1,6 @@
 // Aksesoris 3D peliharaan. Semua ditempel di kepala (titik 0,0,0 = tengah kepala), ukurannya ngikut HEAD di pet-model.js.
 import { HEAD, blob, tube, stick, useThree } from './pet-model.js';
+import { kilau, pakaiThree } from './mewah.js';
 
 let T = null;
 const mat = (c, r = 0.55, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: r, ...o });
@@ -56,6 +57,21 @@ export const ACC = {
     for (let i = 0; i <= N; i++) { const t = (i / N) * Math.PI * 2, z = 0.5 + 0.5 * Math.cos(t * n), h = 0.13 + 0.13 * z ** 1.4, R = 0.235; p.push(Math.sin(t) * R * 0.94, 0, Math.cos(t) * R * 0.94, Math.sin(t) * R * (1.02 + 0.09 * z), h, Math.cos(t) * R * (1.02 + 0.09 * z)); if (i < N) { const k = i * 2; ix.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } }
     const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(p, 3)); q.setIndex(ix); q.computeVertexNormals(); g.add(m(q, a)); g.add(put(m(new T.TorusGeometry(0.224, 0.024, 10, 44), a), 0, 0.012, 0, Math.PI / 2));
     for (let i = 0; i < n; i++) { const t = (i / n) * Math.PI * 2; g.add(put(m(blob(0.028, 0.028, 0.028, 2, 14), a), Math.sin(t) * 0.264, 0.275, Math.cos(t) * 0.264)); g.add(put(m(blob(0.03, 0.036, 0.018, 2, 14), gem[i % 2]), Math.sin(t) * 0.24, 0.098, Math.cos(t) * 0.24, 0, t)); } return g;
+  },
+  berlian() { // Epic: mahkota putih bening penuh berlian, kilaunya muter
+    const g = perch(0, 0.07, -0.06), a = mat('#f4f0ff', 0.2, { emissive: '#8f7bd8', emissiveIntensity: 0.22, side: T.DoubleSide }), e = mat('#ffd45e', 0.28, { emissive: '#a85c00', emissiveIntensity: 0.2 }), b = new T.MeshStandardMaterial({ color: '#a9e4ff', roughness: 0.05, flatShading: true, emissive: '#4db8ff', emissiveIntensity: 0.45 }), v = new T.MeshStandardMaterial({ color: '#e0b8ff', roughness: 0.05, flatShading: true, emissive: '#a54dff', emissiveIntensity: 0.4 });
+    const batu = (r, q = b) => { const o = m(new T.OctahedronGeometry(r, 0), q); o.scale.set(1, 1.3, 0.8); return o; }, N = 72, n = 6, p = [], ix = [];
+    for (let i = 0; i <= N; i++) { const t = (i / N) * Math.PI * 2, z = 0.5 + 0.5 * Math.cos(t * n), h = 0.12 + 0.17 * z ** 1.8, R = 0.245; p.push(Math.sin(t) * R * 0.95, 0, Math.cos(t) * R * 0.95, Math.sin(t) * R * (1.03 + 0.12 * z), h, Math.cos(t) * R * (1.03 + 0.12 * z)); if (i < N) { const k = i * 2; ix.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } }
+    const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(p, 3)); q.setIndex(ix); q.computeVertexNormals(); g.add(m(q, a), put(m(new T.TorusGeometry(0.236, 0.028, 12, 48), e), 0, 0.012, 0, Math.PI / 2));
+    for (let i = 0; i < n; i++) { const t = (i / n) * Math.PI * 2, x = Math.sin(t), z = Math.cos(t), t2 = t + Math.PI / n; g.add(put(batu(0.066), x * 0.29, 0.355, z * 0.29, 0, t), put(batu(0.05, v), x * 0.262, 0.13, z * 0.262, 0, t), put(batu(0.034), Math.sin(t2) * 0.252, 0.085, Math.cos(t2) * 0.252, 0, t2)); }
+    pakaiThree(T); g.add(kilau({ depan: true, n: 9, warna: ['#ffffff', '#9fdcff', '#ffe9a8'], jenis: 'bintang', r: 0.36, y0: 0.05, y1: 0.55, besar: 0.15 })); return g;
+  },
+  galaksi() { // Legendary: matahari di tengah, planet muter di atas kepala
+    const g = new T.Group(), em = (c, k = 0.4) => mat(c, 0.5, { emissive: c, emissiveIntensity: k }), bola = (r, c, x, y, z, k) => put(m(blob(r, r, r, 2, 24), em(c, k)), x, y, z); pakaiThree(T);
+    g.add(bola(0.13, '#ffc02e', 0, 0.02, 0, 0.75)); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2, o = m(new T.ConeGeometry(0.028, 0.085, 8), em('#ff9d2e', 0.7)); g.add(put(o, Math.cos(a) * 0.165, 0.02, Math.sin(a) * 0.165, 0, -a, -Math.PI / 2)); }
+    const s = new T.Group(); s.add(bola(0.115, '#8f7bff', 0, 0, 0), put(m(new T.TorusGeometry(0.178, 0.022, 8, 44).scale(1, 1, 0.5), em('#ffd98a')), 0, 0, 0, Math.PI / 2 - 0.35, 0.25)); s.position.set(0.42, 0.02, 0.05); g.add(s, bola(0.095, '#3fc9e0', -0.36, 0.0, 0.22), bola(0.078, '#ff7fae', -0.12, 0.03, -0.42), bola(0.06, '#7be08a', 0.12, 0.0, 0.42), bola(0.034, '#f3f0ff', -0.46, 0.09, 0.28));
+    g.add(put(m(new T.TorusGeometry(0.42, 0.008, 6, 64), new T.MeshBasicMaterial({ color: '#b9a6ff', transparent: true, opacity: 0.7 })), 0, 0, 0, Math.PI / 2), kilau({ depan: true, n: 14, warna: ['#ffffff', '#c9bcff', '#ffe28a', '#8fe3ff'], jenis: 'bintang', r: 0.5, y0: -0.12, y1: 0.28, besar: 0.13 }));
+    const y = TOP + 0.24; g.position.set(0, y, 0); g.rotation.set(0.12, 0, -0.07); g.userData.bob = y; return g;
   },
 };
 export function buildAcc(three, id) { T = three; useThree(three); return ACC[id] ? ACC[id]() : null; }

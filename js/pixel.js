@@ -6,7 +6,7 @@
 import { CONFIG } from './config.js';
 
 const ID = CONFIG.metaPixel;
-const STANDARD = new Set(['PageView', 'ViewContent', 'AddToCart', 'InitiateCheckout', 'AddPaymentInfo', 'Purchase', 'Contact', 'StartTrial', 'Lead']);
+const STANDARD = new Set(['PageView', 'ViewContent', 'AddToCart', 'InitiateCheckout', 'AddPaymentInfo', 'Purchase', 'Contact', 'StartTrial', 'Lead', 'CompleteRegistration']);
 let on = false;
 
 export function initPixel() {
@@ -32,7 +32,7 @@ export function px(name, data = {}, { id, once } = {}) {
 }
 
 // Data paket buat event jualan (nilai pakai harga yang lagi tampil)
-export const offerData = (value) => ({ value, currency: 'IDR', content_ids: ['custom'], content_type: 'product', content_name: 'Love Quest Lengkap' });
+export const offerData = (value, paket = 'custom') => ({ value, currency: 'IDR', content_ids: [paket], content_type: 'product', content_name: paket === 'normal' ? 'Love Quest Normal' : 'Love Quest Premium' });
 
 // Cookie Meta (_fbp/_fbc) dikirim ke server pas bikin pesanan, biar pembelian dari server nyambung ke iklannya
 export function pxIds() {

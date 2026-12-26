@@ -1,6 +1,9 @@
-// 16 hewan peliharaan 3D, dibikin langsung dari kode (nggak ada file model yang diunduh).
+// 20 hewan peliharaan 3D, dibikin langsung dari kode (nggak ada file model yang diunduh).
 // Semua hewan pakai badan yang sama (kepala gede, badan mungil, duduk), yang beda: kuping, moncong, ekor, warna & corak.
 // Hadap +Z, telapak di y = 0. Yang bisa digerakin: head, arms, ears, tail, mata (melek/senyum/merem/sedih), mulut.
+import { pakaiThree, EMAS, EMAS2, logam, kilau, sayap, tandukNaga, jambulApi, ekorPhoenix, kalung, jubah, lidah } from './mewah.js';
+import { kit, setThree } from './pet-room.js';
+import { GRADE_PET } from './grade.js';
 let T = null; // three.js, diisi buildPet
 
 // Ukuran badan (dipakai juga buat masang aksesoris)
@@ -102,7 +105,7 @@ const S = {
       let r = mix(c, w, soft(oval(x, y, 0, -0.66, 0.44, 0.36), 0.06)); const dots = Math.min(oval(ax, y, 0.16, 0.66, 0.05, 0.045), oval(x, y, 0, 0.5, 0.05, 0.045), oval(ax, y, 0.34, 0.54, 0.045, 0.04)); r = mix(r, w, soft(dots, 0.02)); return r; },
     body(x, y, z) { const c = hex('#d1945c'), w = hex('#fff2de'); if (z > 0) { const b = mix(c, w, soft(oval(x, y, 0, -0.05, 0.56, 0.78), 0.07)); return mix(b, w, soft(Math.min(oval(Math.abs(x), y, 0.8, 0.12, 0.06, 0.06), oval(Math.abs(x), y, 0.86, -0.22, 0.06, 0.06)), 0.03)); }
       const gx = ((x * 2.2 + 10) % 1) - 0.5, gy = ((y * 2.2 + 10) % 1) - 0.5; return mix(c, w, soft(Math.hypot(gx, gy) - 0.17, 0.05)); },
-    ear: ['leaf', '#d1945c', '#ffd4bd', 1], muz: ['blob', '#fff2de', 0.86], nose: '#f2404f', shinyNose: true, iris: '#8a5a34', arm: '#d1945c', paw: '#6d4532', tail: ['puff', () => hex('#fff2de')], antler: '#8f6242',
+    ear: ['leaf', '#d1945c', '#ffd4bd', 1], muz: ['blob', '#fff2de', 0.86], nose: '#f2404f', shinyNose: true, iris: '#8a5a34', arm: '#d1945c', paw: '#6d4532', tail: ['puff', () => hex('#fff2de')], antler: '#e0a83a',
   },
   landak: { // Duri
     head: (x, y, z) => mix(hex('#8a6550'), hex('#ffe6c9'), z > -0.15 ? soft(Math.max(oval(x, y, 0, -0.16, 0.94, 0.86), 0.02 - z), 0.05) : 0), body: bellyOn(hex('#8a6550'), hex('#ffe6c9'), 0.78, 0.92, 0),
@@ -111,6 +114,38 @@ const S = {
   ayam: { // Mochi
     head: (x, y, z) => mix(hex('#ffdf5e'), hex('#ffe989'), z > 0 ? soft(oval(x, y, 0, -0.3, 0.8, 0.6), 0.4) : 0), body: bellyOn(hex('#ffdc55'), hex('#fff0a8')),
     ear: null, muz: ['beak', '#ff9a3c', 0.82], iris: '#a8651f', arm: '#ffd23e', paw: null, wing: true, foot: '#ff9a3c', tail: ['stub', () => hex('#ffd23e')], tuft: '#ffd23e',
+  },
+  // ---- Legendary ----
+  naga: { // Ryu
+    head(x, y, z) { const c = hex('#35c2b4'), d = hex('#1f9d9a'), w = hex('#fff1c2'); if (z < 0) { const gx = ((x * 3 + 10) % 1) - 0.5, gy = ((y * 3 + 10 + (Math.floor(x * 3 + 10) % 2) * 0.5) % 1) - 0.5; return mix(c, d, soft(Math.abs(Math.hypot(gx, gy) - 0.4) - 0.05, 0.05) * 0.5); } return mix(c, w, soft(oval(x, y, 0, -0.68, 0.56, 0.44), 0.06)); },
+    body(x, y, z) { const c = hex('#35c2b4'), w = hex('#fff1c2'), g = hex('#f3cf7a'); if (z < 0) return c; const b = Math.abs((y * 3.2 + 10) % 1 - 0.5); return mix(c, mix(w, g, soft(b - 0.06, 0.04) * 0.9), soft(oval(x, y, 0, -0.05, 0.6, 0.86), 0.06)); },
+    ear: ['leaf', '#35c2b4', '#ffd98a', 0.9], muz: ['snout', '#fff1c2', 0.98], nose: '#1b6f78', iris: '#e39a00', arm: '#35c2b4', paw: '#2bab9f', nail: '#ffd35c', tail: null,
+    mewah(o) { o.head.add(logam(tandukNaga(kit(), { x: 0.24, y: 0.36, z: -0.02, s: 0.86 }))); const k = kit(); for (const [y, z, h, a] of [[0.47, 0.02, 0.17, 0.05], [0.42, -0.2, 0.2, -0.45], [0.27, -0.4, 0.2, -1], [0.05, -0.5, 0.17, -1.5]]) k.add(new T.CylinderGeometry(0.008, 0.09, h, 12, 1), EMAS, 0, y + Math.cos(a) * h * 0.4, z + Math.sin(a) * h * 0.4, a, 0, 0, [0.4, 1, 1]); for (const s of [-1, 1]) k.add(tube([[s * 0.1, -0.21, 0.62], [s * 0.24, -0.3, 0.66], [s * 0.42, -0.3, 0.58], [s * 0.54, -0.2, 0.46], [s * 0.53, -0.12, 0.41]], (t) => 0.026 - t * 0.014, null, 18, 8), EMAS); o.head.add(logam(k));
+      o.body.add(...sayap('naga', { c1: '#ffcf7d', c2: '#fff0b8', skala: 0.98, y: 0.5, z: -0.24, x: 0.12, buka: 0.3 })); const t = kit().add(tube([[0, 0, 0], [0.16, -0.12, -0.2], [0.46, -0.12, -0.14], [0.66, 0.08, -0.04], [0.66, 0.36, 0]], (q) => 0.15 * (1 - q) + 0.045, null, 26, 14), '#35c2b4'); for (const [x, y, z, h, a] of [[0.32, 0.02, -0.18, 0.13, 0.1], [0.52, 0.06, -0.1, 0.12, 0.5]]) t.add(new T.CylinderGeometry(0.008, 0.06, h, 10, 1), EMAS, x, y, z, 0, 0, a, [1, 1, 0.42]); o.tail.add(t.mesh(0.3), jambulApi([[0.66, 0.34, 0, 0, 0, 0.1, 0.32], [0.62, 0.35, 0, 0, 0.5, 0.07, 0.22], [0.7, 0.35, 0, 0, -0.5, 0.07, 0.22]])); },
+    kilau: { jenis: 'bara', warna: [EMAS, '#ff9d2e', '#fff0a0'], n: 14, besar: 0.12 },
+  },
+  dino: { // Rexi
+    head(x, y, z) { const c = hex('#8fd45f'), d = hex('#5fae3f'), w = hex('#fbffd9'); const dots = Math.min(oval(Math.abs(x), y, 0.72, 0.5, 0.1, 0.08), oval(Math.abs(x), y, 0.5, 0.74, 0.08, 0.06), oval(Math.abs(x), y, 0.9, 0.2, 0.07, 0.07)); const b = mix(c, d, soft(dots, 0.03) * 0.8); return z > 0 ? mix(b, w, soft(oval(x, y, 0, -0.66, 0.6, 0.44), 0.06)) : b; },
+    body: bellyOn(hex('#8fd45f'), hex('#fbffd9')), ear: null, muz: ['blob', '#fbffd9', 1.12], nose: '#4c8a34', iris: '#c8541a', arm: '#8fd45f', paw: '#7cc44e', nail: '#fff6d0', tail: null, teeth: true,
+    mewah(o) { const kp = new T.Shape(), N = 9, R = 0.8, J = Math.PI + 0.7, m0 = -0.35; for (let i = 0; i <= N; i++) { const a = m0 + (i / N) * J, x = Math.cos(a) * R, y = Math.sin(a) * R * 0.88; if (!i) kp.moveTo(x, y); else { const m = a - J / N / 2; kp.quadraticCurveTo(Math.cos(m) * R * 1.13, Math.sin(m) * R, x, y); } } kp.quadraticCurveTo(0, -0.6, Math.cos(m0) * R, Math.sin(m0) * R * 0.88);
+      const f = kit().add(new T.ExtrudeGeometry(kp, { depth: 0.045, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 3, curveSegments: 6 }), '#7cc44e', 0, 0, -0.16, -0.14), e = kit(); for (let i = 0; i < N; i++) { const a = m0 + ((i + 0.5) / N) * J, x = Math.cos(a) * R, y = Math.sin(a) * R * 0.88; e.add(new T.ConeGeometry(0.045, 0.15, 10), EMAS, x * 1.11, y * 1.09, -0.13 - y * 0.14, -0.14, 0, a - Math.PI / 2); f.add(blob(0.085, 0.12, 0.035, 2, 12), i % 2 ? '#ffb347' : '#ffe08a', x * 0.84, y * 0.86, -0.085 - y * 0.12, -0.14, 0, a - Math.PI / 2); }
+      for (const s of [-1, 1]) e.add(tube([[s * 0.24, 0.32, 0.3], [s * 0.3, 0.46, 0.42], [s * 0.28, 0.66, 0.46]], (t) => 0.062 * (1 - t) + 0.01, null, 12, 10), EMAS); e.add(new T.ConeGeometry(0.04, 0.14, 12), EMAS, 0, 0.0, 0.66, 0.6); o.head.add(f.mesh(0.25), logam(e));
+      const t = kit().add(tube([[0, 0, 0], [0.14, -0.12, -0.22], [0.42, -0.14, -0.2], [0.66, 0.0, -0.08], [0.8, 0.2, 0]], (q) => 0.19 * (1 - q) + 0.035, null, 24, 14), '#8fd45f'); o.tail.add(t.mesh(0.3)); const p = jambulApi([[0.3, -0.02, -0.21, 0, 0.1, 0.08, 0.24], [0.5, 0, -0.16, 0, 0.35, 0.07, 0.21], [0.68, 0.08, -0.07, 0, 0.7, 0.055, 0.17]]); o.tail.add(p, ); },
+    kilau: { jenis: 'bara', warna: ['#ff7a1e', '#ffb02e', '#c8f07a'], n: 12, besar: 0.12 },
+  },
+  unicorn: { // Luna
+    head: (x, y, z) => mix(hex('#fffafd'), hex('#ffe3f1'), z > 0 ? soft(oval(x, y, 0, -0.72, 0.5, 0.36), 0.12) : 0.25), body: bellyOn(hex('#fff2f9'), hex('#ffffff')), ear: ['tri', '#fffafd', '#ffb7d3', 0.86], muz: ['blob', '#ffe9f3', 0.92], nose: '#ff9fbd', iris: '#8f63e8', arm: '#fffafd', paw: '#ffd35c', tail: null,
+    mewah(o) { const h = kit().add(new T.ConeGeometry(0.085, 0.46, 20), EMAS, 0, 0.62, 0.27, 0.36); for (const [t, r] of [[0.03, 0.082], [0.12, 0.067], [0.21, 0.052], [0.3, 0.036]]) h.add(new T.TorusGeometry(r, 0.012, 6, 18), EMAS2, 0, 0.42 + t * 0.94, 0.19 + t * 0.36, Math.PI / 2 + 0.36); o.head.add(logam(h)); const k = kit(), P = ['#ff9fc6', '#b9a2ff', '#8fdcf5', '#ffe08a', '#9ff0c4'];
+      [[0.44, 0.12, 0.13], [0.5, -0.06, 0.17], [0.42, -0.24, 0.18], [0.26, -0.4, 0.18], [0.04, -0.5, 0.17], [-0.18, -0.5, 0.15]].forEach(([y, z, r], i) => { for (const s of [-1, 1]) k.add(blob(r * 0.7, r, r, 2, 14), P[(i * 2 + (s > 0 ? 1 : 0)) % 5], s * 0.09, y, z); }); for (const [x, y, z, r, c] of [[-0.16, 0.42, 0.24, 0.11, 0], [-0.28, 0.34, 0.24, 0.1, 2], [0.18, 0.43, 0.22, 0.1, 3], [-0.36, 0.22, 0.24, 0.075, 1]]) k.add(blob(r, r * 1.15, r * 0.7, 2, 12), P[c], x, y, z); o.head.add(k.mesh(0.3)); o.body.add(...sayap('bulu', { skala: 0.98, y: 0.5, z: -0.24, x: 0.12 }));
+      const t = kit(); P.forEach((c, i) => { const d = (i - 2) * 0.06; t.add(tube([[0, 0, 0], [0.18, 0.06 + d, -0.16], [0.44, 0.08 + d * 1.6, -0.12], [0.62, -0.08 + d * 2.2, -0.04], [0.7, -0.16 + d * 2.4, 0.02]], (q) => 0.03 + Math.sin(q * Math.PI) * 0.06, null, 18, 9), c); }); o.tail.add(t.mesh(0.3)); },
+    kilau: { jenis: 'bintang', warna: ['#ff8fc0', '#ffcf4d', '#8f8bff', '#54c8f0'], n: 14, besar: 0.17 },
+  },
+  phoenix: { // Ember
+    head(x, y, z) { const a = hex('#ff5a36'), b = hex('#ffa62e'), w = hex('#ffe9a0'); const c = mix(b, a, soft(-(y + 0.2), 1.2)); return z > 0 ? mix(c, w, soft(Math.min(oval(Math.abs(x), y, 0.32, -0.1, 0.36, 0.42), oval(x, y, 0, -0.5, 0.52, 0.36)), 0.08)) : c; },
+    body(x, y, z) { const c = mix(hex('#ff5a36'), hex('#ffa62e'), soft(y + 0.2, 1.2)); return z > 0 ? mix(c, hex('#ffe9a0'), soft(oval(x, y, 0, -0.1, 0.62, 0.76), 0.1)) : c; },
+    ear: null, muz: ['beak', '#ffc22e', 0.9], iris: '#d6401f', arm: '#ff5a36', paw: null, wing: true, foot: '#ffb21e', tail: null,
+    mewah(o) { o.head.add(jambulApi([[0, 0.4, 0.04, -0.1, 0, 0.1, 0.46], [-0.09, 0.4, 0, -0.18, 0.45, 0.085, 0.36], [0.09, 0.4, 0, -0.18, -0.45, 0.085, 0.36], [-0.16, 0.37, -0.06, -0.4, 0.85, 0.065, 0.28], [0.16, 0.37, -0.06, -0.4, -0.85, 0.065, 0.28], [0, 0.36, -0.16, -0.7, 0, 0.09, 0.36], [-0.54, 0.02, -0.06, 0, 1.15, 0.07, 0.26], [0.54, 0.02, -0.06, 0, -1.15, 0.07, 0.26], [-0.55, -0.1, -0.06, 0, 1.6, 0.06, 0.2], [0.55, -0.1, -0.06, 0, -1.6, 0.06, 0.2]])); o.body.add(...sayap('api', { skala: 1.0, y: 0.5, z: -0.24, x: 0.12, buka: 0.3 }), ekorPhoenix({ skala: 0.84, y: 0.24, z: -0.26 })); },
+    kilau: { jenis: 'bara', warna: ['#ff5a2a', '#ffb02e', '#ffe066'], n: 18, besar: 0.14, laju: 0.5 },
   },
 };
 
@@ -183,10 +218,22 @@ export function stick(o, P, x, y, off = 0) { const s = surf(P, x, y), z = new T.
 function decal(P, cx, cy, w, h, m, off = 0.006) { const g = new T.PlaneGeometry(1, 1, 12, 12), p = g.attributes.position, nn = g.attributes.normal; for (let i = 0; i < p.count; i++) { const x = cx + p.getX(i) * w, y = cy + p.getY(i) * h, s = surf(P, x, y); p.setXYZ(i, x + s.nx * off, y + s.ny * off, s.z + s.nz * off); nn.setXYZ(i, s.nx, s.ny, s.nz); } const o = new T.Mesh(g, m); o.renderOrder = 2; return o; }
 
 export const KINDS = Object.keys(S);
+const PITA = { babi: '#5fb0ff', landak: '#ff8a5c', monyet: '#ffc83d', pinguin: '#ff6b81', koala: '#ff8fb8', panda: '#5ecb84', rubah: '#4fb8c9' };
+// Hiasan per grade. Kepala dibiarin kosong, biar topi dari toko tetap pas
+function hias(o, kind, D) {
+  const G = GRADE_PET[kind]; if (!G) return;
+  if (G === 1) { const c = PITA[kind], k = kit().add(new T.TorusGeometry(0.325, 0.045, 12, 40), c, 0, 0.52, 0.01, Math.PI / 2 + 0.16, 0, 0, [1, 0.95, 1]); o.body.add(k.mesh(0.3)); const b = kit().add(blob(0.07, 0.07, 0.065, 2, 18), EMAS, 0, 0.415, 0.375).add(new T.TorusGeometry(0.068, 0.012, 8, 22), EMAS2, 0, 0.415, 0.375, Math.PI / 2).add(blob(0.017, 0.022, 0.012, 2, 8), '#6b4410', 0, 0.388, 0.434); o.body.add(logam(b)); return; }
+  o.body.add(kalung({ r: 0.325, d: 0.95, y: 0.52, z: 0.01, tebal: 0.034, miring: 0.16, permataDi: [0, 0.405, 0.385], besar: G > 2 ? 0.082 : 0.07, warna: { harimau: '#ff5a3c', singa: '#e0364f', gajah: '#8b5cf6', rusa: '#3dbb63', beruang: '#38b6ff', naga: '#ff4d6d', dino: '#ff7a1e', unicorn: '#a56bff', phoenix: '#38c9d6' }[kind] }));
+  o.root.add(kilau({ n: 6, warna: kind === 'beruang' ? ['#8fd3ff', '#5cb8f5'] : ['#ffffff', EMAS], jenis: kind === 'beruang' ? 'salju' : 'bintang', r: 0.72, y0: 0.05, y1: 1.6, besar: kind === 'beruang' ? 0.15 : 0.12, ...(D.kilau || {}) }));
+  if (kind === 'singa' || kind === 'harimau') o.body.add(jubah({ warna: kind === 'singa' ? '#e0364f' : '#5b3fc4', lebar: 0.47, panjang: 0.46, y: 0.52, z: -0.2 }));
+  if (kind === 'gajah') { o.body.add(jubah({ warna: '#8b5cf6', lebar: 0.47, panjang: 0.42, y: 0.52, z: -0.2 })); const k = kit(); for (const [x, y, r] of [[0, 0.24, 0.045], [-0.09, 0.27, 0.03], [0.09, 0.27, 0.03], [-0.17, 0.32, 0.026], [0.17, 0.32, 0.026], [-0.24, 0.37, 0.024], [0.24, 0.37, 0.024]]) { const q = surf(HEAD, x, y); k.add(blob(r, r * (x ? 1 : 1.4), 0.018, 2, 12), x ? EMAS : EMAS2, x, y, q.z + 0.008, -0.5); } o.head.add(logam(k)); }
+  if (kind === 'rusa') { const k = kit(), st = new T.Shape(); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.026 : 0.056; i ? st.lineTo(Math.cos(a) * r, Math.sin(a) * r) : st.moveTo(r * Math.cos(a), r * Math.sin(a)); } const sg3 = new T.ExtrudeGeometry(st, { depth: 0.012, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2 }); for (const s of [-1, 1]) for (const [x, y] of [[0.29, 0.77], [0.36, 0.66], [0.22, 0.56]]) k.add(sg3, x > 0.3 ? EMAS2 : EMAS, s * x, y, 0.03); o.head.add(logam(k)); }
+  D.mewah?.(o);
+}
 
 export const useThree = (three) => { T = three; };
 export function buildPet(three, kind) {
-  T = three;
+  setThree(three); pakaiThree(three); T = three;
   const D = S[kind] || S.kucing, root = new T.Group(), body = new T.Group(), head = new T.Group();
   root.add(body); body.add(head); head.position.y = HEAD.y;
   const F = (c, rim) => fur({ color: col(c) }, rim), eyeMats = [];
@@ -288,9 +335,10 @@ export function buildPet(three, kind) {
   for (const [x, y, w, h] of [[-0.3, 0.17, 0.17, 0.13], [0.36, 0.07, 0.13, 0.12], [0.1, 0.3, 0.12, 0.09], [-0.4, -0.05, 0.1, 0.1]]) dirt.add(decal(HEAD, x, y, w, h, dirtM, 0.01)); dirt.visible = false; head.add(dirt);
   const dirtB = new T.Group(); for (const [x, y, w, h] of [[0.12, -0.05, 0.2, 0.16], [-0.16, 0.1, 0.13, 0.12]]) dirtB.add(decal(BODY, x, y, w, h, dirtM, 0.012)); dirtB.position.y = BODY.y; dirtB.visible = false; body.add(dirtB);
 
+  hias({ root, body, head, tail, arms, feet }, kind, D);
   let mood = 'open';
   return {
-    root, body, head, torso, arms, feet, ears, tail, trunk, kind,
+    root, body, head, torso, arms, feet, ears, tail, trunk, kind, bisaTerbang: GRADE_PET[kind] === 3 && kind !== 'dino',
     eyes(m) { if (m === mood) return; mood = m; for (const e of eyes) { e.on.visible = m === 'open' || m === 'sad'; e.joy.visible = m === 'joy'; e.shut.visible = m === 'shut'; e.brow.visible = m === 'sad'; } },
     get mood() { return mood; },
     blink(v) { for (const e of eyes) e.on.scale.y = Math.max(0.07, 1 - v); }, // 0 = melek, 1 = merem

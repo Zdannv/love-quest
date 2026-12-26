@@ -1,5 +1,6 @@
 // Emoji 3D (Microsoft Fluent Emoji, lisensi MIT: img/fx/LICENSE.txt) biar tampilannya sama & rapi di semua HP.
 // FX[emoji tanpa FE0F] = nama file di img/fx/. Emoji yang nggak ada di sini tetap pakai emoji bawaan HP.
+import { ikon, EMOJI_IKON } from './ikon.js';
 export const FX = {
   "🪙": "koin", // dibikin sendiri: koin emas berhati (punya Fluent abu-abu)
   "➕": "2795",
@@ -323,6 +324,10 @@ export const FX = {
   "🥺": "1f97a",
   "🦀": "1f980",
   "🦄": "1f984",
+  "🦁": "lq-singa", // tiga ini digambar dari karakter 3D kita sendiri
+  "🐲": "lq-naga",
+  "🐦‍🔥": "lq-phoenix",
+  "🦖": "lq-dino",
   "🦉": "1f989",
   "🦊": "1f98a",
   "🦋": "1f98b",
@@ -394,14 +399,18 @@ export const fxSrc = (e) => { const h = FX[fxKey(e)]; return h ? `/img/fx/${h}.w
 
 // Ganti emoji di teks halaman jadi gambar 3D (kayak twemoji), termasuk yang muncul belakangan.
 const RE = /(?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2})(?:\uFE0F|\u20E3|[\u{1F3FB}-\u{1F3FF}]|\u200D\p{Extended_Pictographic}\uFE0F?)*/gu;
+// Emoji di sini tetap emoji: tulisan kalian sendiri (pesan, surat, chat, kartu) & benda di dalam game. Di luar itu, emoji yang jadi ikon tampilan pakai js/ikon.js
+const TULISAN = '#stage, #screen-chat, .love-note, .ls-note, .kl-note, .kl-baca, #surat, #talk-q, #talk-home-q, .hw-g, .petx-foods, .pet-bubble', cetakan = document.createElement('template');
 const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'OPTION', 'SELECT', 'TITLE', 'NOSCRIPT', 'CANVAS']);
 function swapText(node) {
   const t = node.nodeValue;
   if (!t || !RE.test(t)) return;
   RE.lastIndex = 0;
   const frag = document.createDocumentFragment();
-  let last = 0, hit = false;
+  let last = 0, hit = false; const el = node.parentElement, pakaiIkon = !el?.closest(TULISAN) || Boolean(el.closest('.from'));
   for (const m of t.matchAll(RE)) {
+    const ik = pakaiIkon && EMOJI_IKON[fxKey(m[0])];
+    if (ik) { hit = true; if (m.index > last) frag.append(t.slice(last, m.index)); cetakan.innerHTML = ikon(ik); frag.append(cetakan.content.firstChild); last = m.index + m[0].length; continue; }
     const src = fxSrc(m[0]);
     if (!src) continue;
     hit = true;

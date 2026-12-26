@@ -47,7 +47,7 @@ export function askProfile({ sfx } = {}) {
   return profileHashes().then((hashes) => new Promise((resolve) => {
     const names = getNames();
     const chars = getChars();
-    const useBirthday = ROLES.every((r) => hashes[r]);
+    const useBirthday = !CONFIG.kunci && ROLES.every((r) => hashes[r]); // game yang pakai PIN: cukup pilih namanya
     const el = document.createElement('div');
     el.className = 'profile-gate';
     const ava = (r) => {

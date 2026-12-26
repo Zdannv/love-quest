@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
   if (body.action === 'create') {
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
-    const plan = body.plan === 'custom' ? 'custom' : 'basic';
+    const plan = ['free', 'basic', 'normal', 'custom'].includes(body.plan) ? body.plan : 'normal';
     const days = Math.max(0, Math.min(3660, Number(body.days) || 0));
     if (!/^\S+@\S+\.\S+$/.test(email)) return json({ error: 'Email nggak valid' }, 400);
     if (password.length < 6) return json({ error: 'Password minimal 6 karakter' }, 400);
@@ -122,12 +122,13 @@ Deno.serve(async (req) => {
     const { data: o } = await db.from('orders').select('*').eq('id', String(body.order_id || '')).maybeSingle();
     if (!o) return json({ error: 'Pesanan nggak ketemu' }, 404);
     if (o.status === 'paid') return json({ error: 'Pesanan ini udah beres' }, 400);
-    const plan = o.plan === 'custom' ? 'custom' : 'basic';
+    if (o.plan === 'toko') return json({ error: 'Ini belanja di dalam game, nggak perlu bikin akun' }, 400);
+    const plan = ['normal', 'custom'].includes(o.plan) ? o.plan : 'basic', TINGKAT: Record<string, number> = { free: 0, basic: 1, normal: 2, custom: 3 };
     if (body.mode === 'link') {
       // Pembeli udah punya akun dengan email ini: tambahin paketnya ke game yang lama
       const { data: c } = await db.from('couples').select('id, slug, plan').eq('owner_email', o.email).maybeSingle();
       if (!c) return json({ error: `Nggak ada game dengan email ${o.email}` }, 404);
-      if (plan === 'custom' && c.plan !== 'custom') await db.from('couples').update({ plan: 'custom', active: true, paid_until: null }).eq('id', c.id);
+      if (TINGKAT[plan] > (TINGKAT[c.plan] ?? 9)) await db.from('couples').update({ plan, active: true, paid_until: null }).eq('id', c.id);
       await db.from('orders').update({ status: 'paid', couple_id: c.id, slug: c.slug, note: `${o.note || ''} · disambungin ke akun lama`.trim() }).eq('id', o.id);
       return json({ ok: true, slug: c.slug, email: o.email, linked: true });
     }

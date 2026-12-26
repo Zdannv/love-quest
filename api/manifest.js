@@ -1,5 +1,5 @@
 // Manifest PWA per pasangan: /c/<kode>/manifest.webmanifest (lihat vercel.json).
-// Kalau paket Premium & logo aplikasi sudah diupload, ikon di home screen pakai foto itu.
+// Ikonnya selalu logo Love Quest.
 const SUPABASE_URL = 'https://paymeqnshhmjqypergji.supabase.co';
 const ANON_KEY = 'sb_publishable_pDiStBz1jEdLO9q3AOB3Bw_RfeZP57y'; // publishable key (sama dengan js/config.js)
 
@@ -18,7 +18,7 @@ async function loadContent(slug) {
     });
     if (!res.ok) return null;
     const data = await res.json();
-    return data?.status === 'ok' ? data.content : null;
+    return data?.status === 'ok' ? data.content : data?.status === 'pin' ? { names: data.depan?.names } : null; // game yang dikunci: cuma namanya
   } catch {
     return null;
   }
@@ -31,14 +31,7 @@ module.exports = async (req, res) => {
     return;
   }
   const content = await loadContent(slug);
-  const icon = content?.photos?.icon;
   const pasangan = content?.names?.pasangan;
-  const icons = icon
-    ? [
-      { src: icon, sizes: '512x512', type: 'image/jpeg', purpose: 'any' },
-      { src: icon, sizes: '512x512', type: 'image/jpeg', purpose: 'maskable' },
-    ]
-    : DEFAULT_ICONS;
   res.setHeader('Content-Type', 'application/manifest+json');
   res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400');
   res.status(200).send(JSON.stringify({
@@ -53,6 +46,6 @@ module.exports = async (req, res) => {
     background_color: '#ffe4ef',
     theme_color: '#ffd6e7',
     lang: 'id',
-    icons,
+    icons: DEFAULT_ICONS,
   }));
 };

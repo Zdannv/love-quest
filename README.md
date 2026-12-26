@@ -37,7 +37,7 @@ Keamanan:
 7. **SQL Editor**: jalankan `supabase/migration-5.sql` (pembeli nggak bisa bikin akun/game sendiri lagi).
 8. **Edge Functions → Deploy a new function → Via Editor**: nama **`owner-accounts`** (persis), paste `supabase/functions/owner-accounts/index.ts`, deploy, lalu matikan **Verify JWT** (fungsinya ngecek admin sendiri). Nggak butuh secret tambahan.
 9. **Authentication → Sign In / Providers**: matikan **Allow new users to sign up**, biar akun cuma bisa dibuat dari `/owner`.
-10. **SQL Editor**: jalankan `supabase/migration-6.sql` (logo aplikasi dari foto cuma buat paket Premium). Manifest per pasangan dilayani `api/manifest.js` (Vercel Function, otomatis ke-deploy).
+10. **SQL Editor**: jalankan `supabase/migration-6.sql` (dulu buat logo dari foto; sejak v104 logonya selalu Love Quest). Manifest per pasangan dilayani `api/manifest.js` (Vercel Function, otomatis ke-deploy).
 
 ## Setup Pembayaran Otomatis (Midtrans Production)
 
@@ -74,6 +74,26 @@ Tambahkan `?bukasemua` untuk membuka semua level.
 ```bash
 python3 -m http.server 5179
 ```
+
+## Pasang v104 (3 paket, toko, chat)
+
+Urutannya penting: server dulu, baru push.
+
+1. **SQL Editor**: jalankan seluruh isi `supabase/migration-15.sql` sekali.
+2. **Edge Functions → pilih fungsinya → Code**: ganti semua isinya dengan berkas di repo, lalu Deploy. Yang wajib: `checkout`, `owner-accounts`, `streak-push`. `owner-report` opsional (cuma laporan mingguan ke Telegram) (`supabase/functions/<nama>/index.ts`). Jangan ubah setelan lain, termasuk **Verify JWT**.
+3. Jangan pencet **Test** di `streak-push`: itu ngirim notifikasi beneran ke pembeli.
+4. Push ke `main`.
+
+Isi tiap paket diatur di `js/paket.js` (game, level, fitur, tulisan & nilai coret di kartu harga).
+
+## PIN buat buka game (migration-16.sql)
+
+1. Push / deploy web v104 **dulu**, baru jalankan seluruh isi `supabase/migration-16.sql` sekali di **SQL Editor**. Nggak ada edge function yang perlu di-deploy ulang.
+2. Game yang dibuat setelah itu otomatis punya PIN 6 angka (kelihatan di CMS). Pertama buka link → masukin PIN sekali per HP → pilih "kamu yang mana".
+3. Game lama tetap kebuka kayak biasa sampai pembelinya nyalain PIN di CMS.
+4. Pasangan bisa ganti nama & foto karakternya dari Pengaturan → Profil kamu. Kalau pembelinya ganti di CMS, yang dipakai punya CMS.
+
+Kode: `js/gerbang.js` (halaman PIN), `js/kunci.js` (kunci HP, header `x-lq-kunci`), `js/akun.js` (Profil kamu), `js/cms-pin.js` (CMS).
 
 ## Deploy
 
